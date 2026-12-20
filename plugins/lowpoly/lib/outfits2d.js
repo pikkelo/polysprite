@@ -1,6 +1,6 @@
 import { data2d, seedLockAction } from "../shared-2d/defaults_2d.js";
-import { actionError } from "../shared-2d/common.js";
-import { editorState } from "./editor_state.js";
+import { actionError, defaultVariantName } from "../shared-2d/common.js";
+import { editorState, variantName } from "./editor_state.js";
 import { encodeRgba, imageSize, randHex } from "../shared-2d/generate2d.js";
 import { base64, decodeBase64, fit, imageReply, png, query, readBlob } from "../shared-2d/images_2d.js";
 import { PROP_CATEGORIES, PROP_VIEWS, defaultTexCfg, validateBakeCfg } from "../shared-2d/presets.js";
@@ -62,9 +62,13 @@ function outfitPatch(args) {
   return patch;
 }
 
+function outfitId(name) {
+  return name.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^[_-]+|[_-]+$/g, "").slice(0, 48) || "outfit";
+}
+
 export function createOutfit(ctx, args) {
   const patch = outfitPatch(args);
-  const base = patch.name.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^[_-]+|[_-]+$/g, "").slice(0, 48) || "outfit";
+  const base = outfitId(patch.name);
   const ids = new Set(ctx.project.listVariants());
   let id = base;
   while (ids.has(id) || RESERVED.test(id)) id = base.slice(0, 39) + "_" + randHex();
@@ -78,6 +82,60 @@ export function createOutfit(ctx, args) {
   });
   ctx.project.setActiveVariant(id);
   return id;
+}
+
+function independentRig(row, info, basePreset) {
+  if (info?.preset === "base") info.preset = basePreset;
+  if (row.rig_mode === "base") row.rig_mode = info?.preset || basePreset;
+  if (row.skeleton_source === "default") row.skeleton_source = null;
+  if (!info || info.skeleton_source !== "default" && !info.base_skeleton_sig) return;
+  delete info.skeleton_source;
+  delete info.base_skeleton_sig;
+}
+
+function variantSlotName(ids, id) {
+  // Directory order can change when another outfit is added or deleted.
+  const [prefix, digits] = id.split("_");
+  const number = Number(digits);
+  const numbered = variantName(number);
+  return Number.isInteger(number) && outfitId(numbered) === prefix + "_" + digits
+    ? numbered : variantName(ids.filter(key => key === "default" || key < id).length + 1);
+}
+
+function makeDefault(ctx, { variant: id }) {
+  const ids = ctx.project.listVariants();
+  if (!ids.includes(id)) throw missing(id);
+  const variants = ctx.project.data().variants;
+  const promoted = variants[id], previous = variants.default;
+  if (ctx.project.info().kind !== "character" || id === "default" || promoted.outfit_kind === "garment") {
+    throw actionError("Choose a full outfit variant.", "bad_request", { field: "variant" });
+  }
+  // Exchange the whole file trees, including one-sided files and nested view layouts.
+  const base = ctx.variantData("default"), other = ctx.variantData(id);
+  for (const name of new Set([...base.list(), ...other.list()])) {
+    const a = base.exists(name) && base.readBlob(name);
+    const b = other.exists(name) && other.readBlob(name);
+    if (b) base.writeBlob(name, b);
+    else base.remove(name);
+    if (a) other.writeBlob(name, a);
+    else other.remove(name);
+    if (a) ctx.blobs.drop(a);
+    if (b) ctx.blobs.drop(b);
+  }
+  // Match Base already baked the skeleton into this outfit's skin and preview.
+  const preset = previous.rig_info?.preset || "mixamo_22";
+  independentRig(promoted, promoted.rig_info, preset);
+  const candidate = promoted.rig_candidate;
+  if (candidate) independentRig(candidate, candidate.info, preset);
+  if (promoted.rerig_pending?.preset === "base") promoted.rerig_pending.preset = preset;
+  const baseName = defaultVariantName(ctx.project.info().kind);
+  const otherName = variantSlotName(ids, id);
+  variants.default = { ...promoted, id: "default", name: promoted.name === otherName ? baseName : promoted.name };
+  variants[id] = { ...previous, id, name: previous.name === baseName ? otherName : previous.name };
+  ctx.project.setData({ variants });
+  const active = ctx.project.activeVariant();
+  if (active === id || active === "default") ctx.project.setActiveVariant(active === id ? "default" : id);
+  return editorState(ctx);
 }
 
 const OUTFIT_GENERATED_FILES = [
@@ -324,6 +382,15 @@ export function buildOutfitActions() {
       createOutfit(ctx, args);
       return editorState(ctx);
     }),
+    "outfits.make_default": {
+      ...action("POST /variants/make-default", "Swap a full variant with the Default Outfit",
+        { variant: string }, ["variant"], makeDefault),
+      agent: true, kinds: ["character"], writes: ["variants"],
+      asksFirst(ctx) {
+        return Object.values(data2d(ctx).variants).some(o => o.outfit_kind === "garment")
+          ? "change the Default Outfit and leave garments fitted to the previous body" : null;
+      },
+    },
     "outfits.delete": {
       ...action("DELETE /variants/{variant}", "Delete an outfit", { variant: string }, ["variant"], deleteOutfit),
       versionLabel: "Delete Outfit", writes: ["variants"],

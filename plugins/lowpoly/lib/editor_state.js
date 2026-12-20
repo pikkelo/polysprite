@@ -64,8 +64,13 @@ function meshAssets(files, variant, projectPath) {
   return assets;
 }
 
+export function variantName(number) {
+  return `Variant ${number}`;
+}
+
 export async function editorState(ctx) {
   const state = await state2d(ctx);
+  state.next_variant_name = variantName(state.variants.length + 1);
   if (!state.project) {
     return {
       ...state,

@@ -415,12 +415,12 @@ function portraitTargets(group, args) {
     });
 }
 
-function refArgsFor(ctx, snaprefAdapter, primaryImg, { extraImg = null, fallbackStrength = 0.95 } = {}) {
+function refArgsFor(ctx, snaprefAdapter, primaryImg, { extraImg = null, portrait = false, fallbackStrength = 0.95 } = {}) {
   if (!primaryImg && !extraImg) return {};
   if (snaprefAdapter) {
-    const slots = [];
-    if (primaryImg) slots.push({ image: primaryImg, mode: "char", mode_blend_to: "cs", mode_blend: f32(0.30), logit_bias: f32(0) });
-    if (extraImg) slots.push({ image: extraImg, mode: primaryImg ? "style" : "char", ...(primaryImg ? {} : { mode_blend_to: "cs", mode_blend: f32(0.30) }), logit_bias: f32(0) });
+    const mode = portrait ? { mode: "cs" } : { mode: "char", mode_blend_to: "cs", mode_blend: f32(0.30) };
+    const slots = [{ image: primaryImg || extraImg, ...mode, logit_bias: f32(0) }];
+    if (primaryImg && extraImg) slots.push({ image: extraImg, mode: "style", logit_bias: f32(0) });
     return { ref_adapter: snaprefAdapter, ref_slots: slots, ref_strength: f32(1) };
   }
   const merged = primaryImg && extraImg ? resizeRef(ctx, stitchRef(ctx, primaryImg, extraImg), 0.5, false) : (primaryImg || extraImg);
@@ -450,7 +450,7 @@ async function drawSprite(ctx, group, item, palInfo, primary, extra, style = {})
     prompt: [...tags, basePrompt].join(", "),
     negative: withAutoNegatives(made.negative, alpha, made.auto_negative),
     width, height, steps, cfg, seed, loras, alpha, pixel_decode,
-    ...refArgsFor(ctx, adapter, primary, { extraImg: extra, fallbackStrength: mode === "sprites" ? 0.9 : 0.95 }),
+    ...refArgsFor(ctx, adapter, primary, { extraImg: extra, portrait: mode === "portraits", fallbackStrength: mode === "sprites" ? 0.9 : 0.95 }),
     ...(papify && { papify }),
     stage: mode === "scenes" ? "sprite_scene" : mode === "portraits" ? "sprite_portrait" : "sprite_generate",
   };

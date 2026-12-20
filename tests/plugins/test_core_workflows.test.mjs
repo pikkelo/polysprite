@@ -2585,6 +2585,10 @@ test("SnapRef hybrid wiring: concept style_refs, T-Pose char->cs blend, Concept-
     const preview = await conceptPlugin.actions["prompt.preview"].run(ctx, { kind: "portrait", framing });
     await spritePlugin.actions["sprite.generate"].run(ctx, { group_id: "portraits", framing });
     assert.ok(preview.prompt.includes(tags) && genCalls.at(-1).prompt.includes(tags), framing);
+    const portrait = genCalls.at(-1);
+    assert.equal(portrait.ref_strength, 1);
+    assert.equal(portrait.ref_slots[0].mode, "cs");
+    assert.equal(portrait.ref_slots[0].mode_blend_to, undefined);
   }
 
   const sprGrp = await spritePlugin.actions["sprite.group_create"].run(ctx, { name: "Scenes", mode: "scenes" });

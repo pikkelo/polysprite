@@ -161,7 +161,9 @@ async function runGenerate(ctx, args) {
     });
   } else if (isBlobHandle(args.ref_image)) {
     body.ref_image_path = pngFile(args.ref_image);
-    body.ref_adapter_path = refAdapter(ctx, args.ref_adapter ?? null);
+    const adapter = refAdapter(ctx, args.ref_adapter ?? null);
+    if (!adapter) throw actionError("Model not found: anima_ref_adapter", "missing_model");
+    body.ref_adapter_path = adapter;
     body.ref_strength = f32(args.ref_strength ?? 1.0);
   }
   if (isBlobHandle(args.init_image)) {

@@ -108,7 +108,8 @@ async function planTpose(ctx, args) {
   const base = readBlob(defaults, "tpose.png");
   const swap = tposeMode(kind, id, outfit) === "cloth_swap";
   const clothes = tposeClothes(args, outfit, swap);
-  const saved = tposeSettings(d, id);
+  // No card shows these: the call or the preset decides them, never an earlier picture.
+  const { steps: _steps, cfg: _cfg, ref_adapter: _adapter, lora_file: _lora, ...saved } = tposeSettings(d, id);
   const resize = args.aspect != null || args.megapixels != null;
   const explicitSize = args.width != null || args.height != null;
   if (resize && explicitSize) throw actionError("Choose shape and megapixels, or explicit width and height.");
@@ -119,11 +120,9 @@ async function planTpose(ctx, args) {
   const [w, h] = restoreSize ? [saved.width, saved.height] : tposeSize(args.aspect ?? (prop ? "1:1" : DEFAULT_TPOSE_ASPECT), megapixels);
   const width = args.width ?? w, height = args.height ?? h;
   const { ref_strength: refStrength } = tposeStrength(d, id, swap, args.ref_strength);
-  // The quality preset picks the steps, whatever the last picture used.
-  const steps = args.steps ?? q.steps;
   args = { ...saved, ...args };
   const ref = await reference(ctx, d, args, outfit, swap ? base : null);
-  const cfg = args.cfg ?? 1;
+  const steps = args.steps ?? q.steps, cfg = args.cfg ?? 1;
   const seed = args.seed >= 0 ? args.seed
     : swap && args.lock_base_seed !== false && d.variants.default?.tpose_seed != null ? d.variants.default.tpose_seed : randomSeed();
   const refMegapixels = args.ref_megapixels ?? 0.25;

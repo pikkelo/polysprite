@@ -933,6 +933,8 @@ test("2D prompt helpers, LoRA strength, dimensions and PAPify", () => {
 });
 
 test("From Concept removes avoided clothes from the pose and appearance before adding the outfit", () => {
+  assert.match(composeTposePrompt("front view", "character", { appearance_tags: "brass goggles" }, true, true,
+    { outfit_prompt: "long coat" }).prompt, /brass goggles/, "From Base describes the character without Avoid too");
   const { prompt } = composeTposePrompt("front view, brown boots", "character",
     { gender_tag: "1girl", appearance_tags: "red hair, blue tunic" }, false, true,
     { outfit_prompt: "yellow jacket, black shorts, brown boots", outfit_negative: "blue tunic, boots" });
@@ -1627,9 +1629,9 @@ test("a full variant rerolls the default T-pose without hidden clothes", async (
   assert.match(requests[3].prompt, /armor/);
   assert.doesNotMatch(requests[3].prompt, /blue coat/);
   const { variants } = ctx.project.data(), row = variants[fresh.active_variant];
-  ctx.project.setData({ variants: { ...variants, [row.id]: { ...row, ref_meta: { ...row.ref_meta, steps: 99 } } } });
+  ctx.project.setData({ variants: { ...variants, [row.id]: { ...row, ref_meta: { ...row.ref_meta, steps: 99, cfg: 9, ref_adapter: "gone/adapter.safetensors", lora_file: "gone/lora.safetensors" } } } });
   await generate({});
-  assert.equal(requests[4].steps, requests[0].steps, "the quality preset picks the steps");
+  assert.deepEqual(requests[4], requests[0], "what the card doesn't show is not reused");
 });
 
 test("T-pose reference strength follows the outfit and source, with explicit and saved values first", async () => {
@@ -1646,15 +1648,15 @@ test("T-pose reference strength follows the outfit and source, with explicit and
   const actions = lowpolyPlugin.actions;
   ctx.variantData("default").write("tpose.png", PNG_BYTES);
   const variant = await actions["outfits.create"].run(ctx, { name: "Winter", tpose_mode: "auto" });
-  assert.equal(variant.ref_meta.ref_strength, 0.35);
+  assert.equal(variant.ref_meta.ref_strength, 0.5);
   const preview = async args => (await actions["lowpoly.prompt_preview"].run(ctx, { kind: "tpose", ...args })).ref_strength;
-  assert.equal(await preview({}), 0.35);
+  assert.equal(await preview({}), 0.5);
   assert.equal(await preview({ mode: "from_concept" }), 1);
   const generate = async args => {
     await actions["tpose.generate"].run(ctx, args);
     return strength;
   };
-  assert.equal(await generate({}), Math.fround(0.35));
+  assert.equal(await generate({}), 0.5);
   assert.equal(await preview({ mode: "from_concept" }), 1);
   assert.equal(await generate({ ref_strength: 1 }), 1);
   assert.equal(await generate({}), 1);

@@ -572,8 +572,7 @@ export function composeTposePrompt(base, kind, character, swap, useIdentity, out
   }
   base = base.trim();
   const prompt = !clothes ? base : swap ? base + "\n\n" + clothes : [base, clothes].filter(Boolean).join(", ");
-  // A swap keeps the base picture's own look, unless the removed clothes were stripped from it above.
-  return useIdentity ? composeIdentityPrompt(prompt, kind, character, !swap || Boolean(remove))
+  return useIdentity ? composeIdentityPrompt(prompt, kind, character, true)
     : { prompt: prompt.trim(), added: [], conflict: null };
 }
 

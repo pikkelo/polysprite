@@ -8,7 +8,7 @@ import { skeletonSignature } from "./rig_files.js";
 export const LOWPOLY_API = "/api/plugins/lowpoly";
 export const CONCEPT_API = "/api/plugins/concept";
 
-const BASE_VARIANT_STRENGTH = 0.35;
+const BASE_VARIANT_STRENGTH = 0.5;
 
 export function tposeStrength(data, id, swap, explicit) {
   const outfit = data.variants[id] || {};

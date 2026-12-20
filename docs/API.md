@@ -96,7 +96,7 @@ Names, descriptions and schemas are in `GET /api/lite/tools` and, for the rest, 
 ## Settings
 
 `GET /api/lite/settings` and `POST` read and change settings, which plugins declare in `plugin.toml`
-(`[settings.*]`); the kernel keeps `settings.json` and encrypts secrets. A setting flagged as a heuristic
+(`[settings.*]`); the kernel keeps `settings.json` and encrypts secrets on Windows (on Linux only the user can read their file). A setting flagged as a heuristic
 changes what the app makes and applies the next time its step runs. `GET /api/lite/settings/heuristics`
 returns each value, its source (`env`, `settings` or `default`) and the allowed values; `POST` with
 `{"id": "...", "value": ...}` saves one (`null` restores the default). `POLYSPRITE_H_<ID>` (uppercase, the id

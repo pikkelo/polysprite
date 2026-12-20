@@ -264,7 +264,7 @@ def test_command(name_filter="", packages=(), root=ROOT):
     integration = ["--test", "*"] if any(any((d / "tests").glob("*.rs")) for d in in_scope) else []
     command = ["cargo", "test", "--release", "--locked", "--manifest-path", "src-tauri/Cargo.toml", *scope,
                *(["--no-default-features"] if sys.platform == "linux" else []),
-               "--lib", *integration, "--", "--skip", "sd_ffi"]
+               "--lib", *integration, "--no-fail-fast", "--", "--skip", "sd_ffi"]
     return command + [name_filter] if name_filter else command
 
 

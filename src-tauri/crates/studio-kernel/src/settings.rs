@@ -833,10 +833,17 @@ mod tests {
         let dir = fresh_dir("dpapi");
         let mgr = manager(&dir);
         mgr.update(patch(&[("t.key", json!("sk-supersecret1234"))])).unwrap();
-        let raw = fs::read_to_string(dir.join(SECRETS_FILE)).unwrap();
-        assert!(!raw.contains("sk-supersecret1234"), "{raw}");
-        if cfg!(windows) {
+        let path = dir.join(SECRETS_FILE);
+        #[cfg(windows)]
+        {
+            let raw = fs::read_to_string(&path).unwrap();
+            assert!(!raw.contains("sk-supersecret1234"), "{raw}");
             assert!(raw.contains("\"dpapi:"), "{raw}");
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
         }
         let again = manager(&dir);
         assert_eq!(again.get_secret("t.key").as_deref(), Some("sk-supersecret1234"));

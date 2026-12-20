@@ -90,11 +90,35 @@ export function clampPixelStyle(value) {
   return round2(Math.max(PIXEL_STYLE_MIN, Math.min(PIXEL_STYLE_MAX, v)));
 }
 
+const buildAxis = { type: "number", minimum: -1, maximum: 1 };
+const endpoint = { type: "string", minLength: 1, maxLength: 40, pattern: ".*\\S.*" };
+export const TPOSE_BUILD_ARGS = {
+  build: { ...buildAxis, description: "Long legs (-1) to chibi (+1). Zero adds no tag." },
+  build_sliders: {
+    type: "array", description: "Word pairs weighted toward left (-1) or right (+1). Zero saves the pair without a tag.",
+    items: { type: "object", required: ["left", "right", "value"], additionalProperties: false,
+      properties: { left: endpoint, right: endpoint, value: buildAxis } },
+  },
+};
+
+function weightedTag(level, tags) {
+  return `(${tags[level > 0 ? 1 : 0]}:${Math.abs(level).toFixed(2)})`;
+}
+
+export function tposeBuildPrompt(prompt, { build, build_sliders = [] }) {
+  const tags = [prompt];
+  if (build) tags.push(weightedTag(build, ["long legs", "chibi"]));
+  for (const { left, right, value } of build_sliders) {
+    if (value) tags.push(weightedTag(value, [left.trim(), right.trim()]));
+  }
+  return tags.filter(Boolean).join(", ");
+}
+
 /** Weighted style tags for (style_x: Game asset <-> Illustration, style_y: Simplified <-> Layered). */
 export function pixelStyleTags(styleX = null, styleY = null) {
   const out = [];
   for (const [level, tags] of [[clampPixelStyle(styleX), PIXEL_VISUAL_TAGS], [clampPixelStyle(styleY), PIXEL_RENDERING_TAGS]]) {
-    if (level) out.push(`(${tags[level > 0 ? 1 : 0]}:${Math.abs(level).toFixed(2)})`);
+    if (level) out.push(weightedTag(level, tags));
   }
   return out;
 }

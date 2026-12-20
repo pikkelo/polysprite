@@ -74,6 +74,7 @@
     mixer = binding && currentClips.length ? new THREE.AnimationMixer(root) : null;
     if (mixer) mixer.timeScale = state.animSpeed;
     wpAttachModel(editModel);
+    rebuildOutlineMeshes();
     setJointsData(binding ? { ...binding, ...info } : null, true);
     currentGroup.updateMatrixWorld(true);
     applyMaterialState();

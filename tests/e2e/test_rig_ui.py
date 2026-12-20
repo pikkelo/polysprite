@@ -17,6 +17,28 @@ class RigUi(E2ETest):
         self.page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
         self.page.screenshot(path=str(folder / name))
 
+    def test_outline_follows_wiggle(self):
+        self.goto_3d()
+        self.wait_mesh_loaded()
+        self.editor_js("""() => {
+            currentGroup.traverse(m => {
+                if (m.isMesh && m.geometry.attributes._wiggle) {
+                    const w = m.geometry.attributes._wiggle;
+                    w.array.fill(1);
+                    w.needsUpdate = true;
+                }
+            });
+        }""")
+        self.editor.select_option("#anim-select", "Walk_Cycle")
+        self.wait_editor("LiteViewer.getAnimationState().clip === 'Walk_Cycle'")
+        self.editor_js("() => tshEdit('Outline', cfg => { cfg.outline = 'black'; })")
+        self.capture("outline.png")
+        self.assertTrue(self.editor_js("""outlineEntries.some(e => e.mesh.isSkinnedMesh) &&
+            outlineEntries.every(({mesh, hull, geo, mat}) => hull.skeleton === mesh.skeleton &&
+                mat.skinning === !!mesh.isSkinnedMesh && geo.attributes.skinWeight === mesh.geometry.attributes.skinWeight &&
+                geo.attributes._wiggle && geo.attributes._wiggle === mesh.geometry.attributes._wiggle &&
+                mat.userData._ps1SnapHooked)"""))
+
     def test_joint_editor_locks_animation_until_tool_changes(self):
         self.goto_3d()
         self.editor.select_option("#anim-select", "Walk_Cycle")

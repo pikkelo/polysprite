@@ -45,7 +45,7 @@ export function updateVariant(ctx, id, patch) {
 // is pixel art (frameSheet's). Whatever is not given is cleared with the picture before it.
 export async function saveTpose(ctx, id, image, known = {}) {
   await ctx.artifacts.write("tpose", { files: { "lowpoly/tpose.png": image } }, { variant: id });
-  updateVariant(ctx, id, { tpose_seed: null, tpose_warning: null, tpose_blocks: null, tpose_palette: null, ...known });
+  updateVariant(ctx, id, { tpose_build: null, tpose_seed: null, tpose_warning: null, tpose_blocks: null, tpose_palette: null, ...known });
 }
 
 function outfitPatch(args) {

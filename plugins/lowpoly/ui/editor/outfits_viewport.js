@@ -696,6 +696,7 @@ function renderTPoseSection(preserveDraft = true) {
   const isSwap = isNonDefault && tposeMode === "cloth_swap";
   const isConceptMode = isNonDefault && !isGarment && tposeMode === "from_concept";
 
+  $("tpose-build").hidden = isSwap || uiState.kind === "prop";
   $("cloth-swap-fields").hidden = !isNonDefault;
   if ($("outfit-source-row")) $("outfit-source-row").hidden = !isNonDefault || isGarment;
   for (const [id, val] of [["outfit-source-swap", "cloth_swap"], ["outfit-source-concept", "from_concept"]]) {
@@ -846,6 +847,7 @@ async function generateTPose() {
         ref_source: $("ref-source").value || "concept",
         use_tpose_lora: useTposeLora,
         use_pixel_lora: usePixelLora,
+        ...tposeBuildArgs(),
         style_x: usePixelLora ? readPixelStyleAxis("ref-style-x") : undefined,
         style_y: usePixelLora ? readPixelStyleAxis("ref-style-y") : undefined,
         extra_lora_file: extraLoraFile,

@@ -15,7 +15,7 @@ const PIXEL_STYLE_SLIDERS = [
 ];
 
 function styleSliderMax(s) {
-  return s.pixel ? PIXEL_STYLE_MAX : STYLE_SLIDER_MAX;
+  return s.max ?? (s.pixel ? PIXEL_STYLE_MAX : STYLE_SLIDER_MAX);
 }
 
 function styleSliderMin(s) {
@@ -142,7 +142,7 @@ function mountStyleSliders(host, state, opts) {
     const left = document.createElement("input");
     const right = document.createElement("input");
     left.type = right.type = "text";
-    left.placeholder = "optional";
+    left.placeholder = opts.pairs ? "Left end" : "optional";
     right.placeholder = "e.g. rough";
     left.setAttribute("aria-label", "Left end");
     right.setAttribute("aria-label", "Right end");
@@ -155,7 +155,7 @@ function mountStyleSliders(host, state, opts) {
     const cancel = xsHud("×", () => closeEditor());
     cancel.classList.add("ssl-x");
     cancel.setAttribute("aria-label", "Cancel");
-    const sync = () => { ok.disabled = !left.value.trim() && !right.value.trim(); };
+    const sync = () => { ok.disabled = opts.pairs ? !left.value.trim() || !right.value.trim() : !left.value.trim() && !right.value.trim(); };
     for (const inp of [left, right]) {
       inp.addEventListener("input", sync);
       inp.addEventListener("keydown", (e) => {
@@ -182,7 +182,7 @@ function mountStyleSliders(host, state, opts) {
       const index = slider ? sliders.findIndex(c => c.id === slider.id) : sliders.length;
       if (index >= 0 && !sliders.some((c, i) => i !== index && c.id === id)
           && (slider?.left !== l || slider?.right !== r)) {
-        const next = { left: l, right: r };
+        const next = { id, left: l, right: r, ...opts.rowDefaults };
         const value = slider ? Math.max(styleSliderMin(next), clampStyleSlider(state.values[slider.id])) : 0;
         if (slider) delete state.values[slider.id];
         sliders[index] = next;
@@ -250,7 +250,7 @@ function mountStyleSliders(host, state, opts) {
     };
     r._paint = paint;
     r.append(...(oneWay ? [l, input] : [l, input, rr]));
-    if (!s.pixel) {
+    if (!s.pixel && !s.fixed) {
       const x = xsHud("×", () => {
         state.list = state.list.filter((c) => c.id !== s.id);
         delete state.values[s.id];

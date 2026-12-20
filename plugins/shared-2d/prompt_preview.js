@@ -5,7 +5,7 @@ import {
   PROP_CLEAN_PROMPT, PROP_DEFAULT_PROMPT,
 } from "./presets.js";
 import {
-  PIXEL_STYLE_AXIS, autoNegativeTags, composeCharacterPrompt, composeIdentityPrompt, composeTposePrompt, ensureWhiteBgFallback, singleLoraList, stripTags, TPOSE_3D_CLAY_TAGS,
+  TPOSE_BUILD_ARGS, tposeBuildPrompt, PIXEL_STYLE_AXIS, autoNegativeTags, composeCharacterPrompt, composeIdentityPrompt, composeTposePrompt, ensureWhiteBgFallback, singleLoraList, stripTags, TPOSE_3D_CLAY_TAGS,
 } from "./prompts.js";
 
 const savedString = (row, key) => typeof row?.[key] === "string" ? row[key] : undefined;
@@ -58,7 +58,7 @@ function tposePrompt(ctx, args, data, projectKind, character) {
     outfit_prompt: args.outfit_prompt ?? outfit?.outfit_prompt,
     outfit_negative: args.outfit_negative ?? outfit?.outfit_negative,
   });
-  return { ...identity, loras, removeBg };
+  return { ...identity, loras, removeBg, build: !prop && !swap };
 }
 
 function conceptPrompt(args, data, projectKind, character) {
@@ -127,8 +127,9 @@ async function previewPrompt(ctx, args, refinePrompt) {
   if (args.auto_tags == null && whiteBgPrefix !== null) {
     prompt = portrait ? [whiteBgPrefix, prompt.trim()].filter(Boolean).join(", ") : ensureWhiteBgFallback(prompt);
   }
+  prompt = autoPromptTags(ctx, prompt, plan.loras, rgba, { ...options, autoTags: args.auto_tags }, info.style_loras);
   return {
-    kind, prompt: autoPromptTags(ctx, prompt, plan.loras, rgba, { ...options, autoTags: args.auto_tags }, info.style_loras),
+    kind, prompt: plan.build ? tposeBuildPrompt(prompt, args) : prompt,
     added: plan.added, conflict: plan.conflict, gender_tag: savedString(character, "gender_tag") ?? "1other", auto_tags: autoTags,
     auto_negative: autoNegativeTags(args.negative ?? savedString(saved, "negative") ?? "", removeBg),
   };
@@ -145,6 +146,7 @@ export function promptPreviewAction(declaration, refinePrompt) {
       ...fields("string", "kind prompt negative variant mode outfit_prompt outfit_negative gender_tag appearance_tags character_name category view lora_file extra_lora_file transparent_mode framing outline_tag palette_tag auto_tags"),
       ...fields("boolean", "use_identity use_tpose_lora use_pixel_lora remove_bg limited_palette"),
       ...fields("number", "lora_strength extra_lora_strength"),
+      ...TPOSE_BUILD_ARGS,
       style_x: PIXEL_STYLE_AXIS, style_y: PIXEL_STYLE_AXIS,
     } },
     run: (ctx, args) => previewPrompt(ctx, args, refinePrompt),

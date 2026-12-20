@@ -100,7 +100,7 @@ export async function state2d(ctx) {
     kind: project.kind,
     character: d.character,
     meta: d.meta,
-    ref_meta: { ...d.ref_meta, lock_base_seed: d.variants[active]?.lock_base_seed !== false },
+    ref_meta: { ...d.ref_meta, ...d.variants[active]?.tpose_build, lock_base_seed: d.variants[active]?.lock_base_seed !== false },
     seed_locks: { ...d.seed_locks, tpose: d.variants[active]?.tpose_seed_lock ?? -1 },
     bake_cfg: d.bake_cfg,
     refine_cfg: d.refine_cfg,

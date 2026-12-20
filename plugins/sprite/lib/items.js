@@ -1,5 +1,7 @@
 // State, presets, concept/source resolution, and image encoding helpers for `plugins/sprite`.
 
+import { isInternalPixelLora } from "../shared-2d/prompts.js";
+
 export const MODES = ["sprites", "portraits", "layers", "scenes"];
 export const ITEM_ID_RE = /^[a-z0-9][a-z0-9_-]{0,120}$/;
 export const GROUP_ID_RE = /^[a-z0-9][a-z0-9_-]{0,80}$/;
@@ -465,6 +467,7 @@ export const wornItems = (group) => group.items.filter((it) => it.visible !== fa
 export function listSources(state, concepts) {
   const rows = [
     ...concepts.items.map((c) => ({
+      use_pixel_lora: c.seed != null && isInternalPixelLora(c.meta?.lora_file) && Number(c.meta.lora_strength ?? 1) !== 0,
       id: c.id, kind: "concept", label: c.label, palette: c.palette, base_prompt: describe(c.character, state.kind),
       url: `/api/plugins/sprite/concept/${encodeURIComponent(c.id)}/image?rev=${c.revision || 1}`,
     })),
@@ -476,11 +479,12 @@ export function listSources(state, concepts) {
   const find = (id) => rows.find((r) => r.id === id);
   const sourceOf = (g) => find(sourceIdOf(g)) || find(concepts.main_id) || rows.find((r) => r.kind === "upload") || null;
   for (const g of state.groups.filter((row) => row.mode === "layers" && sourceOf(row))) {
-    const { palette, base_prompt, url } = sourceOf(g);
+    const { palette, base_prompt, url, use_pixel_lora } = sourceOf(g);
     const rev = contentKey([url, g.settings.outline, wornItems(g).map((it) => [it.id, it.updated_at])]);
-    rows.push({ id: `outfit:${g.id}`, kind: "layers", label: g.name, palette, base_prompt, url: `/api/plugins/sprite/group/${encodeURIComponent(g.id)}/worn?rev=${rev}` });
+    rows.push({ id: `outfit:${g.id}`, kind: "layers", label: g.name, palette, base_prompt, use_pixel_lora, url: `/api/plugins/sprite/group/${encodeURIComponent(g.id)}/worn?rev=${rev}` });
   }
-  return { rows, sourceOf };
+  const pixelOf = (g) => sourceOf(g)?.use_pixel_lora ?? g.settings.use_pixel_lora;
+  return { rows, sourceOf, pixelOf };
 }
 
 // What an item is crowned as: a portrait for its expression.

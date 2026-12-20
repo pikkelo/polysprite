@@ -1121,6 +1121,7 @@ async function settingsSaveQuality(quality) {
   try {
     const data = await ps.call("studio.set_quality", { quality });
     settingsRenderQuality(data);
+    liveSyncChanged();
   } catch (err) {
     toast(err.message, true);
     settingsLoadQuality();

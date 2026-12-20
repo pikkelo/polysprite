@@ -23,6 +23,8 @@ import {
   isActionMissingError,
   isObj,
   itemFiles,
+  listConcepts,
+  listSources,
   loadSpriteState,
   nowStamp,
   publicItem,
@@ -401,14 +403,16 @@ export async function previewAutoTags(ctx, args) {
   const base = group.mode === "layers" ? await resolveGroupBase(ctx, state, group) : null;
   if (group.mode === "layers" && !base) return { auto_tags: "", auto_negative: "" };
   const back = backgroundOf(ctx, group, { item, base, args });
+  const { loras } = await resolveLoras(ctx, state, group, args, await resolveAnimaInfo(ctx));
   return {
-    auto_tags: autoTags(back, state.kind, drawsPixelArt(resolveLoras(await resolveAnimaInfo(ctx), group.settings, args))),
+    auto_tags: autoTags(back, state.kind, drawsPixelArt(loras)),
     auto_negative: autoNegativeTags(args.negative ?? group.settings.negative, back.cutout),
   };
 }
 
-function resolveLoras(info, groupSettings, args) {
-  const usePix = args.use_pixel_lora !== undefined ? !!args.use_pixel_lora : groupSettings.use_pixel_lora !== false;
+async function resolveLoras(ctx, state, group, args, info) {
+  const groupSettings = group.settings;
+  const usePix = args.use_pixel_lora ?? listSources(state, await listConcepts(ctx)).pixelOf(group);
   const loras = [];
   if (usePix && info.default_lora) loras.push([info.default_lora, 1.0]);
   const extra = typeof args.lora_name === "string" ? args.lora_name.trim() : String(groupSettings.lora_name || "").trim();
@@ -416,7 +420,7 @@ function resolveLoras(info, groupSettings, args) {
   if (extra && str !== 0 && !loras.some(([f]) => f === extra)) {
     loras.push([extra, str]);
   }
-  return loras;
+  return { loras, usePix };
 }
 
 const drawsPixelArt = (loras) => loras.some(([f, w]) => w !== 0 && isInternalPixelLora(f));
@@ -506,7 +510,7 @@ export async function generateSprites(ctx, args) {
 
   const info = await resolveAnimaInfo(ctx);
   const palInfo = await resolvePaletteInfo(ctx, args.palette ?? settings.palette ?? source?.palette ?? null);
-  const loras = resolveLoras(info, settings, args);
+  const { loras, usePix } = await resolveLoras(ctx, state, group, args, info);
   const hasPixel = drawsPixelArt(loras);
   const postCfg = {
     ...defaultPostCfg(mode),
@@ -545,7 +549,8 @@ export async function generateSprites(ctx, args) {
   const { post_cfg: _post, outline: _outline, ...own } = group.settings;
   // What each picture keeps to be made again with.
   const madeWith = {
-    ...own, prompt: String(args.prompt || "").trim(), negative: args.negative ?? settings.negative, base_prompt: basePrompt,
+    ...own, use_pixel_lora: usePix,
+    prompt: String(args.prompt || "").trim(), negative: args.negative ?? settings.negative, base_prompt: basePrompt,
     auto_tags: args.auto_tags ?? null, auto_negative: args.auto_negative ?? null,
   };
   const back = mode === "layers" ? null : backgroundOf(ctx, group, { args });
@@ -806,7 +811,7 @@ async function runSpriteInpaintPass(ctx, args) {
   const userNeg = String(args.negative || "").trim();
   const maskDecoded = decodeImageBase64(ctx, args.mask_b64, "inpaint mask");
   const info = await resolveAnimaInfo(ctx);
-  const loras = resolveLoras(info, group.settings, args);
+  const { loras } = await resolveLoras(ctx, state, group, args, info);
   const hasPixel = drawsPixelArt(loras);
   const steps = Math.max(1, Math.round(Number(args.steps ?? group.settings.steps ?? 8)));
   const denoise = f32(clamp(args.denoise ?? 0.72, 0.1, 1.0));

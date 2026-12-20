@@ -98,8 +98,10 @@ async function getState(ctx) {
     readConcept(ctx, null),
   ]);
   const hasBase = Boolean(concepts?.items?.length || state.sources.length);
-  const { rows, sourceOf } = listSources(state, concepts);
-  const groups = state.groups.map((g) => ({ ...publicGroup(g, hasBase), source_id: sourceOf(g)?.id || null }));
+  const { rows, sourceOf, pixelOf } = listSources(state, concepts);
+  const groups = state.groups.map((g) => ({
+    ...publicGroup(g, hasBase), source_id: sourceOf(g)?.id || null, use_pixel_lora: pixelOf(g),
+  }));
   const sources = new Set(rows.map((row) => row.id));
   for (const group of groups) {
     for (const item of group.items) item.can_redraw = canRedraw(ctx, item, anima, sources.has(item.source_concept_id));

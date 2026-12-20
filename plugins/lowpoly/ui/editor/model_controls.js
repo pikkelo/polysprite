@@ -167,9 +167,7 @@ async function loadEditorOptions() {
   uiState.promptDefaults = info.defaults || {}; // PROP-SUBJECT: tells an untouched Style Tags box apart
 
   const painters = await ps.call("texture.painters");
-  uiState.defaultPaintQuality = painters.paint_quality;
   syncShapeBackendControls(painters);
   syncPaintBackendControls(painters);
-  syncPaintQualityUi(painters.paint_quality);
   return info;
 }

@@ -19,6 +19,8 @@ import shutil
 import subprocess
 import sys
 
+import native_cache
+
 REPOSITORY = "https://github.com/leejet/stable-diffusion.cpp.git"
 PIN = "0d71f963af9c94941f4a67e8ea145935651dd756"
 WINDOWS = os.name == "nt"
@@ -148,7 +150,7 @@ def main(argv=None):
         build = source / "build-win-vk"
         check_ninja_deps(build, env)
         configure = [*common, "-DSD_VULKAN=ON", "-DSD_BUILD_SHARED_LIBS=OFF", "-DSD_WEBP=OFF", "-DSD_WEBM=OFF",
-                     f"-DCMAKE_PREFIX_PATH={sdk}", f"-DSPIRV-Headers_DIR={Path(sdk, 'cmake', 'SPIRV-Headers')}",
+                     f"-DCMAKE_PREFIX_PATH={sdk}", f"-DSPIRV-Headers_DIR={native_cache.spirv_headers_dir(sdk)}",
                      f"-DVulkan_INCLUDE_DIR={Path(sdk, 'Include')}", f"-DVulkan_LIBRARY={Path(sdk, 'Lib', 'vulkan-1.lib')}",
                      f"-DVulkan_GLSLC_EXECUTABLE={Path(sdk, 'Bin', 'glslc.exe')}"]
     elif MAC:

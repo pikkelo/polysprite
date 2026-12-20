@@ -10,6 +10,15 @@ import sys
 
 from native_artifacts import digest, main_checkout, read_manifest
 
+SPIRV_CONFIG = "SPIRV-HeadersConfig.cmake"
+
+
+def spirv_headers_dir(sdk):
+    for config in Path(sdk).rglob(SPIRV_CONFIG):
+        if config.is_file():
+            return config.parent
+    raise SystemExit(f"Cannot find {SPIRV_CONFIG} under VULKAN_SDK={sdk}")
+
 
 def source_identity(root, llm=False):
     root = Path(root)
@@ -40,9 +49,11 @@ def build_identity(root, sdk, prefix, llm=False):
         identity["compiler"] = subprocess.check_output([os.environ.get("CXX", "c++"), "--version"], text=True).strip()
     if sdk:
         sdk_root = Path(sdk)
+        if os.name == "nt":
+            config = spirv_headers_dir(sdk_root) / SPIRV_CONFIG
+            identity[config.relative_to(sdk_root).as_posix()] = digest(config)
         identity["sdk_header"] = digest(sdk_root / "include/vulkan/vulkan_core.h")
-        for relative in (("Bin/glslc.exe", "Lib/vulkan-1.lib", "cmake/SPIRV-Headers/SPIRV-HeadersConfig.cmake")
-                         if os.name == "nt" else ("bin/glslc",)):
+        for relative in (("Bin/glslc.exe", "Lib/vulkan-1.lib") if os.name == "nt" else ("bin/glslc",)):
             identity[relative] = digest(sdk_root / relative)
     identity["flags"] = {k: os.environ[k] for k in ("CC", "CXX", "CFLAGS", "CXXFLAGS") if k in os.environ}
     return identity

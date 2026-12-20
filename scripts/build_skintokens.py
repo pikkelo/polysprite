@@ -236,7 +236,9 @@ target_link_libraries(skintokens-precision-check PRIVATE ggml)
     prefixes = [args.cmake_prefix, args.vulkan_sdk]
     flags += ["-DCMAKE_PREFIX_PATH=" + ";".join(p for p in prefixes if p)]
     sdk = Path(args.vulkan_sdk) if args.vulkan_sdk else None
-    if sdk and (sdk / "cmake/SPIRV-Headers").is_dir():
+    if os.name == "nt":
+        flags += ["-DSPIRV-Headers_DIR=" + native_cache.spirv_headers_dir(sdk).as_posix()]
+    elif sdk and (sdk / "cmake/SPIRV-Headers").is_dir():
         flags += ["-DSPIRV-Headers_DIR=" + (sdk / "cmake/SPIRV-Headers").as_posix()]
     if sdk and (sdk / "bin/glslc").is_file():  # ahead of a distribution glslc too old for ggml's int8 shaders
         flags += ["-DVulkan_GLSLC_EXECUTABLE=" + (sdk / "bin/glslc").as_posix()]

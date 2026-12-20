@@ -30,6 +30,10 @@ class NativeArtifactsTests(unittest.TestCase):
                  "commit", "-qm", "baseline")
         self.git("checkout", "-qb", "task")
 
+    def test_official_vulkan_sdk_layout(self):
+        config = self.write("Lib/cmake/SPIRV-Headers/SPIRV-HeadersConfig.cmake", "")
+        self.assertEqual(native_cache.spirv_headers_dir(self.root), config.parent)
+
     def git(self, *args):
         return subprocess.check_output(["git", "-C", str(self.root), *args], text=True).strip()
 

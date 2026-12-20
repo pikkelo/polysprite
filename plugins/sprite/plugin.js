@@ -615,6 +615,7 @@ export const pluginDefinition = {
         properties: {
           group_id: str,
           item_id: nullableStr,
+          draft_id: str,
           as_copy: { type: "boolean" },
           from_seed: { type: "boolean" },
           palette: { type: "object" },

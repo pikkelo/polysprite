@@ -447,6 +447,7 @@ function pictureInpaint(page) {
       base, prompt, label: prompt || (negative ? `Remove ${negative}` : ""), ...page.entry?.(out),
     });
     redraw(key);
+    return out;
   }
 
   // The shown try as a picture of its own; the one it was drawn on stays as saved.

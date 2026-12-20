@@ -8,6 +8,7 @@ import {
   EXPRESSION_PRESETS,
   FRAMING_PRESETS,
   GREY_BG_TAGS,
+  ITEM_ID_RE,
   WHITE_BG_TAGS,
   actionError,
   bytesToBase64,
@@ -1060,6 +1061,7 @@ export async function inpaintSpritePreview(ctx, args) {
       mode: "layers",
       group_id: pass.group.id,
       item_id: pass.targetItem?.id || null,
+      ...(!pass.targetItem && { draft_id: `lay_${pass.group.id}_${randHex()}` }),
       seed: pass.seed, pixel_lora_file: pass.pixel_lora_file,
       width: pass.gridW,
       height: pass.gridH,
@@ -1122,7 +1124,12 @@ export async function inpaintSpriteApply(ctx, args) {
     }
 
     const palInfo = await resolvePaletteInfo(ctx, args.palette ?? group.settings.palette ?? base.palette ?? null);
-    const id = `lay_${state.next_seq++}_${randHex(4)}`;
+    // Paint and Cut Out in the same Apply address the piece created here.
+    const seq = state.next_seq++;
+    const id = args.draft_id || `lay_${seq}_${randHex(4)}`;
+    if (!ITEM_ID_RE.test(id) || state.groups.some((g) => g.items.some((it) => it.id === id))) {
+      throw actionError("Invalid outfit piece ID.", "bad_request");
+    }
     const files = itemFiles(id, false);
     ctx.projectData.writeBlob(files.cutout_path, layerBlob);
     ctx.projectData.writeBlob(files.path, layerBlob);

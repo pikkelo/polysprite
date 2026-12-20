@@ -58,6 +58,44 @@ class UnifiedSpritesWorkbench(E2ETest):
     def open_tab(self, sf, kind):
         sf.locator(".sp-tabs button", has_text=kind).click()
 
+    def test_sprite_group_row(self):
+        self.click_mode("sprites")
+        sf = self.sprites_frame()
+        row = sf.locator(".sp-group.sel")
+        self.assertEqual(row.locator(".ppal-nm").inner_text(), "Sprites 1")
+        self.assertEqual(row.locator(".sp-count").inner_text(), "0")
+        self.assertTrue(row.locator("[aria-haspopup=menu]").is_visible())
+        self.assertEqual(row.locator(".xs-pk-im").count(), 0)
+        min_height = "el => getComputedStyle(el).minHeight"
+        self.assertEqual(row.evaluate(min_height), sf.locator(".sp-from").evaluate(min_height))
+
+    def test_sprite_textareas_grow_with_content(self):
+        self.click_mode("sprites")
+        sf = self.sprites_frame()
+        box = sf.locator('[data-field="Describe"]')
+        height = box.bounding_box()["height"]
+        words = "sword swing\n" * 6
+        box.fill(words)
+        self.assertGreater(box.bounding_box()["height"], height)
+        self.open_tab(sf, "Scenes")
+        self.open_tab(sf, "Sprites")
+        self.assertGreater(box.bounding_box()["height"], height)
+        box.evaluate("el => el.value = ''")
+        self.assertEqual(box.bounding_box()["height"], height)
+        tags = sf.locator("#sp-auto-tags")
+        tags.evaluate("(el, words) => el.value = words", words)
+        sf.locator(".sp-more summary").click()
+        self.assertGreater(tags.bounding_box()["height"], height)
+
+    def test_sprite_empty_describe(self):
+        self.click_mode("sprites")
+        sf = self.sprites_frame()
+        fields = sf.locator("textarea[data-field]:visible").evaluate_all("els => els.map(el => el.dataset.field)")
+        self.assertEqual(fields, ["Describe", "Avoid / Exclude", "Base prompt"])
+        sf.locator(".stage-action", has_text="Generate").click()
+        self.wait_toast("Describe", error=True)
+        self.assertEqual(sf.evaluate("document.activeElement.dataset.field"), "Describe")
+
     def test_failed_generate_reports_one_readable_error(self):
         self.allow_console("400|503")
         self.click_mode("sprites")
@@ -464,7 +502,29 @@ class SpriteLooks(E2ETest):
         self.assertEqual([name for name in before if restyled[name] != outlined[name]], ["Happy"])
 
 
-    def test_an_outfit_gets_a_painted_piece_named_after_its_words(self):
+    def test_sprite_pixel_art_follows_concept_until_edited(self):
+        self.worker.queue("/anima/generate", image=Image.new("RGBA", (1024, 1024), "blue"))
+        api("/api/plugins/concept/concept/generate", {"seed": 46, "lora_file": "loras/pixel_art.safetensors"})
+        self.click_mode("sprites")
+        sf = self.sprites_frame()
+        pixel = sf.locator(".sp-checks input").first
+        sf.locator(".sp-from").click()
+        concepts = sf.locator('.sp-sources[aria-label="Concepts"] .xs-pk')
+
+        def choose(label):
+            concepts.filter(has_text=label).click()
+            self.wait_until(lambda: label in sf.locator(".sp-from").inner_text(), 10, "From changed")
+
+        choose("Concept 1")
+        self.assertFalse(pixel.is_checked())
+        choose("Concept 2")
+        self.assertTrue(pixel.is_checked())
+        pixel.uncheck()
+        choose("Concept 1")
+        choose("Concept 2")
+        self.assertFalse(pixel.is_checked())
+
+    def _pending_piece(self):
         self.click_mode("sprites")
         sf = self.sprites_frame()
         self.open_tab(sf, "Outfits")
@@ -481,6 +541,32 @@ class SpriteLooks(E2ETest):
         self.wait_until(lambda: sf.locator(".edit-pending").text_content() == "1 change", 30, "the piece waits for Apply")
         self.assertIn("red scarf", self.worker.requests("/anima/generate")[-1]["prompt"])
         self.assertTrue(sf.locator(".stage-action", has_text="Reroll").is_visible())
+        return sf
+
+    def test_outfit_seed_lock(self):
+        sf = self._pending_piece()
+        seed = self.worker.requests("/anima/generate")[-1]["seed"]
+        self.assertEqual(sf.locator(".xs-seed-lock").get_attribute("aria-pressed"), "false")
+        self.assertEqual(sf.locator("#sp-seed").get_attribute("placeholder"), str(seed))
+        sf.locator(".xs-seed-lock").click()
+        sf.locator(".xs-tile", has_text="Winter Coat").click()
+        sf.locator(".xs-tile.sel", has_text="Winter Coat").wait_for()
+        UnifiedSpritesWorkbench._drag_on(self, sf, ".picture-mask .ps-pixel-brush")
+        self.assertEqual(sf.locator("#sp-seed").input_value(), str(seed))
+        self.worker.queue("/anima/generate", image=Image.new("RGBA", (1024, 1024), "blue"))
+        sf.locator(".stage-action", has_text="Generate").click()
+        self.wait_until(lambda: len(self.worker.requests("/anima/generate")) == 2, 30, "generate on another piece")
+        self.assertEqual(self.worker.requests("/anima/generate")[-1]["seed"], seed)
+        self.wait_idle()
+
+    def test_an_outfit_gets_a_painted_piece_named_after_its_words(self):
+        sf = self._pending_piece()
+        sf.locator('.xs-tool[data-tool="paint"]').click()
+        UnifiedSpritesWorkbench._drag_on(self, sf, ".pixel-paint-canvas")
+        sf.locator('.xs-tool[data-tool="cut"]').click()
+        sf.click('.xs-opts [data-cut-tool="erase"]')
+        UnifiedSpritesWorkbench._drag_on(self, sf, ".cutout-edit-canvas")
+        self.wait_until(lambda: sf.locator(".edit-pending").text_content() == "3 changes", 10, "piece and both strokes")
         sf.locator(".xs-apply").click()
         self.wait_until(lambda: sf.locator(".xs-tile", has_text="red scarf").count() == 1, 20, "the piece is in the outfit")
         self.assertEqual(sf.locator(".xs-tile").count(), 4, "New Piece and three pieces")

@@ -1444,6 +1444,8 @@ async function generateConcept(event) {
       uiState.lastSeed = out.seed;
       renderConceptView();
     }
+    conceptGen.generatedSeed = out.seed;
+    xsSyncSeed("concept");
     toast("Concept ready.");
   } catch (err) {
     renderConceptView();

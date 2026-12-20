@@ -680,7 +680,7 @@ export async function generateSprites(ctx, args) {
           adapter: (primary || extra) ? snaprefAdapter : null,
           pixel_decode: hasPixel && post.grid_mode === "div4" && Boolean(info.paths?.pixel_tae),
         },
-        seed: Number.isInteger(args.seed) && args.seed >= 0 ? baseSeed : baseSeed + i,
+        seed: baseSeed,
         ...itemFiles(id, !back.cutout),
         cutout_manual: false, edited_pixels: false, source_concept_id: source?.id || null,
         transparent_mode: back.cutout ? "anima_rgba" : "solid_white",

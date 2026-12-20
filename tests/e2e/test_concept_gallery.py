@@ -153,6 +153,15 @@ class ConceptGallery(E2ETest):
         self.assertEqual(self.crowns(), 1)
         self.screenshot("reopened.png")
 
+    def test_cut_out_reopens_on_background_by_key_and_button(self):
+        button = self.concept.locator('.xs-tool[data-tool="cut"]')
+        button.click()
+        for open_tool in (lambda: self.page.keyboard.press("c"), button.click):
+            self.concept.click('[data-cut-tool="restore"]')
+            button.click()
+            open_tool()
+            self.concept.locator('[data-cut-tool="erase_background"].active').wait_for()
+
     def test_pixel_art_and_cut_out_wait_for_apply(self):
         result = api("/api/plugins/concept/state")["main_concept_id"]
         self.wait_concept(f"xsSelected('concept') === '{result}'", 5, "the main concept picked")

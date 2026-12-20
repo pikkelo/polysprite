@@ -2,7 +2,7 @@
 
 Polysprite can be driven by LLM agents. The studio server inside `polysprite.exe` exposes a **tool
 catalogue** and an **async job queue** under `/api/lite`, and `polysprite.exe --mcp` turns them into an MCP
-server (see the README section *Drive Polysprite via MCP*). The UI calls the same routes the tools do.
+server (see the README section [Optional: Connecting an AI Assistant (MCP)](../README.md#optional-connecting-an-ai-assistant-mcp)). The UI calls the same routes the tools do.
 
 Loopback clients need no credentials: treat every process that can reach the loopback port as trusted.
 Browser origin checks keep other websites out, and MCP and plugin agents enforce user-only actions.

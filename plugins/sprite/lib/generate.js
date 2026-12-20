@@ -501,11 +501,13 @@ export async function generateSprites(ctx, args) {
   const height = args.height > 0 ? args.height : defaultH;
   const steps = Math.max(1, Math.round(Number(args.steps ?? settings.steps ?? (mode === "scenes" ? 10 : 8))));
   const cfgVal = args.cfg ?? settings.cfg ?? 1.0;
-  const baseSeed = Number.isInteger(args.seed) && args.seed >= 0 ? args.seed : randomSeed();
+  const seed = args.seed ?? settings.seed;
+  const baseSeed = Number.isInteger(seed) && seed >= 0 ? seed : randomSeed();
 
   // Persist user's chosen main controls onto the group.
   group.settings = {
     ...settings,
+    seed: baseSeed,
     aspect,
     megapixels,
     steps,
@@ -681,7 +683,7 @@ export async function generateSprites(ctx, args) {
           adapter: (primary || extra) ? snaprefAdapter : null,
           pixel_decode: hasPixel && post.grid_mode === "div4" && Boolean(info.paths?.pixel_tae),
         },
-        seed: Number.isInteger(args.seed) && args.seed >= 0 ? baseSeed : baseSeed + i,
+        seed: baseSeed,
         ...itemFiles(id, !back.cutout),
         cutout_manual: false, edited_pixels: false, source_concept_id: source?.id || null,
         transparent_mode: back.cutout ? "anima_rgba" : "solid_white",

@@ -128,7 +128,7 @@ class UnifiedSpritesWorkbench(E2ETest):
             10,
             "Portraits result tile",
         )
-        self.assertTrue(sf.locator(".xs-seed-lock").is_disabled(), "an added picture has no seed to keep")
+        self.assertTrue(sf.locator("#sp-seed").input_value().isdigit())
 
         # 2. Outfits group: both pieces drawn over the base; the eye on a piece takes it off and puts it back on
         self.open_tab(sf, "Outfits")
@@ -241,12 +241,12 @@ class UnifiedSpritesWorkbench(E2ETest):
         self.page.keyboard.press("Escape")
 
         # The palette row switches to a Classic palette with swatches, and back to the concept's
-        row = sf.locator(".sp-sidebar .ppal-btn:not(.sp-from)")
+        row = sf.locator(".sp-sidebar button.ppal-btn:not(.sp-from)")
         before = row.inner_text()
         row.click()
         sf.locator('.ppal .ppal-li[data-key^="classic:"]').first.click()
         self.wait_until(
-            lambda: sf.evaluate("document.querySelectorAll('.sp-sidebar .ppal-btn:not(.sp-from) .ppal-sws i').length >= 2"),
+            lambda: sf.evaluate("document.querySelectorAll('.sp-sidebar button.ppal-btn:not(.sp-from) .ppal-sws i').length >= 2"),
             10,
             "Picked palette shows its swatches",
         )
@@ -543,12 +543,16 @@ class SpriteLooks(E2ETest):
         self.assertTrue(sf.locator(".stage-action", has_text="Reroll").is_visible())
         return sf
 
-    def test_outfit_seed_lock(self):
+    def test_outfit_seed_dice(self):
         sf = self._pending_piece()
         seed = self.worker.requests("/anima/generate")[-1]["seed"]
-        self.assertEqual(sf.locator(".xs-seed-lock").get_attribute("aria-pressed"), "false")
-        self.assertEqual(sf.locator("#sp-seed").get_attribute("placeholder"), str(seed))
-        sf.locator(".xs-seed-lock").click()
+        field = sf.locator("#sp-seed")
+        self.assertEqual(field.input_value(), str(seed))
+        sf.get_by_role("button", name="New Seed").click()
+        self.assertNotEqual(field.input_value(), str(seed))
+        self.assertTrue(sf.locator(".stage-action", has_text="Generate").is_visible())
+        field.fill(str(seed))
+        field.blur()
         sf.locator(".xs-tile", has_text="Winter Coat").click()
         sf.locator(".xs-tile.sel", has_text="Winter Coat").wait_for()
         UnifiedSpritesWorkbench._drag_on(self, sf, ".picture-mask .ps-pixel-brush")
@@ -659,6 +663,7 @@ class SpriteLooks(E2ETest):
             return self.worker.requests("/anima/generate")[-1]
 
         describe.fill("sword")
+        sf.locator(".sp-checks label", has_text="Pixel Art").locator("input").check()
         sf.locator(".sp-more summary").click()
         self.wait_until(lambda: "pixel art" in auto.input_value(), 10, "the tags the settings add")
         self.assertIn("sticker border", avoid.input_value())
@@ -734,7 +739,22 @@ class SpriteLooks(E2ETest):
         self.worker.queue("/anima/generate", image=Image.new("RGBA", (1024, 1024), (200, 20, 20, 255)))
         sf.locator(".stage-action", has_text="Generate").click()
         self.wait_until(lambda: sf.locator(".xs-tile").count() == 2, 30, "the portrait is made")
+        self.wait_idle()
+        self.assertTrue(sf.locator(".stage-action", has_text="Reroll").is_visible())
         self.assertIn("1girl, winter coat, sad", self.worker.requests("/anima/generate")[-1]["prompt"])
+        seed = sf.locator("#sp-seed").input_value()
+        self.assertEqual(int(seed), self.worker.requests("/anima/generate")[-1]["seed"])
+        self.worker.queue("/anima/generate", image=Image.new("RGBA", (1024, 1024), "blue"))
+        sf.locator(".stage-action", has_text="Reroll").click()
+        self.wait_until(lambda: sf.locator(".xs-tile").count() == 3, 30, "rerolled")
+        rolled = sf.locator("#sp-seed").input_value()
+        self.assertNotEqual(rolled, seed)
+        self.assertEqual(int(rolled), self.worker.requests("/anima/generate")[-1]["seed"])
+        saved = next(g for g in api("/api/plugins/sprite/state")["groups"] if g["id"] == group["id"])
+        self.assertEqual(saved["settings"]["seed"], int(rolled))
+        sf.locator(".sp-expr-grid button", has_text="Happy").click()
+        self.assertTrue(sf.locator(".stage-action", has_text="Generate").is_visible())
+        self.assertEqual(sf.locator("#sp-seed").input_value(), rolled)
         self.open_tab(sf, "Scenes")
         self.assertEqual(box.input_value(), own)
         self.open_tab(sf, "Portraits")

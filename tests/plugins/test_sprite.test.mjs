@@ -696,14 +696,14 @@ test("all 4 group modes (sprites, portraits, layers, scenes) + inpaint + cutout 
     framing: "headshot",
     transparent_mode: "anima_rgba",
     expressions: ["neutral", "happy"],
-    seed: 50,
   });
   assert.equal(prtRes.generated.length, 2);
+  assert.equal(prtRes.generated[0].seed, prtRes.generated[1].seed);
   const prtTry2 = await spritePlugin.actions["sprite.generate"].run(ctx, {
     group_id: "portraits",
     expressions: ["happy"],
-    seed: 51,
   });
+  assert.equal(prtTry2.generated[0].seed, prtRes.generated[0].seed);
   assert.equal(prtTry2.generated[0].crowned, false);
   const crowned = spritePlugin.actions["sprite.item_update"].run(ctx, { item_id: prtTry2.generated[0].id, crown: true });
   assert.equal(crowned.item.crowned, true);

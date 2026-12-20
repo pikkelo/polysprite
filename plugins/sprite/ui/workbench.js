@@ -148,7 +148,7 @@ const paletteHost = () => document.querySelector(".xs-view");
       forms.set(id, {
         ...formOf(settings),
         redraw: mode === "layers" ? "area" : "whole",
-        seed: settings.seed,
+        seed: Number.isInteger(settings.seed) && settings.seed >= 0 ? settings.seed : xsRandomSeed(),
         expressions: new Set(["neutral", "happy", "angry", "sad"]),
         sceneRef: null, // { b64, name }
       });
@@ -198,6 +198,8 @@ const paletteHost = () => document.querySelector(".xs-view");
     view: () => stageHostEl,
     redraw: redrawPictures,
     addStep: (key, what, go) => {
+      lastRun.delete(form());
+      syncMake();
       steps.push({ what, keys: [`inpaint:${key}`], undo: () => go(-1), redo: () => go(1) });
       syncEditBar();
     },
@@ -758,14 +760,30 @@ const paletteHost = () => document.querySelector(".xs-view");
     return field;
   }
 
+  const lastRun = new WeakMap();
+
+  function makeInputs() {
+    const f = form();
+    const g = activeGroup();
+    return JSON.stringify({
+      ...f, expressions: [...f.expressions], source: g.source_id, palette: groupPalette(g),
+      target: painting() ? inpaintKey() : null,
+      basePrompt: paintsOwnWords() ? spriteInpaint.basePrompt(inpaintKey()) : groupWords(),
+    });
+  }
+
   // The card's parts that follow the painted area and the tries, from the state.
   function syncMake() {
     if (!makeCard) return;
     const area = painting();
     const ready = hasPicture(activeGroup()) && (!area || spriteInpaint.hasArea(inpaintKey()));
+    const f = form();
+    const reroll = lastRun.has(f) && lastRun.get(f) === makeInputs()
+      && (!area || spriteTries.draft(inpaintKey(), "Inpaint"));
+    if (!reroll) lastRun.delete(f);
     makeCard.setAction({
-      label: area && spriteTries.draft(inpaintKey(), "Inpaint") ? "Reroll" : "Generate",
-      primary: ready, disabled: !ready || uiState.busy, onClick: runGenerate,
+      label: reroll ? "Reroll" : "Generate",
+      primary: ready, disabled: !ready || uiState.busy, onClick: () => runGenerate(reroll),
     });
     if (!basePromptBox) return;
     const own = paintsOwnWords();
@@ -870,6 +888,8 @@ const paletteHost = () => document.querySelector(".xs-view");
       f.loraName && ui.slider({ label: "Style Strength", min: 0, max: 2, step: 0.05, value: f.loraStrength, onInput: (v) => { f.loraStrength = v; } }),
       rows.content,
     ].filter(Boolean));
+    makeCard.addEventListener("input", syncMake);
+    makeCard.addEventListener("change", syncMake);
     return makeCard;
   }
 
@@ -882,17 +902,19 @@ const paletteHost = () => document.querySelector(".xs-view");
       const mp = xsMegapixelsInit({
         inputId: "sp-megapixels", aspectId: "sp-aspect", outId: "sp-size", containerSel: ".xs-mp",
         computeSize: (aspect, value) => sizeFromAspectMp($("sp-aspect") ? aspect : f.aspect, value),
-        onChange: () => { f.megapixels = mp.value(); },
+        onChange: () => { f.megapixels = mp.value(); syncMake(); },
       });
       mp.bind();
     }
     xsSeedInit("sprites", {
-      form: f,
-      onChange(seed) { f.seed = seed; },
+      onChange(seed) { f.seed = seed; syncMake(); },
       onCommit(seed) {
-        updateGroup({ settings: { seed } }, "Could not save the seed.");
+        const g = activeGroup();
+        g.settings.seed = seed;
+        ps.call("sprite.group_settings", { group_id: g.id, settings: { seed } }).catch(err => toast(err.message, true));
       },
     });
+    if (activeGroup().settings.seed < 0) xsKeepSeed("sprites", f.seed);
     const more = sidebarEl.querySelector(".sp-more");
     more.open = moreOpen;
     more.ontoggle = () => { moreOpen = more.open; };
@@ -901,6 +923,7 @@ const paletteHost = () => document.querySelector(".xs-view");
       xsAutoTagsSet(id, f[field]);
       xsAutoTagsInit(id, () => {
         f[field] = xsAutoTagsValue(id) ?? null;
+        syncMake();
         syncAutoTags();
       });
     }
@@ -1216,17 +1239,19 @@ const paletteHost = () => document.querySelector(".xs-view");
 
   // ---- Actions ----
 
-  async function runGenerate() {
+  async function runGenerate(reroll) {
     const g = activeGroup();
     const mode = g.mode;
     const f = form();
+    if (reroll) xsKeepSeed("sprites", xsRandomSeed());
+    const inputs = makeInputs();
     if (painting()) {
       activeTool = null;
       syncScreen();
       await renderStage(); // the brush is back in hand
       const result = await spriteInpaint.run();
-      if (result) f.generatedSeed = result.seed;
-      xsSyncSeed("sprites");
+      if (result) lastRun.set(f, inputs);
+      syncMake();
       return;
     }
     const args = {
@@ -1278,7 +1303,7 @@ const paletteHost = () => document.querySelector(".xs-view");
     if (res?.ok && !res.interrupted) {
       const result = res.generated.at(-1);
       if (result) {
-        f.generatedSeed = result.seed;
+        lastRun.set(f, inputs);
         if (activeGroupId === g.id) selectedItemId = result.id;
       }
       await refreshState(true);
@@ -1311,8 +1336,8 @@ const paletteHost = () => document.querySelector(".xs-view");
   }
 
   function reuseSeed({ seed, label }) {
+    lastRun.delete(form());
     xsKeepSeed("sprites", seed, label);
-    toast(`The next one keeps the seed of ${label}.`);
   }
 
   // Pictures that are gone, or saved with what waited for Apply on them.

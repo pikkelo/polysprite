@@ -158,12 +158,13 @@ function xsMegapixelsInit({ inputId, aspectId, outId, containerSel, getBounds, c
 
 /* ------------------------------------------------------------------ Seed */
 
-// An unlocked form shows its last seed as a hint so Generate still requests a random seed.
-const xsSeedRow = (screen, id, seed = -1) => `
+const xsRandomSeed = () => Math.floor(Math.random() * 0x80000000);
+
+const xsSeedRow = (screen, id, seed = null) => `
   <div class="xs-seed-row" data-xs-seed="${screen}">
     <label for="${id}">Seed</label>
-    <span class="xs-seed-box"><input type="number" id="${id}" min="0" placeholder="Random" value="${seed >= 0 ? seed : ""}" /><span class="xs-seed-from"></span></span>
-    <button type="button" class="hud-btn xs-seed-lock"><svg class="ps-ico" aria-hidden="true"><use href="#ps-icon-lock"></use></svg></button>
+    <span class="xs-seed-box"><input type="number" id="${id}" min="0" ${seed == null ? 'placeholder="Random"' : `value="${seed}" required`} /><span class="xs-seed-from"></span></span>
+    <button type="button" class="hud-btn xs-seed-lock"><svg class="ps-ico" aria-hidden="true"><use href="#ps-icon-${seed == null ? "lock" : "dice"}"></use></svg></button>
   </div>`;
 
 const xsSeedFrom = {}; // screen -> { seed, label }
@@ -176,8 +177,8 @@ function xsSeedEls(screen) {
 
 function xsSeedValue(screen) {
   const e = xsSeedEls(screen);
-  const v = e ? parseInt(e.input.value, 10) : NaN;
-  return Number.isFinite(v) && v >= 0 ? v : -1;
+  const v = e?.input.valueAsNumber;
+  return Number.isInteger(v) && v >= 0 ? v : -1;
 }
 
 function xsSeedPicked(screen) {
@@ -218,6 +219,7 @@ function xsSyncSeed(screen) {
   const locked = v >= 0;
   const f = xsSeedFrom[screen];
   e.from.textContent = locked && f && f.seed === v ? f.label : "";
+  if (e.input.required) return;
   e.lock.classList.toggle("active", locked);
   e.lock.setAttribute("aria-pressed", String(locked));
   const source = xsSeedPicked(screen);
@@ -236,10 +238,17 @@ function xsSeedInit(screen, opts = null) {
     opts?.onChange?.(xsSeedValue(screen));
   });
   e.input.addEventListener("change", () => {
+    if (e.input.required && !e.input.validity.valid) return xsKeepSeed(screen, xsRandomSeed());
     const seed = xsSeedValue(screen);
     if (opts?.action) ps.call(opts.action, { card: screen, seed }).catch(err => toast(err.message, true));
     opts?.onCommit?.(seed);
   });
+  if (e.input.required) {
+    e.lock.title = "New Seed";
+    e.lock.setAttribute("aria-label", e.lock.title);
+    e.lock.onclick = () => xsKeepSeed(screen, xsRandomSeed());
+    return;
+  }
   e.lock.onclick = () => {
     if (xsSeedValue(screen) >= 0) xsKeepSeed(screen, -1);
     else {

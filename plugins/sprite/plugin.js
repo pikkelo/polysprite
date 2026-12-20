@@ -27,6 +27,7 @@ import {
   publicItem,
   publicSource,
   randHex,
+  randomSeed,
   readBlob,
   readConcept,
   saveSpriteState,
@@ -143,7 +144,7 @@ function createGroup(ctx, args) {
     mode,
     source_concept_id: args.source_concept_id || from?.source_concept_id || null,
     base_source: isObj(args.base_source) ? args.base_source : from?.base_source,
-    settings: { ...from?.settings, ...args.settings },
+    settings: { ...from?.settings, seed: randomSeed(), ...args.settings },
   });
   if (from) {
     group.custom_expressions = from.custom_expressions;

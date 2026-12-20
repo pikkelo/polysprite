@@ -15,8 +15,8 @@ class ModelPackages(unittest.TestCase):
         for folder in ("anima", "hy3d_shape", "skintokens"):
             self.assertTrue(any(path.startswith(folder + "/") for path in main), folder)
         self.assertIn("anima/adapters/mvpaint.safetensors", main)
-        self.assertFalse([path for path in main if path.startswith("hy3d_paint/")])
-        self.assertTrue([path for path in extra if path.startswith("hy3d_paint/")])
+        self.assertTrue(extra)
+        self.assertTrue(all(path.startswith("hy3d_paint/") for path in extra), sorted(extra))
 
 
 if __name__ == "__main__":

@@ -142,15 +142,8 @@ class ModelDownloads(ModelSettings):
             self.page.unroute("**/api/lite/projects/folder/pick")
 
     def test_top_download_takes_what_the_app_needs(self):
-        loras = ["loras/pixel_painterly.safetensors", "loras/pixel_retro.safetensors"]
-        adapters = next(m for m in self.status["models"] if m["id"] == "anima_adapters")
-        for file in adapters["files"]:
-            if file["rel_path"] in loras:
-                file["present"] = False
         self.open_models("pics")
-        for path in loras:
-            button = self.page.locator(f"[data-optional-download='plugin:anima::anima_adapters::{path}']")
-            self.assertTrue(button.is_enabled())
+        self.assertEqual(self.page.locator("#setup-optional").count(), 0)
         names = self.page.locator("#setup-group-list .setup-gname").all_inner_texts()
         builtin = ["Language model"] if self.status["has_builtin"] else []
         self.assertEqual(names, ["Concept & portraits", "3D model", "Texture", "Rig & animate", *builtin, "Style LoRAs"])

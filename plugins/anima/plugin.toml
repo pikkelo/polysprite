@@ -41,9 +41,9 @@ files = [
   { path = "vae/pixel_alpha_tae.safetensors", from = "polysprite:anima/vae/pixel_alpha_tae.safetensors", size_bytes = 8459818, sha256 = "03bc5a06e45a095340711163a78aae13b86e2d9517329b139d20dcd38f40fcab" },
   { path = "vae/pixel_tae.safetensors", from = "polysprite:anima/vae/pixel_tae.safetensors", size_bytes = 8032318, sha256 = "a4b3e9cea8325fc439851b8b735e109a8e8d7b2754f7def519331ece71041663", optional = true },
   { path = "vae/alpha_tae.safetensors", from = "polysprite:anima/vae/alpha_tae.safetensors", size_bytes = 3364704, sha256 = "c35b344d1348eaffb70493de564cf3b8398b997e8588ac5345c31c5502104f43", optional = true },
-  { path = "loras/gamecg.safetensors", from = "polysprite:anima/loras/gamecg.safetensors", size_bytes = 45975536, sha256 = "6a9b8ce2d5445e9e17080be48be5ca8e544c91d8dd360a9af102255286d7ce21", optional = true },
-  { path = "loras/pixel_painterly.safetensors", from = "polysprite:anima/loras/pixel_painterly.safetensors", size_bytes = 45975552, sha256 = "69fa4aee78e6df53663a68e2f46df4a670989a88589a54cfe737617e37ea1272", optional = true },
-  { path = "loras/pixel_retro.safetensors", from = "polysprite:anima/loras/pixel_retro.safetensors", size_bytes = 45975552, sha256 = "d7985c8f0e571602ca6e63a829fd158506f68a42999dbd46204c3c571acbbbcc", optional = true },
+  { path = "loras/gamecg.safetensors", from = "polysprite:anima/loras/gamecg.safetensors", size_bytes = 45975536, sha256 = "6a9b8ce2d5445e9e17080be48be5ca8e544c91d8dd360a9af102255286d7ce21" },
+  { path = "loras/pixel_painterly.safetensors", from = "polysprite:anima/loras/pixel_painterly.safetensors", size_bytes = 45975552, sha256 = "69fa4aee78e6df53663a68e2f46df4a670989a88589a54cfe737617e37ea1272" },
+  { path = "loras/pixel_retro.safetensors", from = "polysprite:anima/loras/pixel_retro.safetensors", size_bytes = 45975552, sha256 = "d7985c8f0e571602ca6e63a829fd158506f68a42999dbd46204c3c571acbbbcc" },
 ]
 
 [models.anima_ref]

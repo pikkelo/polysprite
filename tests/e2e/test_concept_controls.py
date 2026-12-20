@@ -3,7 +3,7 @@ import base64
 import io
 from pathlib import Path
 from PIL import Image
-from harness import ARTIFACTS_DIR, E2ETest, api, stand_in_engine, ws_concept, ws_new, ws_plugin_action
+from harness import ARTIFACTS_DIR, E2ETest, api, stand_in_engine, ws_concept, ws_new, ws_open, ws_plugin_action
 
 
 class ConceptControls(E2ETest):
@@ -185,6 +185,36 @@ class ConceptControls(E2ETest):
         style.evaluate("s => s.add(new Option('Game CG', 'loras/gamecg.safetensors'))")
         style.select_option("loras/gamecg.safetensors")
         self.assertEqual(self.concept.input_value("#lora-strength"), "0.45")
+
+    def test_palette_fit_survives_generation_and_reopening(self):
+        worker = stand_in_engine(self, "anima", "anima_adapters")
+        ws_new()
+        ws_concept()
+        self.reload_app()
+        self.concept.fill("#char-appearance", "blue robot")
+        self.concept.click("#concept-gen-palette-btn")
+        self.concept.locator('.ppal-li[data-key="classic:sweetie-16-1x"]').click()
+        self.page.keyboard.press("Escape")
+        row = self.concept.locator("#concept-gen-palette-fit")
+        self.assertEqual(row.locator(".active").inner_text(), "Bold")
+        for fit, shift in (("subtle", None), ("balanced", 5.5), ("bold", 8)):
+            row.locator(f'[data-fit="{fit}"]').click()
+            count = self.concept.evaluate("uiState.concepts.length")
+            self.concept.click("#btn-gen-concept")
+            self.wait_concept(f"!uiState.busy && uiState.concepts.length > {count}")
+            request = worker.requests("/anima/generate")[-1]
+            self.assertIn("papify", request)
+            if shift is None:
+                self.assertNotIn("flow_shift", request)
+            else:
+                self.assertEqual(request["flow_shift"], shift)
+            path = api("/state")["project"]["path"]
+            ws_new()
+            ws_open(path)
+            self.reload_app()
+            self.assertEqual(self.concept.evaluate("selectedConceptRow().meta.gen_palette.fit"), fit)
+            row = self.concept.locator("#concept-gen-palette-fit")
+            self.assertEqual(row.locator(".active").get_attribute("data-fit"), fit)
 
     def test_keep_seed_after_reopening_project(self):
         stand_in_engine(self, "anima", "anima_adapters")

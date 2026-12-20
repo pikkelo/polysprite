@@ -34,7 +34,18 @@ function pictureLooks(page) {
   });
 
   const strength = { denoise: PALETTE_STRENGTH };
-  const palette = (item) => page.tries().entry(item?.key)?.palette || item?.palette;
+  const basePalette = (item) => {
+    const p = item?.palette;
+    if (!p || !p.fit) return p;
+    const { fit: _fit, ...rest } = p;
+    return rest;
+  };
+  const palette = (item) => page.tries().entry(item?.key)?.palette || basePalette(item);
+  const toolDefaultFit = () => {
+    if (page.style().fromPicture()) return PPAL_PICTURE_FIT;
+    const item = page.item();
+    return ppalFit(item?.made_with?.palette ?? item?.palette, PPAL_PICTURE_FIT);
+  };
   let pick = null;
   const selected = () => pick?.key === page.item()?.key ? pick?.value : null;
   const current = () => selected() || palette(page.item()) || PICTURE_NO_PALETTE;
@@ -49,6 +60,7 @@ function pictureLooks(page) {
 
   function changed() {
     paletteTool.render();
+    if (ppalScopeId() === "picture") ppalRender();
     return page.style().auto(status, preview);
   }
 
@@ -67,6 +79,8 @@ function pictureLooks(page) {
       id: "picture",
       title: page.title(),
       emptyLabel: "None",
+      allowFit: page.item()?.target !== "view",
+      defaultFit: toolDefaultFit,
       get: current,
       applied: () => page.item()?.palette || PICTURE_NO_PALETTE,
       isPending: () => !!selected() || !!page.tries().entry(page.item()?.key)?.palette,

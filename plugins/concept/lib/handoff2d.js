@@ -8,7 +8,7 @@ import {
 import { png } from "../shared-2d/images_2d.js";
 import { itemCfg } from "./item_cfg.js";
 import { setIdentity } from "./identity.js";
-import { mainConceptPalette, NONE, normalize, paletteTagFor, papifyPayload } from "../shared-2d/palette.js";
+import { GENERATION_FIT, PALETTE_ARG, mainConceptPalette, NONE, resolveRef, paletteFlowShift, paletteTagFor, papifyPayload } from "../shared-2d/palette.js";
 import { DEFAULT_LORA, defaultPostCfg } from "../shared-2d/presets.js";
 import { PIXEL_STYLE_AXIS, ensureWhiteBgFallback, isInternalPixelLora, singleLoraList, withAutoNegatives } from "../shared-2d/prompts.js";
 import { resize, resizeRef } from "../shared-2d/sheets.js";
@@ -40,7 +40,7 @@ async function generate2d(ctx, args) {
     }
   }
   const info = await animaInfo(ctx);
-  const pal = args.palette != null ? normalize(args.palette) : hasProject ? mainConceptPalette(ctx) : NONE;
+  const pal = args.palette != null ? await resolveRef(ctx, args.palette) : hasProject ? mainConceptPalette(ctx) : NONE;
   const loras = singleLoraList(args.lora_file?.trim() ?? DEFAULT_LORA, f32(args.lora_strength ?? 1));
   const hasAlpha = cutout && Boolean(info.paths?.alpha_adapter);
   if (args.auto_tags == null && cutout && !hasAlpha) prompt = ensureWhiteBgFallback(prompt);
@@ -92,7 +92,11 @@ async function generate2d(ctx, args) {
     genArgs.denoise = f32(args.denoise ?? 1);
   }
   const papify = papifyPayload(pal, { blockSize: loras.some(([r, s]) => isInternalPixelLora(r) && s !== 0) ? 4 : 2, steps });
-  if (papify) genArgs.papify = papify;
+  if (papify) {
+    genArgs.papify = papify;
+    const flowShift = paletteFlowShift(pal, GENERATION_FIT);
+    if (flowShift != null) genArgs.flow_shift = flowShift;
+  }
   ctx.progress(0, args.stage || "generate_anima");
   const genRes = await animaGenerate(ctx, genArgs);
   const raw = genRes?.image ?? null;
@@ -142,7 +146,7 @@ export const HANDOFF_ACTIONS = {
       prompt: string, negative: string, ref_image: blob, ref_strength: number, init_image: blob, denoise: number,
       width: int, height: int, steps: int, cfg: number, seed: int, lora_file: string, lora_strength: number,
       style_x: PIXEL_STYLE_AXIS, style_y: PIXEL_STYLE_AXIS, unet_name: string, cutout: bool, pixel_post: { enum: ["concept", "portrait", "none"] },
-      post_cfg_override: { type: "object" }, palette: { type: "object" }, palette_tag: string, auto_tags: string, stage: string,
+      post_cfg_override: { type: "object" }, palette: PALETTE_ARG, palette_tag: string, auto_tags: string, stage: string,
     }, ["prompt"], generate2d),
     gpu: true,
   },

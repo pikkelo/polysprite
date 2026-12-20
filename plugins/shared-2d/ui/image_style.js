@@ -43,12 +43,12 @@ function renderGenPixelTags(prefix, state, onChange) {
   }
 }
 
-function pictureRedraw(state, row, changed) {
-  const fromPicture = (item = row()) => !!item && (item.seed == null || !!(item.edited_pixels && state.keepEdits));
+function pictureRedraw(state, row, changed, { alwaysKeep = () => false } = {}) {
+  const fromPicture = (item = row()) => !!item && (item.seed == null || !!((item.edited_pixels || alwaysKeep()) && state.keepEdits));
 
   function keepEdits() {
     const item = row();
-    if (!item?.edited_pixels || item.seed == null) return null;
+    if ((!item?.edited_pixels && !alwaysKeep()) || item?.seed == null) return null;
     const keep = xsEl("label", "check-row");
     const box = document.createElement("input");
     Object.assign(box, { type: "checkbox", checked: state.keepEdits, disabled: !!uiState.busy || state.previewing });
@@ -367,7 +367,7 @@ function pictureRestyle(page) {
     page.redraw();
     if (page.paletteActive?.()) await page.paletteChanged();
     else await tool.auto();
-  });
+  }, { alwaysKeep: () => !!page.paletteActive?.() });
   const outline = () => redraw.fromPicture() ? "auto" : state.outlineTag;
   const moved = () => outline() !== "auto" || styleValuesDiffer(state.values, {}, sliders());
 

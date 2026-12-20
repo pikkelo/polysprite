@@ -10,7 +10,10 @@ import {
   toWhiteRgb,
 } from "../shared-2d/generate2d.js";
 import { base64, decodeBase64, fit } from "../shared-2d/images_2d.js";
-import { NONE, effectiveConceptPalette, isLimited, normalize, paletteTagFor, papifyPayload, resolveRef, rows as paletteRows } from "../shared-2d/palette.js";
+import {
+  GENERATION_FIT, NONE, PALETTE_ARG, PICTURE_FIT, effectiveConceptPalette, isLimited, normalize, normalizeFit,
+  paletteFlowShift, paletteTagFor, papifyPayload, resolveRef, rows as paletteRows, withPaletteFit,
+} from "../shared-2d/palette.js";
 import { INPAINT_ARGS, PICTURE_ARGS, OUTLINE_TAG, REDRAW_ARGS, RESTYLE_ARGS, STYLE_ARGS, inpaintSize, pixelPicture } from "../shared-2d/pictures.js";
 import { renderPixelGrid } from "../shared-2d/pixel_grid.js";
 import { DEFAULT_PROMPT, PROP_DEFAULT_NEGATIVE, PROP_DEFAULT_PROMPT } from "../shared-2d/presets.js";
@@ -100,12 +103,19 @@ async function buildPlan(ctx, args, style = null, base = null) {
   const postCfg = style ? { ...style.post_cfg } : {
     ...data.post_cfg, remove_bg: savedCutout ?? q.remove_bg, ...args.post_cfg, palette_swap: { ...NONE },
   };
-  const genPalette = style ? normalize(from.gen_palette ?? from.palette) : await resolveRef(ctx, args.palette);
-  const swap = style ? (args.palette_swap == null ? normalize(postCfg.palette_swap) : await resolveRef(ctx, args.palette_swap)) : NONE;
-  const targetPalette = isLimited(swap) ? swap : genPalette;
+  const genPalette = style || args._savedMeta ? normalize(from.gen_palette ?? from.palette)
+    : withPaletteFit(await resolveRef(ctx, args.palette), GENERATION_FIT);
   const useImg2Img = Boolean(
     style && (args.mask_b64 != null || style.seed == null || (args.use_img2img === false ? false : (style.edited_pixels || args.use_img2img === true))),
   );
+  if (style) {
+    const swap = args.palette_swap == null ? normalize(postCfg.palette_swap) : await resolveRef(ctx, args.palette_swap);
+    postCfg.palette_swap = withPaletteFit(swap, useImg2Img ? PICTURE_FIT : normalizeFit(genPalette.fit));
+  } else if (args._savedMeta) {
+    postCfg.palette_swap = normalize(args.post_cfg?.palette_swap);
+  }
+  const swap = postCfg.palette_swap;
+  const targetPalette = isLimited(swap) ? swap : genPalette;
   const decoupledFromEdits = Boolean(style && style.edited_pixels && !useImg2Img);
   const seed = style
     ? (useImg2Img && Number.isInteger(args.seed) && args.seed >= 0 ? args.seed : (style.seed ?? randomSeed()))
@@ -184,7 +194,7 @@ async function buildPlan(ctx, args, style = null, base = null) {
   }, info.style_loras);
   // On Tune (style !== null), keep the original concept's Color feel (genPalette) so Palette swap
   // never flips "rich palette" <-> "limited palette" in the text prompt and redraws the character.
-  const prompt = tags(styleX, styleY, style ? genPalette : targetPalette, meta.outline_tag);
+  const prompt = tags(styleX, styleY, genPalette, meta.outline_tag);
   const pixel = pixelDecode(info, postCfg, loras);
   const alphaPass = wantRgba;
   const genArgs = {
@@ -245,9 +255,11 @@ async function buildPlan(ctx, args, style = null, base = null) {
       else papify.project_steps = papify.project_steps.filter((s) => s < papSteps - 1);
     }
     genArgs.papify = papify;
+    const flowShift = paletteFlowShift(targetPalette);
+    if (flowShift != null) genArgs.flow_shift = flowShift;
   }
   if (!useImg2Img) {
-    const styleRefs = styleRefSlots(ctx, data, info, args, targetPalette);
+    const styleRefs = styleRefSlots(ctx, data, info, args, style ? targetPalette : genPalette);
     if (styleRefs) {
       genArgs.ref_adapter = styleRefs.ref_adapter;
       genArgs.ref_slots = styleRefs.ref_slots;
@@ -256,7 +268,6 @@ async function buildPlan(ctx, args, style = null, base = null) {
   applyStyle(genArgs, meta.style_sliders, style && !useImg2Img ? {
     basePrompt: tags(genX, genY, genPalette, from.outline_tag), styleChanged, swap: isLimited(swap),
   } : null);
-  if (style) postCfg.palette_swap = swap;
   return { genArgs, meta, seed, postCfg, targetPalette, pixel, styleChanged, styleChangedFromSaved, useImg2Img, decoupledFromEdits, mask };
 }
 
@@ -521,8 +532,6 @@ async function runInpaintPass(ctx, args, { row: baseRow, image: displayBlob, cut
     : (baseRow.meta?.appearance_tags ?? data2d(ctx).character?.appearance_tags ?? "");
   const appearance_tags = userNeg ? stripNegativeTags(baseAppearance, userNeg) : baseAppearance;
   const combinedNeg = joinNegatives(baseRow.meta?.negative, userNeg);
-  const baseGenPalette = baseRow.meta?.gen_palette ?? baseRow.meta?.palette;
-  const baseSwap = normalize(baseRow.post_cfg?.palette_swap);
   const plan = await buildPlan(ctx, {
     ...baseRow.meta,
     _savedMeta: true,
@@ -534,14 +543,7 @@ async function runInpaintPass(ctx, args, { row: baseRow, image: displayBlob, cut
     seed: args.seed,
     use_style_refs: args.use_style_refs,
     post_cfg: baseRow.post_cfg,
-    palette: baseGenPalette,
   });
-  if (isLimited(baseSwap)) {
-    plan.postCfg = { ...plan.postCfg, palette_swap: baseSwap };
-    const hasPixelLora = loraPairs(plan.meta).some(([name, strength]) => isInternalPixelLora(name) && strength !== 0);
-    const pap = papifyPayload(baseSwap, { blockSize: hasPixelLora ? 4 : 2, steps: plan.meta.steps });
-    if (pap) plan.genArgs.papify = pap;
-  }
   if (ctx.cancelled()) return { interrupted: true };
   plan.mask = { base: displayBlob, baseCut, mask1x };
   Object.assign(plan.genArgs, { init_image: initImg, mask: genMask, denoise: f32(denoise), pixel_decode: plan.pixel, stage: "concept_inpaint" });
@@ -720,7 +722,7 @@ export function buildConceptGenerateActions() {
   return {
     "concept.generate": action("POST /concept/generate", "Generating concept…", "project", {
       prompt: string, negative: string, unet_name: string, lora_file: string, lora_strength: number,
-      ...STYLE_ARGS, palette: object, gender_tag: string,
+      ...STYLE_ARGS, palette: PALETTE_ARG, gender_tag: string,
       appearance_tags: string, outline_tag: OUTLINE_TAG,
       palette_tag: { enum: ["auto", "limited palette", "rich palette"] },
       extra_lora_file: string, extra_lora_strength: number, style_strengths: object, width: natural, height: natural, steps: natural,

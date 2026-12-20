@@ -6,6 +6,11 @@ import { paletteSignature } from "./palette_signature.js";
 
 export const NONE = Object.freeze({ source: "none" });
 export const MAX_COLORS = 256;
+const FIT_SHIFTS = Object.freeze({ subtle: 3, balanced: 5.5, bold: 8 });
+export const GENERATION_FIT = "bold";
+export const PICTURE_FIT = "subtle";
+export const FIT_ARG = { type: "string", enum: Object.keys(FIT_SHIFTS) };
+export const PALETTE_ARG = { type: "object", properties: { fit: FIT_ARG } };
 const SOURCES = ["none", "concept", "saved"];
 const ORIGIN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/;
 const CONCEPT_FIELDS = ["enabled", "remove_bg", "alpha_threshold", "grid_mode", "target_px", "outline",
@@ -62,6 +67,21 @@ export function cleanRamps(raw) {
   return ramps;
 }
 
+export function normalizeFit(raw, fallback = PICTURE_FIT) {
+  const v = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  return Object.hasOwn(FIT_SHIFTS, v) ? v : fallback;
+}
+
+export function withPaletteFit(pal, fallback) {
+  return isLimited(pal) ? { ...pal, fit: normalizeFit(pal.fit, fallback) } : pal;
+}
+
+export function paletteFlowShift(pal, defaultFit = PICTURE_FIT) {
+  if (!isLimited(pal)) return null;
+  const fit = normalizeFit(pal.fit, defaultFit);
+  return fit === PICTURE_FIT ? null : FIT_SHIFTS[fit];
+}
+
 export function conceptColors(n) {
   return Number.isInteger(n) ? Math.max(8, Math.min(48, n)) : 24;
 }
@@ -88,6 +108,8 @@ export function normalize(raw) {
   result.name = cleanName(raw.name) || (source === "concept" ? "From the concept" : "Palette");
   result.ramps = ramps;
   result.edited = raw.edited === true;
+  const fit = normalizeFit(raw.fit, null);
+  if (fit) result.fit = fit;
   if (source === "concept") {
     result.concept_sig = typeof raw.concept_sig === "string" ? clipped(raw.concept_sig, 64) : "";
   }
@@ -267,16 +289,19 @@ export function uniqueOpaqueColors(ctx, image, limit) {
 
 export async function resolveRef(ctx, raw) {
   if (!object(raw) || raw.source === "none" || raw.ramps?.length) return normalize(raw);
+  const fit = normalizeFit(raw.fit, null);
+  const withFit = (p) => (fit ? { ...p, fit } : p);
   if (raw.source === "concept") {
     const pal = await deriveFromConcept(ctx, raw.colors);
-    if (pal) return pal;
+    if (pal) return withFit(pal);
     throw actionError("There's no concept yet: generate or upload one first.", "bad_request",
       { fix: { tool: "generate_concept", args: {}, needs_user_ok: true } });
   }
   if (raw.source === "saved") {
     const o = raw.origin;
     if (!object(o) || !["classic", "mine"].includes(o.kind) || typeof o.id !== "string") throw originError();
-    return (await ctx.call("palette.get", { palette: { source: "saved", origin: o } })).palette;
+    const got = (await ctx.call("palette.get", { palette: { source: "saved", origin: o } })).palette;
+    return withFit(got);
   }
   return normalize(raw);
 }

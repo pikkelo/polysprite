@@ -362,7 +362,7 @@ export async function listConcepts(ctx) {
           width: Number(c.width) || 0,
           height: Number(c.height) || 0,
           has_cutout: !!c.has_cutout,
-          palette: c.palette || null,
+          palette: c.picture_palette || null,
           seed: c.seed ?? null,
           meta: c.meta,
           character: c.character,

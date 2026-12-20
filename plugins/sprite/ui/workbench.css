@@ -31,7 +31,7 @@
 }
 .sp-sidebar .stage-card { flex: none; }
 .sp-sidebar .ps-card-body { display: flex; flex-direction: column; gap: 8px; }
-.sp-sidebar .tex-row { margin: 0; }
+.sp-sidebar .tex-row, .sp-sidebar .ppal-gen-wrap { margin: 0; }
 .sp-tabs { display: flex; }
 .sp-sidebar .ps-card-body:has(.sp-tabs) { gap: 10px; }
 .sp-tabs > button { flex: 1 1 auto; }

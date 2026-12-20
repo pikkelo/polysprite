@@ -1,8 +1,7 @@
 // Pure palette model cases, against the actual plugin module.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanRamps, isLimitedTag, normalize, parseHex, rows, sig } from "../../plugins/shared-2d/palette.js";
-import { resolveRef } from "../../plugins/shared-2d/palette.js";
+import { cleanRamps, isLimitedTag, normalize, normalizeFit, paletteFlowShift, parseHex, resolveRef, rows, sig } from "../../plugins/shared-2d/palette.js";
 
 globalThis.ActionError = class extends Error {
   constructor(message, options) {
@@ -136,9 +135,9 @@ test("test_sig_follows_the_colors_only", () => {
   assert.equal(value.length, 16);
 });
 
-test("test_3d_palette_from_the_concept_reads_the_concept_image", async () => {
+function conceptContext() {
   const image = { blob: "concept" };
-  const ctx = {
+  return {
     call: async (id) => {
       assert.equal(id, "concept.read");
       return { id: "c1", image, cutout: null, post_cfg: {}, raw_is_1x: true };
@@ -154,6 +153,55 @@ test("test_3d_palette_from_the_concept_reads_the_concept_image", async () => {
       hash_sha256: () => ({ sha256: "0".repeat(64) }),
     },
   };
-  const pal = await resolveRef(ctx, { source: "concept", colors: 8 });
+}
+
+test("test_3d_palette_from_the_concept_reads_the_concept_image", async () => {
+  const pal = await resolveRef(conceptContext(), { source: "concept", colors: 8 });
   assert.deepEqual(pal.ramps.map(r => r.colors), [["#ff0000"]]);
+});
+
+test("saved and concept references keep explicit Subtle distinct from a missing fit", async () => {
+  const palette = saved([{ colors: ["#ff0000"] }]);
+  const library = { call: async () => ({ palette }) };
+  for (const [host, ref] of [
+    [conceptContext(), { source: "concept", colors: 8 }],
+    [library, { source: "saved", origin: palette.origin }],
+  ]) {
+    const implicit = await resolveRef(host, ref);
+    const subtle = await resolveRef(host, { ...ref, fit: "subtle" });
+    assert.equal(implicit.fit, undefined);
+    assert.equal(paletteFlowShift(implicit, "bold"), 8);
+    assert.equal(subtle.fit, "subtle");
+    assert.equal(paletteFlowShift(subtle, "bold"), null);
+  }
+});
+
+test("test_palette_fit_normalization_and_flow_shift", () => {
+  assert.equal(normalizeFit(undefined), "subtle");
+  assert.equal(normalizeFit(undefined, "bold"), "bold");
+  assert.equal(normalizeFit("unknown"), "subtle");
+  assert.equal(normalizeFit("unknown", null), null);
+  assert.equal(normalizeFit("Subtle", "bold"), "subtle");
+  assert.equal(normalizeFit("Balanced"), "balanced");
+  assert.equal(normalizeFit("BOLD"), "bold");
+
+  const base = normalize(saved([{ colors: ["#1a1c2c", "#f4f4f4"] }]));
+  assert.equal("fit" in base, false);
+  assert.equal(paletteFlowShift(base), null);
+  assert.equal(paletteFlowShift(base, "bold"), 8.0);
+
+  const sub = normalize(saved([{ colors: ["#1a1c2c", "#f4f4f4"] }], { fit: "subtle" }));
+  assert.equal(sub.fit, "subtle");
+  assert.equal(paletteFlowShift(sub, "bold"), null);
+
+  const bal = normalize(saved([{ colors: ["#1a1c2c", "#f4f4f4"] }], { fit: "balanced" }));
+  assert.equal(bal.fit, "balanced");
+  assert.equal(paletteFlowShift(bal), 5.5);
+  assert.equal(paletteFlowShift(bal, "bold"), 5.5);
+
+  const bold = normalize(saved([{ colors: ["#1a1c2c", "#f4f4f4"] }], { fit: "bold" }));
+  assert.equal(bold.fit, "bold");
+  assert.equal(paletteFlowShift(bold), 8.0);
+
+  assert.equal(paletteFlowShift({ source: "none", fit: "bold" }, "bold"), null);
 });

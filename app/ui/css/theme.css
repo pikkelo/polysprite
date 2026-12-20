@@ -1318,6 +1318,16 @@ button.vt {
 .ppal .ppal-ib { width: 28px; height: 26px; padding: 0; justify-content: center; flex: none; }
 .ppal-search { flex: none; padding: 6px 8px 2px; display: flex; }
 .ppal-search > input { flex: 1; min-width: 0; height: 30px; }
+.ppal-fit { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px 4px; border-top: 2px solid var(--ps-line); }
+.ppal-fit + .palette-fields { padding-top: 4px; }
+.ppal-fit.is-off .ppal-fit-l { opacity: 0.55; }
+.ppal-fit-l { font: 600 12px/1 var(--ps-font-ui); color: var(--ps-text-2); white-space: nowrap; }
+.ppal-fit .tex-seg > button { padding: 0 6px !important; }
+.ppal-gen-wrap { display: grid; grid-template-columns: minmax(64px, max-content) minmax(0, 1fr); align-items: center; gap: 6px 12px; margin: 0 0 4px; }
+.ppal-gen-wrap > .tex-row:not([hidden]) { display: contents; }
+.ppal-gen-wrap .ppal-btn { width: 100%; min-width: 0; }
+.ppal-gen-wrap .tex-seg { display: flex; width: 100%; min-width: 0; }
+.ppal-gen-wrap .tex-seg > button { flex: 1 1 auto; }
 .ppal-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
 .ppal-foot { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-top: 2px solid var(--ps-line); min-height: 40px; }
 .ppal-foot .hud-btn { flex: none; height: 26px; padding: 0 6px; font-size: 11.5px; white-space: nowrap; }

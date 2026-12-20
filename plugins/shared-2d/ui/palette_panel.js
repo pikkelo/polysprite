@@ -36,12 +36,21 @@ const ppal = {
 };
 const PPAL_HOVER_MS = 90;
 const PPAL_CN = [8, 48, 4];
+const PPAL_GENERATION_FIT = "bold";
+const PPAL_PICTURE_FIT = "subtle";
+const PPAL_FITS = [
+  [PPAL_PICTURE_FIT, "Subtle", "Keep original composition and colors close (shift 3)"],
+  ["balanced", "Balanced", "Let hues and shading adapt more freely to the palette (shift 5.5)"],
+  [PPAL_GENERATION_FIT, "Bold", "Strongly simplify clusters and remap hues onto the palette (shift 8)"],
+];
 
 /* ------------------------------------------------------------------ palette helpers */
 
 const ppalKey = (p) => (p?.inherited ? "inherited" : !p || p.source === "none" ? "none" : p.source === "concept" ? "concept" : `${p.origin.kind}:${p.origin.id}`);
 const ppalColors = (p) => (p && p.source !== "none" ? (p.ramps || []).flatMap((r) => r.colors) : []);
-const ppalSig = (p) => (p ? JSON.stringify([ppalKey(p), p.colors || 0, p.name || "", (p.ramps || []).map((r) => [r.name, r.colors, r.anchors])]) : "null");
+const ppalFit = (p, fallback = PPAL_GENERATION_FIT) => PPAL_FITS.some(([id]) => id === p?.fit) ? p.fit : fallback;
+const ppalScopeDefaultFit = (sc = ppal.scope) => sc?.defaultFit?.() ?? PPAL_GENERATION_FIT;
+const ppalSig = (p) => (p ? JSON.stringify([ppalKey(p), p.colors || 0, p.name || "", ppalFit(p, null), (p.ramps || []).map((r) => [r.name, r.colors, r.anchors])]) : "null");
 const ppalIsLimited = (p) => !!p && p.source !== "none";
 const ppalName = (p, emptyLabel = "No limit") => (!p || p.source === "none" ? emptyLabel : p.name || "Palette");
 const ppalScopeId = () => (ppal.open && ppal.scope ? ppal.scope.id : null);
@@ -51,6 +60,7 @@ function ppalArgs(p) {
   if (!p || p.source === "none") return { source: "none" };
   const out = p.source === "concept" ? { source: "concept", colors: p.colors } : { source: "saved", origin: p.origin };
   if (p.edited) out.ramps = p.ramps;
+  if (ppalFit(p, null)) out.fit = p.fit;
   return out;
 }
 
@@ -369,10 +379,9 @@ function ppalRows() {
   return { top, mine: (c.mine || []).map(saved("mine")), classic: (c.classic || []).map(saved("classic")) };
 }
 
-function ppalApplyPick(pal, what) {
-  const sc = ppal.scope;
-  if (!sc) return;
-  if (typeof sc.onPick === "function") sc.onPick(pal, what);
+function ppalApplyPick(pal, what, onChange = ppal.scope?.onPick) {
+  if (!onChange) return;
+  onChange(pal, what);
   ppalFixPicks();
   ppalRender();
   ppalNotifyScopeChange();
@@ -396,12 +405,63 @@ function ppalPick(row) {
   ppal.hover = null;
   const shown = ppalCurrent();
   const same = row.key === ppalKey(shown) && (row.key !== "concept" || shown.colors === row.pal.colors);
-  if (!same) ppalApplyPick(row.pal, `Palette: ${row.name}`);
+  if (!same) {
+    ppalApplyPick(ppalKeepFit(row.pal), `Palette: ${row.name}`);
+  }
   Object.assign(ppal, { q: "", sel: null, ramp: null });
   if (ppal.open) {
     ppalRender();
     ppalNotifyScopeChange();
   }
+}
+
+function ppalKeepFit(p) {
+  const fit = ppalFit(ppalCurrent(), null);
+  return fit && ppalIsLimited(p) && !p.inherited ? { ...p, fit } : p;
+}
+
+function ppalFitWith(p, fit) {
+  const { inherited, ...palette } = p;
+  return { ...palette, fit };
+}
+
+function ppalFillFitSeg(seg, pal, onPick, { disabled = false, defaultFit = PPAL_GENERATION_FIT } = {}) {
+  if (!seg) return;
+  seg.classList.add("tex-seg");
+  seg.dataset.n = String(PPAL_FITS.length);
+  seg.setAttribute("role", "group");
+  seg.setAttribute("aria-label", "Palette fit");
+  const curFit = ppalFit(pal, defaultFit);
+  const off = disabled || !ppalIsLimited(pal);
+  const kids = [];
+  for (const [id, label, tip] of PPAL_FITS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "small";
+    b.textContent = label;
+    b.title = off ? "Pick a palette first" : tip;
+    b.dataset.fit = id;
+    b.disabled = off;
+    const active = !off && curFit === id;
+    b.classList.toggle("active", active);
+    b.setAttribute("aria-pressed", String(active));
+    b.onclick = () => !off && !active && onPick(id, label);
+    kids.push(b);
+  }
+  seg.replaceChildren(...kids);
+}
+
+function ppalRenderFitRow(rowEl, segEl, pal, onPick) {
+  if (!rowEl || !segEl) return;
+  const show = ppalIsLimited(pal);
+  rowEl.hidden = !show;
+  if (!show) return segEl.replaceChildren();
+  ppalFillFitSeg(segEl, pal, (fit) => onPick(ppalFitWith(pal, fit)));
+}
+
+function ppalSetFit(fit, label) {
+  if (ppal.busy) return;
+  ppalApplyPick(ppalFitWith(ppalCurrent(), fit), `Palette fit: ${label}`, ppal.scope.onEdit);
 }
 
 function ppalHoverRow(row) {
@@ -432,7 +492,7 @@ async function ppalStepConcept(d) {
   if (!c || !c.concept || ppal.cn !== n) return;
   const row = ppalRows().top.find((r) => r.key === "concept");
   if (ppalCurrent().source === "concept") {
-    ppalApplyPick(row.pal, `From the concept: ${n} colors`);
+    ppalApplyPick(ppalKeepFit(row.pal), `From the concept: ${n} colors`);
   } else {
     ppal.hover = null;
     ppalHoverRow(row);
@@ -518,21 +578,15 @@ async function ppalEdit(what, fn) {
   const clean = ramps.filter((r) => r.colors.length);
   if (!clean.length) return toast("A palette needs at least one color.", true);
   ppal.busy = true;
+  let next;
   try {
-    const next = await ps.call(PALETTE_ACTIONS.resolve, { ...ppalArgs(base), ramps: clean });
-    if (ppal.scope && typeof ppal.scope.onEdit === "function") {
-      ppal.scope.onEdit(next, what);
-    } else {
-      ppalApplyPick(next, what);
-    }
-    ppalFixPicks();
-    ppalRender();
-    ppalNotifyScopeChange();
+    next = await ps.call(PALETTE_ACTIONS.resolve, { ...ppalArgs(base), ramps: clean });
   } catch (err) {
-    toast(err.message, true);
+    return toast(err.message, true);
   } finally {
     ppal.busy = false;
   }
+  ppalApplyPick(next, what, ppal.scope?.onEdit);
 }
 
 function ppalSetTone(hex) {
@@ -764,6 +818,15 @@ function ppalRender() {
     const foot = xsEl("div", "ppal-foot");
     ppalDrawRamps(body, foot);
     kids.push(body, foot);
+  }
+  if (sc.allowFit !== false) {
+    const fitRow = xsEl("div", `ppal-fit${limited ? "" : " is-off"}`);
+    fitRow.title = "How freely the generator reworks hues and shading to match the palette (higher simplifies details more)";
+    fitRow.append(xsEl("span", "ppal-fit-l", "Palette fit"));
+    const seg = xsEl("div", "tex-seg");
+    ppalFillFitSeg(seg, p, ppalSetFit, { disabled: ppal.busy, defaultFit: ppalScopeDefaultFit(sc) });
+    fitRow.append(seg);
+    kids.push(fitRow);
   }
   if (sc.fields) kids.push(sc.fields, sc.foot);
   el.replaceChildren(...kids);

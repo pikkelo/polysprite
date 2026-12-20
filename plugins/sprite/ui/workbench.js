@@ -77,6 +77,8 @@ const paletteHost = () => document.querySelector(".xs-view");
   let selectedItemId = null;
   let checkerOn = true;
   let paletteBtn = null;
+  let paletteFitRow = null;
+  let paletteFitSeg = null;
   // The id of the one of TOOLS that is on. Inpaint is none: the left card's brush is in hand while no other tool is on.
   let activeTool = null;
   let namingGroup = null; // the id of the group whose name is being typed
@@ -326,7 +328,10 @@ const paletteHost = () => document.querySelector(".xs-view");
     redraw: redrawPictures,
     outlineHost: () => outlineHostEl,
     paletteHost: () => paletteHostEl,
-    item: () => selectedItem() && { target: "sprite", id: selectedItemId, key: pictureKey(selectedItemId), palette: selectedItem().palette },
+    item: () => selectedItem() && {
+      target: "sprite", id: selectedItemId, key: pictureKey(selectedItemId),
+      palette: selectedItem().palette, made_with: selectedItem().made_with,
+    },
     savedUrl: (key) => savedUrls.get(key),
     tries: () => spriteTries,
     style: () => spriteStyle,
@@ -822,14 +827,27 @@ const paletteHost = () => document.querySelector(".xs-view");
     btn.setAttribute("aria-haspopup", "dialog");
     btn.onclick = () => ppalOpenFor(paletteScope(g));
     paletteBtn = btn;
+    paletteFitSeg = el("div", "tex-seg");
+    paletteFitRow = texRow("Palette fit", paletteFitSeg);
+    paletteFitRow.firstChild.title = "How freely the generator reworks hues and shading to match the palette";
     renderPaletteBtn();
-    return texRow("Palette", btn);
+    const wrap = el("div", "ppal-gen-wrap");
+    wrap.append(texRow("Palette", btn), paletteFitRow);
+    return wrap;
   }
 
   function renderPaletteBtn() {
     const g = activeGroup();
     if (ppalScopeId()) closeSources();
-    if (paletteBtn && g) ppalRenderBtn(paletteBtn, groupPalette(g), { active: ppalScopeId() === `sprite-${g.id}` });
+    if (paletteBtn && g) {
+      const pal = groupPalette(g);
+      ppalRenderBtn(paletteBtn, pal, { active: ppalScopeId() === `sprite-${g.id}` });
+      ppalRenderFitRow(paletteFitRow, paletteFitSeg, pal, (next) => {
+        paletteScope(g).onPick(next);
+        renderPaletteBtn();
+        if (ppalScopeId() === `sprite-${g.id}`) ppalRender();
+      });
+    }
   }
   window.renderExtraPaletteButtons = renderPaletteBtn;
 

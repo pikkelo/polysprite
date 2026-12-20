@@ -7,7 +7,7 @@ import {
 } from "./concept_gallery.js";
 import { buildConceptGenerateActions } from "./concept_generate.js";
 import { base64, decodeBase64, decodeBase64Bytes, decodeImage, fit, imageForm, imageReply, png, query, readBlob, slugify } from "../shared-2d/images_2d.js";
-import { normalize, resolveRef } from "../shared-2d/palette.js";
+import { PALETTE_ARG, normalize, resolveRef } from "../shared-2d/palette.js";
 import { state2d } from "./state_2d.js";
 import { OUTLINE_ARGS, cutoutLayers as pictureCutoutLayers } from "../shared-2d/pictures.js";
 
@@ -29,7 +29,7 @@ const POST_FIELDS = {
   dither: { enum: ["none", "bayer-2", "bayer-4", "bayer-8"] },
   dither_amount: { min: 0, max: 1 },
   dither_band: { clamp: [1, 64] },
-  palette_swap: object,
+  palette_swap: PALETTE_ARG,
 };
 
 function postError(field, message) {
@@ -254,7 +254,7 @@ export function buildConceptActions() {
         }),
     },
     "concept.preview": action("POST /concept/preview", "Preview the pixel settings", "read",
-      { result_id: string, post_cfg: object, cutout_b64: string, palette: object }, [], async (ctx, args) => {
+      { result_id: string, post_cfg: object, cutout_b64: string, palette: PALETTE_ARG }, [], async (ctx, args) => {
         const id = args.result_id ?? data2d(ctx).main_concept_id;
         return { preview_b64: id ? base64(ctx, await pixelPreview(ctx, id, args)) : null };
       }),

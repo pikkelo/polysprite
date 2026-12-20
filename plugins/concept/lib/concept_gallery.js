@@ -100,6 +100,7 @@ export function listConcepts(ctx) {
   const mainId = d.main_concept_id || (rows.length ? rows[rows.length - 1].id : null);
   const items = rows.map((row, idx) => {
     const imgs = conceptImages(ctx, row.id);
+    const palette = effectiveConceptPalette(row.meta, row.post_cfg);
     return {
       id: row.id,
       label: `Concept ${idx + 1}`,
@@ -109,7 +110,7 @@ export function listConcepts(ctx) {
       width: row.width || 0,
       height: row.height || 0,
       has_cutout: Boolean(imgs.cutout),
-      palette: paletteSummary(effectiveConceptPalette(row.meta, row.post_cfg)),
+      palette: paletteSummary(palette), picture_palette: palette,
       seed: row.seed ?? null,
       meta: { pixel_lora_file: row.meta?.pixel_lora_file, lora_file: row.meta?.lora_file, lora_strength: row.meta?.lora_strength },
     };

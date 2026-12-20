@@ -93,6 +93,7 @@ export function normalize(raw) {
   result.name = cleanName(raw.name) || (source === "concept" ? "From the concept" : "Palette");
   result.ramps = ramps;
   result.edited = raw.edited === true;
+  if (typeof raw.fit === "string") result.fit = raw.fit;
   if (source === "concept") {
     result.concept_sig = typeof raw.concept_sig === "string" ? clipped(raw.concept_sig, 64) : "";
   }

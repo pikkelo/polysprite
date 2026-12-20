@@ -39,12 +39,14 @@ def test_concept_generate_papify_and_outline_tag(generation):
     sweetie = api(studio, "POST", CONCEPT + "/palette/resolve", ref)
     out = generate_concept(studio, 123, appearance_tags="green frog, purple robe", outline_tag="black outline", palette=ref)
     call, = worker.requests(ANIMA)
+    assert call["flow_shift"] == 8
     assert call["papify"]["block_size"] == 4
     assert call["papify"]["project_steps"] == [3, 5, 6] and call["papify"]["use_potts"] is True
     assert len(call["papify"]["palette_rgb"]) == len({color for ramp in sweetie["ramps"] for color in ramp["colors"]})
     assert "black outline" in call["prompt"] and "limited palette" in call["prompt"]
     row, = out["concepts"]
     assert row["palette"]["name"] == sweetie["name"] and len(row["palette"]["colors"]) == len(call["papify"]["palette_rgb"])
+    assert row["meta"]["gen_palette"]["fit"] == "bold"
     assert row["meta"]["gen_palette"]["origin"] == ref["origin"] and row["meta"]["outline_tag"] == "black outline"
 
 
@@ -63,6 +65,8 @@ def test_concept_style_preview_and_apply_palette_swap_is_isolated(generation):
 
     result = api(studio, "POST", CONCEPT + "/concept/style-apply", {**edit, "as_copy": False})
     rows = {row["id"]: row for row in result["concepts"]}
+    assert "flow_shift" not in calls[-1]
+    assert rows[first]["post_cfg"]["palette_swap"]["fit"] == "subtle"
     assert rows[first]["post_cfg"]["palette_swap"]["origin"] == pico["origin"]
     assert rows[first]["palette"]["name"].lower().startswith("pico")
     assert rows[second]["palette"]["name"].lower().startswith("sweetie")
@@ -73,12 +77,13 @@ def test_portraits_and_scenes_have_independent_per_item_palettes(generation):
     studio, worker = generation()
     queue_output(worker, copies=4)
     sweetie, pico = palette_ref(SWEETIE), palette_ref(PICO)
-    generate_concept(studio, 7, palette=sweetie)
+    generate_concept(studio, 7, palette={**sweetie, "fit": "subtle"})
     first = api(studio, "POST", SPRITE + "/generate", {
         "group_id": "portraits", "expressions": ["happy"], "width": 64, "height": 64, "palette": pico,
     })
     calls = worker.requests(ANIMA)
     assert len(calls) == 2 and len(calls[-1]["papify"]["palette_rgb"]) == 16
+    assert calls[-1]["flow_shift"] == 8
     assert first["generated"][0]["palette"]["origin"] == pico["origin"]
 
     second = api(studio, "POST", SPRITE + "/generate", {
@@ -86,6 +91,8 @@ def test_portraits_and_scenes_have_independent_per_item_palettes(generation):
     })
     calls = worker.requests(ANIMA)
     assert len(calls) == 3 and len(calls[-1]["papify"]["palette_rgb"]) == 16
+    assert "flow_shift" not in calls[-1]
+    assert second["generated"][0]["made_with"]["palette"]["fit"] == "subtle"
     assert second["generated"][0]["palette"]["origin"] == sweetie["origin"]
 
     third = api(studio, "POST", SPRITE + "/generate", {

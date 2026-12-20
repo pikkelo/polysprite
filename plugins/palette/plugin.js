@@ -23,6 +23,7 @@ import {
   sig,
 } from "./lib/model.js";
 
+const paletteSchema = { type: ["object", "null"], properties: { fit: { type: "string" } } };
 const blobSchema = { type: "object", properties: { $blob: { type: "string" } }, required: ["$blob"] };
 
 function isObj(v) {
@@ -43,16 +44,17 @@ function resolvePalette(ctx, raw) {
     return effectiveConceptPalette(data.meta, data.post_cfg);
   }
   if (!isObj(raw) || raw.source === "none" || raw.ramps?.length) return normalize(raw);
+  const withFit = (p) => typeof raw.fit === "string" ? { ...p, fit: raw.fit } : p;
   if (raw.source === "saved") {
     const o = raw.origin;
     if (!isObj(o) || !["classic", "mine"].includes(o.kind) || typeof o.id !== "string") throw originError();
-    return o.kind === "classic" ? classic(ctx, o.id) : asSaved(mineGet(ctx, o.id), "mine");
+    return withFit(o.kind === "classic" ? classic(ctx, o.id) : asSaved(mineGet(ctx, o.id), "mine"));
   }
   if (raw.source === "concept") {
     if (ctx.project.info()) {
       const data = ctx.project.data() || {};
       const cur = effectiveConceptPalette(data.meta, data.post_cfg);
-      if (cur.source === "concept" && cur.ramps?.length) return cur;
+      if (cur.source === "concept" && cur.ramps?.length) return withFit(cur);
     }
     throw actionError("There's no concept palette yet: generate or upload a concept first.", "bad_request");
   }
@@ -115,7 +117,7 @@ export const pluginDefinition = {
         type: "object",
         additionalProperties: false,
         properties: {
-          palette: { type: ["object", "null"] },
+          palette: paletteSchema,
           id: { type: ["string", "null"] },
           kind: { enum: ["classic", "mine", null] },
         },
@@ -140,7 +142,7 @@ export const pluginDefinition = {
         required: ["image"],
         properties: {
           image: blobSchema,
-          palette: { type: ["object", "null"] },
+          palette: paletteSchema,
           colors: { type: "array" },
           dither: { enum: ["none", "bayer-2", "bayer-4", "bayer-8"] },
           dither_amount: { type: "number", minimum: 0, maximum: 1 },
@@ -227,7 +229,7 @@ export const pluginDefinition = {
         type: "object",
         additionalProperties: false,
         properties: {
-          palette: { type: ["object", "null"] },
+          palette: paletteSchema,
           colors: { type: "array" },
           name: { type: "string" },
           format: { enum: ["gpl", "pal", "hex"] },

@@ -1,6 +1,7 @@
 // What the picture tools do to one picture, whichever screen it belongs to: each plugin finds and stores its
 // own pictures (a concept, an outfit's T-pose, a texture view) and calls these for the edit itself.
 import { alphaStepsFor, animaMvPaint, decodeRgba, encodeRgba, toWhiteRgb, hasTransparency, imageSize, ownAlpha, paletteKw, preserveHiddenRgb, processConcept, removeBgIfOpaque, revealRawRgb } from "./generate2d.js";
+import { PALETTE_ARG } from "./palette.js";
 import { PIXEL_STYLE_AXIS } from "./prompts.js";
 import { base64, decodeBase64, fit } from "./images_2d.js";
 
@@ -15,7 +16,7 @@ export const INPAINT_ARGS = {
 // A picture another plugin keeps, as the actions that redraw it take it: the concept it was made from, and the camera
 // [elevation, azimuth] that sees it, when it isn't drawn from the concept's own view.
 export const PICTURE_ARGS = {
-  concept_id: { type: ["string", "null"] }, image_b64: string, palette: { type: ["object", "null"] },
+  concept_id: { type: ["string", "null"] }, image_b64: string, palette: { ...PALETTE_ARG, type: ["object", "null"] },
   view: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 },
 };
 
@@ -35,7 +36,7 @@ export const STYLE_ARGS = {
 
 // What a restyle is asked for, whichever picture it edits. With a mask only that area changes.
 export const RESTYLE_ARGS = {
-  ...STYLE_ARGS, palette_swap: { type: "object" }, mask_b64: string, denoise: { type: "number", minimum: 0.15, maximum: 1 }, seed: { type: "integer" },
+  ...STYLE_ARGS, palette_swap: PALETTE_ARG, mask_b64: string, denoise: { type: "number", minimum: 0.15, maximum: 1 }, seed: { type: "integer" },
 };
 
 export const OUTLINE_TAG = { enum: ["auto", "black outline", "colored outline"] };

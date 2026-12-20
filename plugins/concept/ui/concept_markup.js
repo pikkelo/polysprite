@@ -87,9 +87,15 @@ document.getElementById("app").insertAdjacentHTML("beforeend", `
           </div>
           <div id="concept-gen-pixel-controls" class="concept-gen-pixel-controls" data-pixel-gen="concept"></div>
           <div id="concept-gen-sliders" class="concept-gen-sliders"></div>
-          <div class="tex-row">
-            <span class="tex-row-label">Palette</span>
-            <button type="button" id="concept-gen-palette-btn" class="ppal-btn" aria-haspopup="dialog" aria-expanded="false"></button>
+          <div class="ppal-gen-wrap">
+            <div class="tex-row">
+              <span class="tex-row-label">Palette</span>
+              <button type="button" id="concept-gen-palette-btn" class="ppal-btn" aria-haspopup="dialog" aria-expanded="false"></button>
+            </div>
+            <div class="tex-row" id="concept-gen-palette-fit-row" hidden>
+              <span class="tex-row-label" title="How freely the generator reworks hues and shading to match the palette">Palette fit</span>
+              <div id="concept-gen-palette-fit" class="tex-seg"></div>
+            </div>
           </div>
           <label class="field">
             Style

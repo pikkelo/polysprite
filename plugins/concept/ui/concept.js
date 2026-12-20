@@ -110,8 +110,8 @@ function syncIdentityFromForm({ projectOnly = true } = {}) {
 }
 
 function isLimitedPaletteTag(pal, isScene = false, maxSide = 704) {
-  if (typeof ppalIsLimited !== "function" || !ppalIsLimited(pal)) return false;
-  const n = typeof ppalColors === "function" ? ppalColors(pal).length : 0;
+  if (!ppalIsLimited(pal)) return false;
+  const n = ppalColors(pal).length;
   if (n <= 0) return false;
   const limit = isScene || maxSide > 640 ? 24 : 16;
   return n <= limit;
@@ -195,8 +195,10 @@ function conceptGenPaletteScope() {
 }
 
 // The Palette tool (A): the panel on the selected concept, with the shared restyle preview.
-const conceptRedraw = pictureRedraw(conceptPad, selectedConceptRow, (what, previous) =>
-  commitConceptStyle(what, { ...captureTuneSnapshot(), ...previous }));
+const conceptRedraw = pictureRedraw(conceptPad, selectedConceptRow, (what, previous) => {
+  if (conceptPalette.active() && ppalScopeId() === "concept-tune") ppalRender();
+  return commitConceptStyle(what, { ...captureTuneSnapshot(), ...previous });
+}, { alwaysKeep: () => conceptPalette.active() });
 
 const conceptPalette = ppalTool({
   host: () => $("concept-palette-host"),
@@ -215,26 +217,30 @@ const conceptPalette = ppalTool({
   },
 });
 
+function conceptTuneDefaultFit(row = selectedConceptRow()) {
+  if (conceptRedraw.fromPicture(row)) return PPAL_PICTURE_FIT;
+  const genPal = row?.meta?.gen_palette || row?.meta?.palette;
+  return ppalIsLimited(genPal) ? ppalFit(genPal, PPAL_PICTURE_FIT) : PPAL_PICTURE_FIT;
+}
+
 function conceptTunePaletteScope() {
-  const row = selectedConceptRow();
-  const idx = row ? (uiState.concepts || []).findIndex((v) => v.id === row.id) : -1;
-  const tag = idx >= 0 ? ` · #${idx + 1}` : "";
   return {
     id: "concept-tune",
-    title: `Palette${tag}`,
+    title: "Palette",
     emptyLabel: "None",
     allowRamps: true,
+    defaultFit: conceptTuneDefaultFit,
     get: () => conceptPad.swapPal,
     applied: () => {
       const cur = selectedConceptRow();
       return (cur && cur.post_cfg && cur.post_cfg.palette_swap) || { source: "none" };
     },
-    isPending: () => typeof ppalSig === "function" && ppalSig(conceptPad.swapPal) !== ppalSig(conceptPad.savedSwapPal),
+    isPending: () => ppalSig(conceptPad.swapPal) !== ppalSig(conceptPad.savedSwapPal),
     onPick: async (pal) => {
       const next = pal && pal.source ? pal : { source: "none" };
       const curRow = selectedConceptRow();
       if (!curRow) return;
-      if (typeof ppalSig === "function" && ppalSig(conceptPad.swapPal) === ppalSig(next)) return;
+      if (ppalSig(conceptPad.swapPal) === ppalSig(next)) return;
       const beforeSnap = captureTuneSnapshot();
       conceptPad.swapPal = next;
       if (!conceptStyleMoved(curRow)) {
@@ -264,13 +270,17 @@ function conceptTunePaletteScope() {
 }
 
 function renderConceptPaletteButtons() {
-  if (typeof ppalRenderBtn !== "function") return;
-  const openId = typeof ppalScopeId === "function" ? ppalScopeId() : null;
+  const openId = ppalScopeId();
   ppalRenderBtn($("concept-gen-palette-btn"), conceptGen.palette, {
     emptyLabel: "No limit",
     active: openId === "concept-gen",
     pending: false,
     labelPrefix: "Concept palette",
+  });
+  ppalRenderFitRow($("concept-gen-palette-fit-row"), $("concept-gen-palette-fit"), conceptGen.palette, (next) => {
+    conceptGen.palette = next;
+    renderConceptPaletteButtons();
+    if (openId === "concept-gen") ppalRender();
   });
 }
 
@@ -317,14 +327,14 @@ function conceptOutlineTag(row) {
 
 function conceptStyleMoved(row = selectedConceptRow()) {
   if (!row) return false;
-  const palMoved = typeof ppalSig === "function" && ppalSig(conceptPad.swapPal) !== ppalSig(conceptPad.savedSwapPal);
+  const palMoved = ppalSig(conceptPad.swapPal) !== ppalSig(conceptPad.savedSwapPal);
   return conceptSlidersMoved(row) || palMoved || conceptOutlineTag(row) !== (row.meta?.outline_tag || "auto");
 }
 
 function conceptHasPendingStyle(row = selectedConceptRow()) {
   if (!row || !conceptPad.previewUrl || conceptPad.previewId !== row.id) return false;
   const slidersPend = styleValuesDiffer(conceptPad.previewValues, conceptPad.savedValues, conceptStyleSliders(row));
-  const palPend = typeof ppalSig === "function" && ppalSig(conceptPad.previewSwapPal) !== ppalSig(conceptPad.savedSwapPal);
+  const palPend = ppalSig(conceptPad.previewSwapPal) !== ppalSig(conceptPad.savedSwapPal);
   return slidersPend || palPend || conceptPad.previewOutlineTag !== (row.meta?.outline_tag || "auto");
 }
 
@@ -333,7 +343,7 @@ function conceptPreviewMatchesPad(row = selectedConceptRow()) {
   const usesImg2Img = conceptRedraw.fromPicture(row);
   if (conceptPad.previewUseImg2Img !== usesImg2Img) return false;
   const slidersMatch = !styleValuesDiffer(conceptPad.previewValues, conceptPad.values, conceptStyleSliders(row));
-  const palMatch = typeof ppalSig === "function" && ppalSig(conceptPad.previewSwapPal) === ppalSig(conceptPad.swapPal);
+  const palMatch = ppalSig(conceptPad.previewSwapPal) === ppalSig(conceptPad.swapPal);
   const denoiseMatch = !usesImg2Img || Math.abs(conceptPad.previewDenoise - conceptActiveDenoise(row)) <= 0.005;
   return slidersMatch && palMatch && denoiseMatch && conceptPad.previewOutlineTag === conceptOutlineTag(row);
 }
@@ -498,7 +508,7 @@ async function restoreTuneSnapshot(snap, redraw = true) {
   }
   if (conceptPalette.active()) {
     conceptPalette.render();
-    if (typeof ppal !== "undefined" && ppal.open) ppalRender();
+    if (ppal.open) ppalRender();
   }
   renderConceptPadUi();
   renderConceptPaletteButtons();
@@ -1264,7 +1274,7 @@ function defineConceptScreen() {
         }
         if (conceptPalette.active()) {
           conceptPalette.render();
-          if (typeof ppal !== "undefined" && ppal.open) ppalRender();
+          if (ppal.open) ppalRender();
         }
         renderConceptPadUi();
       },
@@ -1310,7 +1320,7 @@ function defineConceptScreen() {
       }
       if (conceptPalette.active()) {
         openConceptPalette(item);
-      } else if (typeof ppalScopeId === "function" && ppalScopeId() === "concept-tune") {
+      } else if (ppalScopeId() === "concept-tune") {
         ppalClose();
       }
       if (conceptOutline.active()) openConceptOutline(item);

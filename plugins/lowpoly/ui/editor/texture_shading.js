@@ -138,15 +138,15 @@ function tshSwapPal() {
 
 // Whether Palette swap is active (gates Dither + Shading & Materials in Card 4).
 function tshLimited() {
-  return typeof ppalIsLimited === "function" && ppalIsLimited(tshSwapPal());
+  return ppalIsLimited(tshSwapPal());
 }
 
 // Effective palette of the active outfit (Palette swap if limited, else outfit's paint_palette).
 // Used by the 3D Touch-up Paint brush swatches.
 function tshEffectivePalette() {
   const swap = tshSwapPal();
-  if (typeof ppalIsLimited === "function" && ppalIsLimited(swap)) return swap;
-  if (typeof ppalIsLimited === "function" && ppalIsLimited(tsh.appliedPaintPal)) return tsh.appliedPaintPal;
+  if (ppalIsLimited(swap)) return swap;
+  if (ppalIsLimited(tsh.appliedPaintPal)) return tsh.appliedPaintPal;
   return { source: "none" };
 }
 
@@ -157,7 +157,7 @@ function tshGenPalettePayload() {
 function tshRefinePalettePayload() {
   const c = tshShownCfg();
   const swap = c && c.palette_swap && c.palette_swap.source ? c.palette_swap : { source: "none" };
-  return typeof ppalIsLimited === "function" && ppalIsLimited(swap) ? swap : null;
+  return ppalIsLimited(swap) ? swap : null;
 }
 
 function tshMoved(pal) {
@@ -185,9 +185,10 @@ function tshGenPaletteScope() {
     title: "Texture Palette",
     emptyLabel: "No limit",
     allowRamps: true,
+    allowFit: false,
     get: () => tsh.genPal,
     applied: () => tsh.appliedPaintPal,
-    isPending: () => tshBaked() && typeof ppalSig === "function" && ppalSig(tsh.genPal) !== ppalSig(tsh.appliedPaintPal),
+    isPending: () => tshBaked() && ppalSig(tsh.genPal) !== ppalSig(tsh.appliedPaintPal),
     onPick: (pal) => {
       const next = pal && pal.source ? pal : { source: "none" };
       tsh.genPal = next;
@@ -210,6 +211,7 @@ function tshSwapScope() {
     title: "Palette Swap",
     emptyLabel: "None",
     allowRamps: true,
+    allowFit: false,
     get: () => {
       const c = tshShownCfg();
       return (c && c.palette_swap && c.palette_swap.source) ? c.palette_swap : { source: "none" };
@@ -218,7 +220,7 @@ function tshSwapScope() {
     isPending: () => {
       const a = (tsh.applied && tsh.applied.palette_swap) || { source: "none" };
       const cur = (tshShownCfg().palette_swap) || { source: "none" };
-      return typeof ppalSig === "function" && ppalSig(cur) !== ppalSig(a);
+      return ppalSig(cur) !== ppalSig(a);
     },
     onPick: (pal, what) => {
       const next = pal && pal.source ? pal : { source: "none" };
@@ -249,7 +251,7 @@ function tshSwapScope() {
 function tshSyncRepaintHighlight() {
   const btn = $("btn-paint-bake");
   if (!btn) return;
-  const changed = tshBaked() && typeof ppalSig === "function" && ppalSig(tsh.genPal) !== ppalSig(tsh.appliedPaintPal);
+  const changed = tshBaked() && ppalSig(tsh.genPal) !== ppalSig(tsh.appliedPaintPal);
   if (changed) {
     btn.classList.add("primary");
     btn.textContent = "Repaint";
@@ -352,7 +354,7 @@ function tshMvPaintInstalled() {
 function tshNeedsDiffusionSwap() {
   if (!tsh.value) return false;
   const swap = tsh.value.palette_swap;
-  if (!(typeof ppalIsLimited === "function" && ppalIsLimited(swap))) return false;
+  if (!ppalIsLimited(swap)) return false;
   const o = typeof getActiveOutfitObj === "function" ? getActiveOutfitObj() : null;
   if (!o || !o.has_mv_layouts) return false;
   if (!tshMvPaintInstalled()) return false;
@@ -364,7 +366,7 @@ function tshNeedsDiffusionSwap() {
 function tshDiffPreviewMatches() {
   if (!tsh.diffPreview || tsh.diffPreview.key !== tsh.key) return false;
   const swap = tsh.value && tsh.value.palette_swap;
-  if (!(typeof ppalIsLimited === "function" && ppalIsLimited(swap))) return false;
+  if (!ppalIsLimited(swap)) return false;
   const sig = tshPaletteSig(swap);
   return Boolean(sig && tsh.diffPreview.sig === sig);
 }
@@ -375,9 +377,8 @@ function tshSyncDiffPreview() {
 }
 
 function tshRenderPaletteButtons() {
-  if (typeof ppalRenderBtn !== "function") return;
-  const openId = typeof ppalScopeId === "function" ? ppalScopeId() : null;
-  const genPending = tshBaked() && typeof ppalSig === "function" && ppalSig(tsh.genPal) !== ppalSig(tsh.appliedPaintPal);
+  const openId = ppalScopeId();
+  const genPending = tshBaked() && ppalSig(tsh.genPal) !== ppalSig(tsh.appliedPaintPal);
   ppalRenderBtn($("tex-gen-palette-btn"), tsh.genPal, {
     emptyLabel: "No limit",
     active: openId === "tex-gen",
@@ -387,10 +388,10 @@ function tshRenderPaletteButtons() {
   const cfg = tshShownCfg();
   const swap = (cfg && cfg.palette_swap) || { source: "none" };
   const appliedSwap = (tsh.applied && tsh.applied.palette_swap) || { source: "none" };
-  const swapPending = typeof ppalSig === "function" && ppalSig(swap) !== ppalSig(appliedSwap);
+  const swapPending = ppalSig(swap) !== ppalSig(appliedSwap);
   const diffSwapPending = tshNeedsDiffusionSwap();
   const previewed = diffSwapPending && tshDiffPreviewMatches();
-  const swapName = typeof ppalName === "function" ? ppalName(swap, "None") : (swap.name || "None");
+  const swapName = ppalName(swap, "None");
   ppalRenderBtn($("tsh-palette-btn"), swap, {
     emptyLabel: "None",
     active: openId === "tex-swap",
@@ -616,7 +617,7 @@ function tshRequest() {
   if (uiState.activeMode !== "3d" || !tshBaked() || uiState.busy) return null;
   const hoverPal = tsh.hoverPal;
   const swap = tshSwapPal();
-  const lim = typeof ppalIsLimited === "function" && ppalIsLimited(swap);
+  const lim = ppalIsLimited(swap);
   const atlasPending = !!(tsh.value && tshAtlasDiff(tsh.value, tsh.applied || tshDefault()));
   if (!lim && !atlasPending && !tsh.drag && !hoverPal) return null;
   const body = { variant: tshOutfit(), tex_cfg: tshDrawCfg(swap) };
@@ -740,7 +741,7 @@ async function tshPreviewDiffusionSwap() {
   if (typeof refreshBrushPaletteSwatches === "function") refreshBrushPaletteSwatches();
 }
 
-const tshCompareAble = () => tshBaked() && !!tsh.atlas && !!tsh.value && !(typeof ppalHovering === "function" && ppalHovering());
+const tshCompareAble = () => tshBaked() && !!tsh.atlas && !!tsh.value && !ppalHovering();
 
 function tshMatIndex(id) {
   return id && tsh.info ? (tsh.info.materials || []).findIndex((m) => m.id === id) : -1;
@@ -977,7 +978,7 @@ function tshMatRow(m) {
   const pi = /^p(\d+)$/.exec(target || "");
   const ed = xsHud("Edit Colors", (ev) => {
     ev.stopPropagation();
-    if (typeof ppalOpenRampFor === "function") ppalOpenRampFor(tshSwapScope(), pi ? Number(pi[1]) : null);
+    ppalOpenRampFor(tshSwapScope(), pi ? Number(pi[1]) : null);
   });
   foot.append(xsEl("span", "edit-bar-spacer"), ed);
   exp.appendChild(foot);

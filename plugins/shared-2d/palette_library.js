@@ -1,4 +1,4 @@
-import { NONE, conceptColors, deriveFromConcept, flatColors, normalize, resolveRef } from "./palette.js";
+import { FIT_ARG, NONE, conceptColors, deriveFromConcept, flatColors, normalize, resolveRef } from "./palette.js";
 
 // Concept and 3D each name these actions for their own screen; what they list and resolve is the same.
 function paletteAction(declaration, properties, required, run) {
@@ -43,6 +43,7 @@ export function paletteResolveAction(declaration) {
   return paletteAction(declaration, {
     source: { type: "string", enum: ["none", "concept", "saved"] },
     colors: { type: "integer" }, origin: { type: "object" }, ramps: { type: "array" },
+    fit: FIT_ARG,
   }, ["source"], async (ctx, args) => {
     const pal = await resolveRef(ctx, { ...args, ramps: undefined });
     return args.ramps == null || pal.source === "none" ? pal : normalize({ ...pal, ramps: args.ramps, edited: true });

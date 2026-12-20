@@ -93,6 +93,12 @@ State and options, projects and versions, GPU memory, plugin management and auth
 (identity, outfits, concept, T-pose), the palette, mesh, props, texture, rig, animation, export and more.
 Names, descriptions and schemas are in `GET /api/lite/tools` and, for the rest, `find_tools`.
 
+## Palette fit
+
+Limited 2D palettes accept an optional `fit` of `subtle`, `balanced` or `bold` on the palette reference or
+inline palette. New pictures default to `bold`. A palette swap from the seed uses the original generation fit.
+A swap from the picture or a seed without a recorded fit defaults to `subtle`.
+
 ## Character T-poses
 
 Change clothes in Concept. A full variant starts with the default outfit's concept and settings

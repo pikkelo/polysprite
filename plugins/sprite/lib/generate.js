@@ -1,7 +1,7 @@
 // Generation, inpainting, pixel post-processing, handoff, and export engine for `plugins/sprite`.
 
 import { applyStyle, f32, preserveHiddenRgb, revealRawRgb } from "../shared-2d/generate2d.js";
-import { isLimited, resolveRef } from "../shared-2d/palette.js";
+import { GENERATION_FIT, isLimited, withPaletteFit, normalizeFit, paletteFlowShift, resolveRef } from "../shared-2d/palette.js";
 import { outlinePicture } from "../shared-2d/pictures.js";
 import { autoNegativeTags, isInternalPixelLora, joinNegatives, pixelStyleTags, stripNegativeTags, withAutoNegatives } from "../shared-2d/prompts.js";
 import {
@@ -180,17 +180,19 @@ export async function resolvePaletteInfo(ctx, paletteRef = null) {
 // The palette a saved picture is drawn in: its own, else the one its group makes new pictures in.
 const picturePalette = (group, item) => (isLimited(item?.palette) ? item.palette : group.settings.palette);
 
-function papifyForPalette(palInfo, { blockSize = 4, steps = 8 } = {}) {
-  const rgb = palInfo?.rgb;
-  if (!Array.isArray(rgb) || !rgb.length) return null;
+function paletteArgs(palInfo, pixel, steps) {
+  const { rgb } = palInfo;
+  if (!rgb.length) return {};
   const proj = steps <= 6 ? [2, 4] : [3, 5, Math.max(6, steps - 2)];
-  return {
+  const papify = {
     palette_rgb: rgb,
-    block_size: blockSize,
+    block_size: pixel ? 4 : 2,
     project_steps: proj.filter((s) => s < steps),
     blend_gamma: 1.0,
     use_potts: true,
   };
+  const flowShift = paletteFlowShift(palInfo.palette);
+  return { papify, ...(flowShift != null && { flow_shift: flowShift }) };
 }
 
 export async function resolveAnimaInfo(ctx) {
@@ -472,13 +474,12 @@ async function drawSprite(ctx, group, item, palInfo, primary, extra, style = {})
   const alpha = transparentMode === "anima_rgba";
   const tags = postCfg.enabled ? pixelStyleTags(style.style_x, style.style_y) : [];
   if (postCfg.enabled && style.outline_tag && style.outline_tag !== "auto") tags.push(style.outline_tag);
-  const papify = papifyForPalette(palInfo, { blockSize: postCfg.enabled ? 4 : 2, steps });
   const args = {
     prompt: [...tags, basePrompt].join(", "),
     negative: withAutoNegatives(made.negative, alpha, made.auto_negative),
     width, height, steps, cfg, seed, loras, alpha, pixel_decode,
     ...refArgsFor(ctx, adapter, primary, { extraImg: extra, portrait: mode === "portraits", fallbackStrength: mode === "sprites" ? 0.9 : 0.95 }),
-    ...(papify && { papify }),
+    ...paletteArgs(palInfo, postCfg.enabled, steps),
     stage: mode === "scenes" ? "sprite_scene" : mode === "portraits" ? "sprite_portrait" : "sprite_generate",
   };
   applyStyle(args, style.style_sliders, { basePrompt, swap: style.palette_swap && isLimited(palInfo.palette) });
@@ -531,6 +532,7 @@ export async function generateSprites(ctx, args, checkOnly = false) {
 
   const info = await resolveAnimaInfo(ctx);
   const palInfo = await resolvePaletteInfo(ctx, args.palette ?? settings.palette ?? source?.palette ?? null);
+  palInfo.palette = withPaletteFit(palInfo.palette, GENERATION_FIT);
   const { loras, usePix } = await resolveLoras(ctx, state, group, args, info);
   const hasPixel = drawsPixelArt(loras);
   const postCfg = {
@@ -572,7 +574,7 @@ export async function generateSprites(ctx, args, checkOnly = false) {
   const { post_cfg: _post, outline: _outline, ...own } = group.settings;
   // What each picture keeps to be made again with.
   const madeWith = {
-    ...own, use_pixel_lora: usePix,
+    ...own, palette: palInfo.palette, use_pixel_lora: usePix,
     prompt: String(args.prompt || "").trim(), negative: args.negative ?? settings.negative, base_prompt: basePrompt,
     auto_tags: args.auto_tags ?? null, auto_negative: args.auto_negative ?? null,
   };
@@ -588,7 +590,6 @@ export async function generateSprites(ctx, args, checkOnly = false) {
     if (!promptText && !args.mask_b64 && !userNeg) {
       throw actionError("Describe the outfit or state layer to generate.", "bad_request", { field: "prompt" });
     }
-    const papify = papifyForPalette(palInfo, { blockSize: hasPixel ? 4 : 2, steps });
     const gridW = source.width;
     const gridH = source.height;
     const visibleStack1x = compositeStack1x(ctx, source.blob, layerEntries(ctx, wornItems(group)), gridW, gridH);
@@ -622,7 +623,7 @@ export async function generateSprites(ctx, args, checkOnly = false) {
       ...refArgsFor(ctx, snaprefAdapter, resizeRef(ctx, source.blob, 0.5, true), { fallbackStrength: 0.85 }),
       alpha: wantRgba,
       pixel_decode: false,
-      ...(papify ? { papify } : {}),
+      ...paletteArgs(palInfo, hasPixel, steps),
       stage: "sprite_layer",
     });
     if (genRes.interrupted || !genRes.image) {
@@ -860,7 +861,6 @@ async function runSpriteInpaintPass(ctx, args) {
     const gridH = base.height;
     const targetItem = args.item_id ? group.items.find((it) => it.id === args.item_id) || null : null;
     const palInfo = await resolvePaletteInfo(ctx, args.palette ?? picturePalette(group, targetItem) ?? base.palette ?? null);
-    const papify = papifyForPalette(palInfo, { blockSize: hasPixel ? 4 : 2, steps });
 
     const prevLayer = args.base_layer_b64?.trim()
       ? decodeImageBase64(ctx, args.base_layer_b64, "base_layer_b64").blob
@@ -905,7 +905,7 @@ async function runSpriteInpaintPass(ctx, args) {
       mask: maskForGen,
       alpha: wantRgba,
       pixel_decode: false,
-      ...(papify ? { papify } : {}),
+      ...paletteArgs(palInfo, hasPixel, steps),
       stage: "sprite_inpaint",
     });
     if (genRes.interrupted || !genRes.image) return { interrupted: true, group };
@@ -972,7 +972,6 @@ async function runSpriteInpaintPass(ctx, args) {
   const genW = Math.max(64, Math.min(1024, Math.round((curW * scale) / 64) * 64 || 512));
   const genH = Math.max(64, Math.min(1024, Math.round((curH * scale) / 64) * 64 || 512));
   const palInfo = await resolvePaletteInfo(ctx, args.palette ?? picturePalette(group, item) ?? null);
-  const papify = papifyForPalette(palInfo, { blockSize: hasPixel ? 4 : 2, steps });
   const back = backgroundOf(ctx, group, { item });
   const wantRgba = back.cutout;
   let inheritedPrompt = stripNegativeTags(ownBasePrompt ?? item.prompt ?? "", userNeg);
@@ -1006,7 +1005,7 @@ async function runSpriteInpaintPass(ctx, args) {
     mask: fitNearest(ctx, maskDecoded.blob, genW, genH),
     alpha: wantRgba,
     pixel_decode: false,
-    ...(papify ? { papify } : {}),
+    ...paletteArgs(palInfo, hasPixel, steps),
     stage: "sprite_inpaint",
   });
   if (genRes.interrupted || !genRes.image) return { interrupted: true, group };
@@ -1053,6 +1052,7 @@ export async function restyleSpritePreview(ctx, args) {
   if (!worn && !mask_b64 && !(use_img2img ?? (item.edited_pixels || base_image_b64))
       && canRedraw(ctx, item, await resolveAnimaInfo(ctx), source?.id === item.source_concept_id)) {
     const pal = await resolvePaletteInfo(ctx, style.palette_swap ?? ownPalette ?? item.palette);
+    pal.palette = withPaletteFit(pal.palette, normalizeFit((item.made_with.palette ?? item.palette)?.fit));
     const drawn = await drawSprite(ctx, group, item, pal,
       readBlob(ctx.projectData, item.ref_path), readBlob(ctx.projectData, item.extra_ref_path), { ...style, outline_tag });
     if (!drawn) return { ok: true, interrupted: true, group_id };

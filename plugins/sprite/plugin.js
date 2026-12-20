@@ -53,7 +53,7 @@ import {
 } from "./lib/generate.js";
 import { revealRawRgb } from "./shared-2d/generate2d.js";
 import { data2d } from "./shared-2d/defaults_2d.js";
-import { resolveRef } from "./shared-2d/palette.js";
+import { PALETTE_ARG, resolveRef } from "./shared-2d/palette.js";
 import { OUTLINE_ARGS, REDRAW_ARGS, removeBackgroundAction, styleSlidersAction } from "./shared-2d/pictures.js";
 import { paletteChoicesAction, paletteMineActions, paletteResolveAction } from "./shared-2d/palette_library.js";
 
@@ -309,6 +309,8 @@ const blobSchema = { type: "object", properties: { $blob: { type: "string" } }, 
 const nullableBlob = { anyOf: [blobSchema, { type: "null" }] };
 const str = { type: "string" };
 const nullableStr = { type: ["string", "null"] };
+const nullablePalette = { ...PALETTE_ARG, type: ["object", "null"] };
+const groupSettings = { type: "object", properties: { palette: nullablePalette } };
 const AUTO_TAG_ARGS = {
   auto_tags: { type: "string", description: "Replaces the prompt tags added from the settings (background, pixel art)." },
   auto_negative: { type: "string", description: "Replaces the avoid tags added for a transparent background." },
@@ -348,7 +350,7 @@ const GENERATE_ARGS = {
     lora_name: str,
     lora_strength: { type: "number" },
     post_cfg: { type: "object" },
-    palette: { type: ["object", "null"] },
+    palette: nullablePalette,
   },
 };
 
@@ -444,7 +446,7 @@ export const pluginDefinition = {
           mode: { enum: MODES },
           source_concept_id: nullableStr,
           base_source: { type: ["object", "null"] },
-          settings: { type: ["object", "null"] },
+          settings: { ...groupSettings, type: ["object", "null"] },
           copy_from: { type: "string", description: "The id of a group of the same mode to duplicate." },
         },
       },
@@ -461,7 +463,7 @@ export const pluginDefinition = {
         type: "object",
         additionalProperties: false,
         required: ["group_id", "settings"],
-        properties: { group_id: str, settings: { type: "object" } },
+        properties: { group_id: str, settings: groupSettings },
       },
       run: updateGroup,
     },
@@ -607,7 +609,7 @@ export const pluginDefinition = {
           use_pixel_lora: { type: "boolean" },
           lora_name: str,
           lora_strength: { type: "number" },
-          palette: { type: "object" }, base_image_b64: str,
+          palette: PALETTE_ARG, base_image_b64: str,
           base_cutout_b64: nullableStr,
           base_layer_b64: str,
           base_erase_b64: nullableStr,
@@ -627,7 +629,7 @@ export const pluginDefinition = {
         type: "object",
         additionalProperties: false,
         required: ["group_id", "item_id"],
-        properties: { group_id: str, item_id: str, ...REDRAW_ARGS, palette: { type: "object" }, base_image_b64: str, base_layer_b64: str, base_erase_b64: nullableStr },
+        properties: { group_id: str, item_id: str, ...REDRAW_ARGS, palette: PALETTE_ARG, base_image_b64: str, base_layer_b64: str, base_erase_b64: nullableStr },
       },
       run: restyleSpritePreview,
     },
@@ -649,7 +651,7 @@ export const pluginDefinition = {
           draft_id: str,
           as_copy: { type: "boolean" },
           from_seed: { type: "boolean" },
-          palette: { type: "object" },
+          palette: PALETTE_ARG,
           label: str,
           prompt: str,
           negative: str,

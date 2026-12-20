@@ -4,6 +4,7 @@ import { editorState, variantName } from "./editor_state.js";
 import { encodeRgba, imageSize, randHex } from "../shared-2d/generate2d.js";
 import { base64, decodeBase64, fit, imageReply, png, query, readBlob } from "../shared-2d/images_2d.js";
 import { PROP_CATEGORIES, PROP_VIEWS, defaultTexCfg, validateBakeCfg } from "../shared-2d/presets.js";
+import { PALETTE_ARG } from "../shared-2d/palette.js";
 import { offSheet, onSheet } from "../shared-2d/sheets.js";
 import { state2d } from "./state_2d.js";
 import { INPAINT_ARGS, PICTURE_ARGS, RESTYLE_ARGS, cutoutLayers, editedPicture, removeBackgroundAction, styleSlidersAction } from "../shared-2d/pictures.js";
@@ -342,7 +343,7 @@ export function buildOutfitActions() {
       effect: "project",
       undo: "snapshot",
       agent: false,
-      args: { type: "object", additionalProperties: false, properties: { id: string, target, cutout_b64: string, palette: { type: "object" } }, required: ["cutout_b64"] },
+      args: { type: "object", additionalProperties: false, properties: { id: string, target, cutout_b64: string, palette: PALETTE_ARG }, required: ["cutout_b64"] },
       run: outfitCutoutSave,
     },
     "lowpoly.picture_inpaint": {

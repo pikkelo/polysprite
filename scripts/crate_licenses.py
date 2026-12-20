@@ -3,7 +3,7 @@
     python scripts/crate_licenses.py OUT.txt [--manifest src-tauri/Cargo.toml] [--target x86_64-pc-windows-msvc]
 
 The crates are the normal (not build or dev) dependencies of the app for the target, read from
-`cargo metadata --locked --offline`; crates that are only proc macros are left out, and so are
+`cargo metadata --locked`; crates that are only proc macros are left out, and so are
 Polysprite's own crates. Each crate's LICENSE / LICENCE / COPYING / NOTICE / COPYRIGHT files and its
 manifest's license-file are copied from its source; identical texts appear once above the crates that
 use them. A crate whose SPDX expression allows Apache-2.0 alone (or MPL-2.0 alone) is used under that
@@ -26,9 +26,9 @@ RULE = "=" * 78
 
 def metadata(manifest, target):
     out = subprocess.run(
-        ["cargo", "metadata", "--locked", "--offline", "--format-version", "1",
+        ["cargo", "metadata", "--locked", "--format-version", "1",
          "--manifest-path", str(manifest), "--filter-platform", target],
-        check=True, capture_output=True, cwd=manifest.parent).stdout
+        check=True, stdout=subprocess.PIPE, cwd=manifest.parent).stdout
     return json.loads(out.decode("utf-8"))
 
 

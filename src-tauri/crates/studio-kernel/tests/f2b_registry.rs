@@ -159,7 +159,7 @@ definePlugin({hooks: [{stage: "outfit.warnings", async run(ctx, payload) {
 }
 
 #[tokio::test]
-#[should_panic(expected = "F2B-029")]
+#[should_panic(expected = "T-pose has no dependency path")]
 async fn test_artifact_graph_gives_what_goes_stale() {
     let fixture = RuntimeFixture::start("artifacts", None).await;
     let registry = fixture.runtime.state.registry.read().unwrap();
@@ -188,7 +188,7 @@ async fn test_artifact_graph_gives_what_goes_stale() {
     );
     let downstream = affected(registry.downstream(&["tpose"]));
     if downstream.is_empty() {
-        panic!("F2B-029: T-pose has no dependency path to mesh, texture or rig");
+        panic!("T-pose has no dependency path to mesh, texture or rig");
     }
     assert_eq!(downstream, expected);
 }

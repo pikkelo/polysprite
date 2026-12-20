@@ -79,7 +79,7 @@ class ConceptHttpTest(unittest.TestCase):
         concept = Image.open(io.BytesIO(png_bytes)).convert("RGBA")
         px = np.asarray(concept)
         colours = np.unique(px[px[..., 3] > 0][:, :3], axis=0)
-        self.assertLessEqual(len(colours), 8, "the render used the settings Python stored")
+        self.assertLessEqual(len(colours), 8, "the render must respect the saved palette size")
 
         err = self.call("POST", "/concept/postprocess", {"post_cfg": {"grid_mode": "div5"}}, want=400)
         self.assertEqual(err["code"], "bad_request")

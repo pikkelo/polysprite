@@ -206,8 +206,7 @@ class AffectedTests(unittest.TestCase):
                                     f"{pattern} names no file")
         for path, group in (("src-tauri/crates/studio-kernel/src/undo.rs", "rust"),
                             ("plugins/lowpoly/lib/rig.js", "plugins"),
-                            ("app/ui/js/frame/ps_frame.js", "kernel"),
-                            ("scripts/check_security_diff.py", "dev")):
+                            ("app/ui/js/frame/ps_frame.js", "kernel")):
             with self.subTest(path=path):
                 plan = affected.select_tests(root, [path])
                 self.assertFalse(plan["uncovered"])

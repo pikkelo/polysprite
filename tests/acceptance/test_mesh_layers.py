@@ -72,7 +72,7 @@ def test_redecimate_with_stamps_deleted_parts_and_wiggle(mesh_kernel_host, mesh_
     assert state["mesh_metrics"]["vertices"] == len(points) and state["mesh_metrics"]["triangles"] == len(faces) // 3
 
 
-def test_redecimate_with_a_rig_rebuilds_it_in_python(mesh_kernel_host, mesh_kernels, rig_binding):
+def test_redecimate_with_a_rig_rebuilds_it(mesh_kernel_host, mesh_kernels, rig_binding):
     studio = mesh_kernel_host
     source = sphere(12)
     prepared, skin = rig_binding(source)

@@ -157,9 +157,8 @@ Plugins reach only the inference routes in `PLUGIN_GPU_ENDPOINTS` (`src/studio/k
 - Every exported entry point takes pure byte slices / typed arrays / resolved RGB palettes and returns `Result<T, KernelError>` (domain error kinds, never HTTP status integers and never direct workspace disk I/O).
 - Required kernel helpers:
   1. `preview3d`: supports `pitch_deg`, `focus_box`, `ray_pick(x, y)`, and `overlay_unseen(mask)`.
-  2. `tone_match`: view brightness/color harmonization over RGBA buffers.
-  3. `outline_hull`: inverted-hull outline mesh generation over GLB bytes.
-  4. `pixel` / `glb_io`: `to_white_rgb`, `composite_rgba`, `contact_sheet`, and `save_glb(..., include_normals: bool)`.
+  2. `outline_hull`: inverted-hull outline mesh generation over GLB bytes.
+  3. `pixel` / `glb_io`: `to_white_rgb`, `composite_rgba`, `contact_sheet`, and `save_glb(..., include_normals: bool)`.
 
 ### 2.2 `crates/plugin-engine`
 - `CallRec.host_left` scales with `budget_ms` (not hardcoded `self.limit`).

@@ -39,7 +39,7 @@ Run from the repository root:
 |---|---|
 | `<test python> scripts\check_boundary.py` | Native route ownership, CSP, and plugin manifest checks |
 | `<test python> -m pytest tests\kernel\test_contract_guards.py -v` | Plugin `ps.*` and extension-point guards |
-| `<test python> -m pytest tests\dev -q` | Dev security gates: pre-commit scan, security-diff lists, hashed locks |
+| `<test python> -m pytest tests\dev -q` | Dev security gates: pre-commit scan, hashed locks |
 | `node --import ./tests/plugins/library_paths.mjs --test tests\plugins\*.test.mjs` | Shipped JS plugin tests |
 | `POLYSPRITE_RUST_EXE=<exe> <test python> -m pytest tests\acceptance -p no:cacheprovider -q` | The acceptance suite on a real host (add `-k NAME` for one file or test; `POLYSPRITE_TEST_PORT_RANGE=start-end` to run beside another test run) |
 | `<test python> scripts\run_http_tests.py` | Every CPU HTTP contract suite on up to four isolated workers |
@@ -137,13 +137,6 @@ through when the staged code has passed. Otherwise, in a terminal it asks whethe
 without a terminal it stops the commit.
 `POLYSPRITE_GPU_SMOKE=skip` commits without the check and `=run` runs it without asking.
 
-The optional native AlphaTAE golden tests read external fixtures from these two directories. Each variable points to the directory containing the decoder and its input and expected tensors.
-
-| Environment variable | Files |
-|---|---|
-| `POLYSPRITE_ALPHA_TAE_FIXTURES` | `alpha_tae.safetensors`, `test_z_alp_768.f32.bin`, `test_rgb_768.f32.bin`, `expected_alp_768.npy`, `expected_rgb_clean_768.npy` |
-| `POLYSPRITE_PIXEL_ALPHA_TAE_FIXTURES` | `pixel_alpha_tae.safetensors`, `test_z_alp_512.f32.bin`, `test_rgb_128.f32.bin`, `expected_alp_128.npy` |
-
 Failed requests (5xx), failed jobs and panics are written to `logs\engine.log` as `err` lines with
 their reason, so a failure in normal use can be traced from the log. When the GPU worker crashes, the
 failure says how it exited (e.g. `0xC0000005 access violation`) and `logs\crash.log` gets the faulting
@@ -237,7 +230,7 @@ For an ad-hoc browser check, copy the pattern of `tests/e2e/probes/boot_screen.p
 ## Layout
 
 - `tests/kernel/`: Studio Kernel contract guards (pytest).
-- `tests/dev/`: dev security gates (pytest): `scripts/pre_commit_check.py`, `scripts/check_security_diff.py`, the hashed ORT and test-venv locks.
+- `tests/dev/`: dev security gates (pytest): `scripts/pre_commit_check.py`, the hashed ORT and test-venv locks.
 - `tests/plugins/`: shipped JS plugin tests (`node --test`), with fixtures and the `nd-engine.mjs` helper.
 - `tests/nd/`: the NumPy-generated `ctx.nd` fixture (`gen_cases.py`, `numpy_cases.json`), the runner smoke test and benchmarks.
 - `tests/acceptance/`: app tests against a real host with a CPU stand-in worker; `platform/` holds the kernel and plugin-host tests.

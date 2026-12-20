@@ -1,4 +1,3 @@
-// The original fake Python actions now exercise the real lock, dispatch and history.
 function setFaces(ctx, value) {
   patchVariant(ctx, { max_faces: value });
 }

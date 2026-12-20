@@ -111,7 +111,7 @@ class Engine:
 
     def env(self):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("POLYSPRITE_", "CHARGEN_"))}
-        # which app folder, Python, and ORT runtime the exe uses (a shared prebuilt exe serving a worktree's ui/ and app/)
+        # Preserve developer mode and the configured runtime and model directories.
         for keep in ("POLYSPRITE_DEV", "POLYSPRITE_ORT_DIR", "POLYSPRITE_PLUGIN_MODELS"):
             if keep in os.environ:
                 env[keep] = os.environ[keep]

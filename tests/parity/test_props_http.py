@@ -59,7 +59,6 @@ class PropsHttpTest(unittest.TestCase):
 
     def test_parts_as_the_ui_uses_them(self):
         self.upload_mesh()
-        # the Python lists match the Rust ones the UI picks from
         st = self.call("GET", "/props/parts?variant=default")
         self.assertEqual([r["id"] for r in st["roles"]], list(ROLES))
         self.assertEqual(st["axis_presets"], list(AXIS_PRESETS))

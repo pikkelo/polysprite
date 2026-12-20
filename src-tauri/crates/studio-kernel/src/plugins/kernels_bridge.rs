@@ -1134,68 +1134,6 @@ fn op_image_count_figures(
     Ok(pk::tpose_utils::count_figures(&img))
 }
 
-fn op_image_tone_match(
-    args: &Value,
-    buffers: &[Vec<u8>],
-    blobs: &mut BlobStore,
-) -> KernelResult<Value> {
-    let views_arr = args
-        .get("views")
-        .and_then(|v| v.as_array())
-        .ok_or_else(|| KernelError::bad_request("image_tone_match requires 'views'."))?;
-    let ref_img = decode_image(&read_bytes_field(args, "reference", buffers, blobs)?)?.to_rgba8();
-    let strength = req_f64(args, "strength")?;
-    if !(0.0..=1.0).contains(&strength) {
-        return Err(KernelError::bad_request(format!("strength must be 0 to 1; got {strength}.")));
-    }
-    let strength = strength as f32;
-    let mut decoded_views = Vec::with_capacity(views_arr.len());
-    for v in views_arr {
-        decoded_views.push(decode_image(&read_bytes_value(v, buffers, blobs)?)?.to_rgba8());
-    }
-    let depths: Option<Vec<GrayImage>> = match opt_arg(args, "depths") {
-        Some(_) => {
-            let imgs = read_image_list(args, "depths", buffers, blobs)?;
-            if imgs.len() != decoded_views.len() {
-                return Err(KernelError::bad_request(format!(
-                    "depths needs one picture per view: {} views, {} depths.",
-                    decoded_views.len(),
-                    imgs.len()
-                )));
-            }
-            Some(imgs.iter().map(to_grey).collect())
-        }
-        None => None,
-    };
-    let slices: Vec<(&[u8], u32, u32)> = decoded_views
-        .iter()
-        .map(|im| (im.as_raw().as_slice(), im.width(), im.height()))
-        .collect();
-    let depth_slices: Option<Vec<(&[u8], u32, u32)>> = depths.as_ref().map(|ds| {
-        ds.iter()
-            .map(|d| (d.as_raw().as_slice(), d.width(), d.height()))
-            .collect()
-    });
-    let matched = pk::tone_match::match_views_to_ref_rgba(
-        &slices,
-        depth_slices.as_deref(),
-        ref_img.as_raw(),
-        ref_img.width(),
-        ref_img.height(),
-        strength,
-    )
-    .map_err(|e| KernelError::bad_request(e.to_string()))?;
-
-    let mut out_blobs = Vec::with_capacity(matched.len());
-    for (i, raw) in matched.into_iter().enumerate() {
-        let (w, h) = (decoded_views[i].width(), decoded_views[i].height());
-        let im = RgbaImage::from_raw(w, h, raw)
-            .ok_or_else(|| KernelError::internal("Tone-matched view buffer mismatch."))?;
-        out_blobs.push(store_blob(blobs, encode_png_rgba(&im)?)?);
-    }
-    Ok(json!({ "blobs": out_blobs }))
-}
-
 fn op_image_decode_rgba_nd(
     args: &Value,
     buffers: &[Vec<u8>],
@@ -3597,7 +3535,7 @@ fn op_mesh_mv_guides(
         .map_err(|e| KernelError::bad_request(e.to_string()))?;
     let m25 = pk::mvpaint::m25_prepare(&layouts);
     let geom = pk::mvpaint::m25_resample(&m25, res);
-    let guides = pk::mvpaint::render_guides_v9(&geom);
+    let guides = pk::mvpaint::render_guides(&geom);
     let mut out_blobs = Vec::with_capacity(guides.len());
     for raw_rgb in guides {
         let im = RgbImage::from_raw(res as u32, res as u32, raw_rgb)
@@ -4570,7 +4508,6 @@ mod tests {
             ("mesh_build_low_poly", without(build.clone(), "layout"), "'layout'"),
             ("mesh_retopo", without(with(retopo_json(64), json!({"mesh": mesh.clone()})), "flip_slivers"), "'flip_slivers'"),
             ("mesh_unwrap_uv", json!({"mesh": mesh.clone()}), "'mode'"),
-            ("image_tone_match", json!({"views": [img.clone()], "reference": img.clone()}), "'strength'"),
             ("mesh_render_mv_layouts", without(layouts.clone(), "res"), "'res'"),
             ("mesh_render_mv_layouts", without(layouts.clone(), "cameras"), "'cameras'"),
             ("mesh_bake_views", without(bake.clone(), "cameras"), "'cameras'"),
@@ -4598,9 +4535,6 @@ mod tests {
         assert!(err.message.contains("\"xatlas\""), "{}", err.message);
         let err = run("mesh_build_low_poly", with(build, json!({"auto_symmetry": 1})), &mut blobs).unwrap_err();
         assert!(err.message.contains("true or false"), "{}", err.message);
-        let err = run("image_tone_match", json!({"views": [img.clone()], "reference": img, "strength": 1.5}), &mut blobs)
-            .unwrap_err();
-        assert!(err.message.contains("strength must be 0 to 1"), "{}", err.message);
         for res in [0u64, 2049] {
             let err = run("mesh_render_mv_layouts", with(layouts.clone(), json!({"res": res})), &mut blobs).unwrap_err();
             assert!(err.message.contains("res must be 1 to 2048"), "{}", err.message);

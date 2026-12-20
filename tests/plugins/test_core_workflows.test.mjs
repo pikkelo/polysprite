@@ -200,7 +200,6 @@ async function makeMockCtx({
     image_encode_rgba: () => ({ blob: createBlob(PNG_BYTES) }),
     image_render_white_rgb: ({ rgba, width, height, scale }) => ({ blob: rgba, width: width * scale, height: height * scale }),
     image_count_figures: () => ({ figures: 1 }),
-    image_tone_match: ({ views }) => ({ blobs: views }),
     image_contact_sheet: ({ tiles }) => {
       assert.ok(Array.isArray(tiles) && tiles.every((t) => t && t.image && typeof t.image.$blob === "string"), "image_contact_sheet requires tiles: [{ label, image: blob }]");
       return { blob: createBlob(PNG_BYTES), width: 512, height: 512 };
@@ -410,7 +409,7 @@ async function makeMockCtx({
         uv_layout_character: "xatlas", uv_layout_prop: "xatlas",
         decimate_planar_character: 0.002, decimate_planar_prop: 0.002, bake_front_weight: 1,
         bake_fill: "flat", bake_leak_fix: "on", bake_seam_blend: 0, bake_view_falloff: 6,
-        mv_tone_match: "on", paint_backend: "anima_mvpaint",
+        paint_backend: "anima_mvpaint",
       }),
       data: makeBroker(new Map()),
       modelHas: (id) => installedSet.has(id),

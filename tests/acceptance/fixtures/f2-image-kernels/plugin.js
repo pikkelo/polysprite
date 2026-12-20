@@ -56,13 +56,6 @@ export default definePlugin({ actions: {
     ctx, image, cutout ? imageBlob(ctx, cutout) : null, cfg,
     { kw: palette ? { palette } : {} },
   ))),
-  "f2_image_kernels.tone_match": action("tone-match", {
-    views: { type: "array" }, depths: { type: "array" }, strength: { type: "number" },
-  }, (ctx, reference, { views, depths, strength }) => {
-    const { blobs } = ctx.kernels.image_tone_match({ views: views.map(view => imageBlob(ctx, view)), reference,
-      strength, depths: depths.map(depth => imageBlob(ctx, depth)) });
-    return { views: blobs.map(blob => bytesToBase64(ctx.blobs.read(blob))) };
-  }),
   "f2_image_kernels.papify": action("papify", {}, async ctx => {
     const sweetie = (await ctx.call("palette.get", { id: "sweetie-16-1x", kind: "classic" })).palette;
     const pico = (await ctx.call("palette.get", { id: "pico-8-1x", kind: "classic" })).palette;

@@ -152,7 +152,7 @@ extern "C" {
         append_kv: bool,
         step_embed_2048: *const c_float,
     ) -> bool;
-    fn polysprite_anima_set_mvpaint_v7b(
+    fn polysprite_anima_set_mvpaint(
         adapter_safetensors_path: *const c_char,
         geom_w: c_int,
         geom_h: c_int,
@@ -266,8 +266,8 @@ pub fn sync_anima_preview_gate(suppress_preview: bool) {
     }
 }
 
-/// Decode a raw Clean-T=0 Alpha v2 latent `[1, 16, hl, wl]` guided by decoded RGB `[3, 8*hl, 8*wl]`
-/// in `[0, 1]` using `AlphaTAE-8x-Guided v5b` directly on Vulkan/Metal GPU.
+/// Decode a raw Clean-T=0 alpha latent `[1, 16, hl, wl]` guided by decoded RGB `[3, 8*hl, 8*wl]`
+/// in `[0, 1]` using the alpha decoder directly on Vulkan/Metal GPU.
 /// Returns `(alpha [8*hl*8*wl], rgb_clean_chw [3*8*hl*8*wl])` in `[0, 1]`.
 pub fn decode_alpha_tae(
     tae_path: &str,
@@ -309,7 +309,7 @@ pub fn decode_alpha_tae(
     Ok((out_alpha, out_rgb))
 }
 
-/// Decode a raw Clean-T=0 Alpha v2 latent `[1, 16, hl, wl]` guided by decoded 1x pixel-art RGB
+/// Decode a raw Clean-T=0 alpha latent `[1, 16, hl, wl]` guided by decoded 1x pixel-art RGB
 /// `[3, 2*hl, 2*wl]` in `[0, 1]` using `PixelAlphaTAE-2x-Guided` directly on Vulkan/Metal GPU.
 /// Returns crisp binary-trained alpha `[2*hl*2*wl]` in `[0, 1]` (threshold at `0.5`).
 pub fn decode_pixel_alpha_tae(
@@ -2442,7 +2442,7 @@ impl SdEngine {
             if let Ok(mut g) = self.progress.lock() {
                 g.set_subpass("Cutting out alpha", req.steps, true);
             }
-            // Fast & cleaner AlphaTAE-8x-Guided v5b path: latent-to-latent Alpha v2 + 5ms neural alpha & rim decontamination!
+            // The alpha decoder predicts opacity and removes rim contamination.
             if let (Some(ref alpha_tae), Some(ref z_rgb_diff)) =
                 (&req.alpha_tae_path, &z_rgb_diff_opt)
             {
@@ -2616,7 +2616,7 @@ impl SdEngine {
         if ac == 1 {
             return Ok(raw);
         }
-        // Average RGB channels -> single-channel u8 matte (matches anima.py)
+        // Average RGB channels -> single-channel u8 matte
         let n = aw * ah;
         let mut out = Vec::with_capacity(n);
         for i in 0..n {
@@ -2628,8 +2628,8 @@ impl SdEngine {
         Ok(out)
     }
 
-    /// MV-Paint V9 6-view texture painting (`GeomEncoderV4` + `V7SubpixelBranch` + `RefAdapter v2` @ `t=6`
-    /// + optional split-routed style LoRA + `FineGeomHeadV7`). Returns 6 `res x res` RGB u8 buffers.
+    /// MV-Paint 6-view texture painting (`GeomEncoder` + `SubpixelBranch` + `RefAdapter v2` @ `t=6`
+    /// + optional split-routed style LoRA + `FineGeomHead`). Returns 6 `res x res` RGB u8 buffers.
     pub fn mvpaint(&self, req: &MvPaintReq) -> Result<Vec<Vec<u8>>, String> {
         let _guard = AnimaModeGuard;
         set_preview_tae(req.models.preview_tae_path.as_deref())?;
@@ -2725,7 +2725,7 @@ impl SdEngine {
         // 2. Arm MV-Paint geometry + subpixel branch + fine head (preserving Pass-0 `k0, v0`).
         let cpath = CString::new(model_path(&req.adapter_path)?).map_err(|e| e.to_string())?;
         let ok = unsafe {
-            polysprite_anima_set_mvpaint_v7b(
+            polysprite_anima_set_mvpaint(
                 cpath.as_ptr(),
                 geom_res as c_int,
                 geom_res as c_int,
@@ -2739,7 +2739,7 @@ impl SdEngine {
             )
         };
         if !ok {
-            return Err(format!("polysprite_anima_set_mvpaint_v7b failed for {}", req.adapter_path));
+            return Err(format!("polysprite_anima_set_mvpaint failed for {}", req.adapter_path));
         }
 
         // 3. Optional split-routed style LoRAs (`MLP/CA = 1.0 * s`, `self_attn = 0.35 * s`).
@@ -2780,7 +2780,7 @@ impl SdEngine {
             vae_line
         ));
 
-        // Positive branch fuses `mv_v7b(1.0) + [split_style(s)] + ref_adapter(1.0)`.
+        // Positive branch fuses `mvpaint(1.0) + [split_style(s)] + ref_adapter(1.0)`.
         let mut pos_m = "pos_0".to_string();
         sc.push_str(&format!(
             "    {} = apply_lora(base_model, load_lora({}), weight = 1.0, mode = {})\n",
@@ -3811,7 +3811,7 @@ impl SdEngine {
         // 2. Arm MV-Paint geometry + subpixel branch + fine head (preserving Pass-0 k0, v0)
         let cpath = CString::new(model_path(&req.adapter_path)?).map_err(|e| e.to_string())?;
         let ok = unsafe {
-            polysprite_anima_set_mvpaint_v7b(
+            polysprite_anima_set_mvpaint(
                 cpath.as_ptr(),
                 geom_res as c_int,
                 geom_res as c_int,
@@ -3825,7 +3825,7 @@ impl SdEngine {
             )
         };
         if !ok {
-            return Err(format!("polysprite_anima_set_mvpaint_v7b failed for {}", req.adapter_path));
+            return Err(format!("polysprite_anima_set_mvpaint failed for {}", req.adapter_path));
         }
 
         // 3. Optional split-routed style LoRAs
@@ -4223,113 +4223,5 @@ impl CancelHandle {
         unsafe {
             let _ = sd_dgl_ctx_cancel(self.ptr);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::path::Path;
-
-    fn read_f32_bin(path: &Path) -> Vec<f32> {
-        let bytes = std::fs::read(path).expect("read f32 bin");
-        bytes
-            .chunks_exact(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-            .collect()
-    }
-
-    fn read_npy_f32(path: &Path) -> Vec<f32> {
-        let bytes = std::fs::read(path).expect("read npy");
-        assert_eq!(&bytes[0..6], b"\x93NUMPY");
-        let hlen = u16::from_le_bytes([bytes[8], bytes[9]]) as usize;
-        let data = &bytes[10 + hlen..];
-        data.chunks_exact(4)
-            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-            .collect()
-    }
-
-    /// The native decoder caches one weight set in shared state, so golden tests must not overlap.
-    static ALPHA_TAE_GOLDEN_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-    #[test]
-    fn test_alpha_tae_v5b_golden_768() {
-        let _serial = ALPHA_TAE_GOLDEN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(root) = std::env::var_os("POLYSPRITE_ALPHA_TAE_FIXTURES") else {
-            return;
-        };
-        let dir = Path::new(&root);
-        let tae = dir.join("alpha_tae.safetensors");
-        let z_alp = read_f32_bin(&dir.join("test_z_alp_768.f32.bin"));
-        let rgb = read_f32_bin(&dir.join("test_rgb_768.f32.bin"));
-        let exp_alp = read_npy_f32(&dir.join("expected_alp_768.npy"));
-        let exp_rgb = read_npy_f32(&dir.join("expected_rgb_clean_768.npy"));
-        let (alp, rgb_clean) =
-            decode_alpha_tae(tae.to_str().unwrap(), &z_alp, &rgb, 96, 96).expect("alpha_tae_v5b");
-        let max_diff = |a: &[f32], b: &[f32]| {
-            a.iter().zip(b.iter()).map(|(x, y)| (x - y).abs()).fold(0.0f32, f32::max)
-        };
-        let (max_alp_diff, max_rgb_diff) = (max_diff(&alp, &exp_alp), max_diff(&rgb_clean, &exp_rgb));
-        let hw = 768 * 768;
-        let mut max_interior_diff = 0.0f32;
-        for i in 0..hw {
-            if alp[i] >= 0.99 {
-                for c in 0..3 {
-                    max_interior_diff =
-                        max_interior_diff.max((rgb_clean[c * hw + i] - rgb[c * hw + i]).abs());
-                }
-            }
-        }
-        eprintln!(
-            "[AlphaTAE-8x-Guided v5b GOLDEN 768] max_alp_diff={:.5} max_rgb_diff={:.5} max_interior_diff={:.8}",
-            max_alp_diff, max_rgb_diff, max_interior_diff
-        );
-        assert!(max_alp_diff < 0.02, "alpha diff {} >= 0.02", max_alp_diff);
-        assert!(max_rgb_diff < 0.015, "rgb_clean diff {} >= 0.015", max_rgb_diff);
-        assert_eq!(max_interior_diff, 0.0, "opaque interior RGB modified!");
-    }
-
-    #[test]
-    fn test_pixel_alpha_tae_golden_512() {
-        let _serial = ALPHA_TAE_GOLDEN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(root) = std::env::var_os("POLYSPRITE_PIXEL_ALPHA_TAE_FIXTURES") else {
-            return;
-        };
-        let dir = Path::new(&root);
-        let tae = dir.join("pixel_alpha_tae.safetensors");
-        let z_alp = read_f32_bin(&dir.join("test_z_alp_512.f32.bin"));
-        let rgb = read_f32_bin(&dir.join("test_rgb_128.f32.bin"));
-        let exp_alp = read_npy_f32(&dir.join("expected_alp_128.npy"));
-        let t0 = Instant::now();
-        let alp = decode_pixel_alpha_tae(tae.to_str().unwrap(), &z_alp, &rgb, 64, 64)
-            .expect("pixel_alpha_tae_2x_guided");
-        let cold_ms = t0.elapsed().as_secs_f64() * 1000.0;
-        let t1 = Instant::now();
-        let _ = decode_pixel_alpha_tae(tae.to_str().unwrap(), &z_alp, &rgb, 64, 64).expect("warm");
-        let warm_ms = t1.elapsed().as_secs_f64() * 1000.0;
-
-        let max_diff = alp
-            .iter()
-            .zip(exp_alp.iter())
-            .map(|(a, b)| (a - b).abs())
-            .fold(0.0f32, f32::max);
-        let mask_mismatches = alp
-            .iter()
-            .zip(exp_alp.iter())
-            .filter(|(&a, &b)| (a >= 0.5) != (b >= 0.5))
-            .count();
-        let mean_diff = alp
-            .iter()
-            .zip(exp_alp.iter())
-            .map(|(a, b)| (a - b).abs())
-            .sum::<f32>()
-            / alp.len() as f32;
-        eprintln!(
-            "[PixelAlphaTAE-2x-Guided GOLDEN 512] max_diff={:.5} mean_diff={:.6} mask_mismatches={} cold={:.1}ms warm={:.1}ms",
-            max_diff, mean_diff, mask_mismatches, cold_ms, warm_ms
-        );
-        assert!(max_diff < 0.03, "pixel alpha diff {} >= 0.03", max_diff);
-        assert!(mean_diff < 0.001, "pixel alpha mean_diff {} >= 0.001", mean_diff);
-        assert!(mask_mismatches <= 2, "mask mismatches {} > 2", mask_mismatches);
     }
 }

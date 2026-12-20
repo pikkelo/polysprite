@@ -1,4 +1,4 @@
-//! Anima MV-Paint V9: stateless CPU geometry crop, native-resolution signed overhang-cliff +
+//! Anima MV-Paint: stateless CPU geometry crop, native-resolution signed overhang-cliff +
 //! smooth-bevel/crease guide renderer, `2px`-subcell `47ch` feature extractor, reference prep,
 //! and canvas uncrop.
 
@@ -299,7 +299,7 @@ pub fn downsample_2x_nearest(g: &Geom) -> Geom {
 }
 
 // ---------------------------------------------------------------------------------------------
-// V9 Native-Resolution Signed Overhang-Cliff + Bevel/Crease Guide & 2px-Subcell 47ch Features
+// Native-Resolution Signed Overhang-Cliff + Bevel/Crease Guide & 2px-Subcell 47ch Features
 // ---------------------------------------------------------------------------------------------
 
 #[inline]
@@ -396,7 +396,7 @@ fn avg_pool2d_3x3_pad1(a: &[f32], h: usize, w: usize) -> Vec<f32> {
     out
 }
 
-struct V9ScaleParams {
+struct ScaleParams {
     dp_th: f32,
     dz_th: f32,
     pj_th: f32,
@@ -409,14 +409,14 @@ struct V9ScaleParams {
     sil_iters: usize,
 }
 
-fn v9_scale_params(res: usize) -> V9ScaleParams {
+fn scale_params(res: usize) -> ScaleParams {
     let sc = 512.0f32 / res as f32;
     let sc_cliff = sc.sqrt();
     let s1 = ((2.0f64 * res as f64 / 512.0).round_ties_even() as usize).max(2);
     let s2 = ((3.0f64 * res as f64 / 512.0).round_ties_even() as usize).max(3);
     let n_smooth = if res <= 512 { 2 } else { 3 };
     let sil_iters = ((2.0f64 * res as f64 / 512.0).round_ties_even() as usize).max(2);
-    V9ScaleParams {
+    ScaleParams {
         dp_th: 0.024f32 * sc_cliff,
         dz_th: 0.018f32 * sc_cliff,
         pj_th: 0.015f32 * sc_cliff,
@@ -430,7 +430,7 @@ fn v9_scale_params(res: usize) -> V9ScaleParams {
     }
 }
 
-struct ViewMapsV9 {
+struct ViewMaps{
     sil: Vec<f32>,
     cliff_fg: Vec<f32>,
     cliff_bg: Vec<f32>,
@@ -442,12 +442,12 @@ struct ViewMapsV9 {
     er2_b: Vec<bool>,
 }
 
-/// Shared per-view geometry decomposition matching `mv_guide_render_v9._extract_view_maps_np`.
-fn extract_view_maps_v9(pos_3hw: &[f32], nrm_3hw: &[f32], m_bool: &[bool], res: usize) -> ViewMapsV9 {
+/// Shared per-view geometry decomposition for guides and geometry features.
+fn extract_view_maps(pos_3hw: &[f32], nrm_3hw: &[f32], m_bool: &[bool], res: usize) -> ViewMaps{
     let hw = res * res;
-    let prm = v9_scale_params(res);
+    let prm = scale_params(res);
     if !m_bool.iter().any(|&b| b) {
-        return ViewMapsV9 {
+        return ViewMaps{
             sil: vec![0f32; hw],
             cliff_fg: vec![0f32; hw],
             cliff_bg: vec![0f32; hw],
@@ -621,18 +621,18 @@ fn extract_view_maps_v9(pos_3hw: &[f32], nrm_3hw: &[f32], m_bool: &[bool], res: 
     }
 
     let bev: Vec<f32> = (0..hw).map(|i| (lap[i] * er2[i] * no_cliff[i]).clamp(0.0, 1.5)).collect();
-    ViewMapsV9 { sil, cliff_fg, cliff_bg, bev, crease, lap, n_sm, cam_dir, er2_b }
+    ViewMaps{ sil, cliff_fg, cliff_bg, bev, crease, lap, n_sm, cam_dir, er2_b }
 }
 
-/// Render a single view's native-resolution V9 RGB guide (`[res, res, 3]` u8).
-pub fn render_guide_v9(pos: &[f32], nrm: &[f32], mask: &[bool], res: usize) -> Vec<u8> {
+/// Render a single view's native-resolution RGB guide (`[res, res, 3]` u8).
+pub fn render_guide(pos: &[f32], nrm: &[f32], mask: &[bool], res: usize) -> Vec<u8> {
     let hw = res * res;
     if !mask.iter().any(|&b| b) {
         return vec![128u8; hw * 3];
     }
 
-    let prm = v9_scale_params(res);
-    let maps = extract_view_maps_v9(pos, nrm, mask, res);
+    let prm = scale_params(res);
+    let maps = extract_view_maps(pos, nrm, mask, res);
     let m_in2 = &maps.er2_b;
 
     let mut er_sil = mask.to_vec();
@@ -683,14 +683,14 @@ pub fn render_guide_v9(pos: &[f32], nrm: &[f32], mask: &[bool], res: usize) -> V
     out
 }
 
-/// Render all 6 native-resolution V9 RGB guides directly at `g_res.res`.
-pub fn render_guides_v9(g_res: &Geom) -> Vec<Vec<u8>> {
+/// Render all 6 native-resolution RGB guides directly at `g_res.res`.
+pub fn render_guides(g_res: &Geom) -> Vec<Vec<u8>> {
     let res = g_res.res;
     let hw = res * res;
     (0..6)
         .map(|v| {
             let m: Vec<bool> = g_res.msk[v * hw..(v + 1) * hw].iter().map(|&x| x > 0.5).collect();
-            render_guide_v9(
+            render_guide(
                 &g_res.pos[v * 3 * hw..(v + 1) * 3 * hw],
                 &g_res.nrm[v * 3 * hw..(v + 1) * 3 * hw],
                 &m,
@@ -700,9 +700,8 @@ pub fn render_guides_v9(g_res: &Geom) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// V9 `2px`-subcell `47ch` geometry features `[6, 47, res/8, res/8]` NCHW.
-/// Exact match to `mv_guide_render_v9.gpu_geom_r8_features_v9`.
-pub fn geom_r8_features_v9(g: &Geom) -> Vec<f32> {
+/// `2px`-subcell `47ch` geometry features `[6, 47, res/8, res/8]` NCHW.
+pub fn geom_r8_features(g: &Geom) -> Vec<f32> {
     assert_eq!(g.res % 8, 0);
     let res = g.res;
     let hw = res * res;
@@ -718,7 +717,7 @@ pub fn geom_r8_features_v9(g: &Geom) -> Vec<f32> {
         let msk_in = &g.msk[v * hw..(v + 1) * hw];
         let m_bool: Vec<bool> = msk_in.iter().map(|&m| m > 0.5).collect();
         let msk: Vec<f32> = m_bool.iter().map(|&b| if b { 1.0 } else { 0.0 }).collect();
-        let maps = extract_view_maps_v9(pos, nrm_in, &m_bool, res);
+        let maps = extract_view_maps(pos, nrm_in, &m_bool, res);
 
         let v_base = v * 47 * hw8;
 
@@ -1057,34 +1056,9 @@ pub fn uncrop_to_canvas(rgb: &[u8], res: usize, meta: CropMeta, out_res: usize) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::Path;
-
-    fn read_npy_f32(path: &Path) -> Vec<f32> {
-        let bytes = std::fs::read(path).expect("read npy");
-        assert_eq!(&bytes[0..6], b"\x93NUMPY");
-        let (hlen, off) = if bytes[6] == 1 {
-            (u16::from_le_bytes([bytes[8], bytes[9]]) as usize, 10)
-        } else {
-            (u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize, 12)
-        };
-        let header = String::from_utf8_lossy(&bytes[off..off + hlen]);
-        assert!(header.contains("'<f4'") && header.contains("'fortran_order': False"), "{}", header);
-        bytes[off + hlen..].chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect()
-    }
-
-    fn read_npy_u8(path: &Path) -> Vec<u8> {
-        let bytes = std::fs::read(path).expect("read npy u8");
-        assert_eq!(&bytes[0..6], b"\x93NUMPY");
-        let (hlen, off) = if bytes[6] == 1 {
-            (u16::from_le_bytes([bytes[8], bytes[9]]) as usize, 10)
-        } else {
-            (u32::from_le_bytes([bytes[8], bytes[9], bytes[10], bytes[11]]) as usize, 12)
-        };
-        bytes[off + hlen..].to_vec()
-    }
 
     #[test]
-    fn v9_guide_and_r8_synthetic_smoke_512_and_768() {
+    fn guide_and_r8_synthetic_smoke_512_and_768() {
         for res in [512usize, 768usize] {
             let hw = res * res;
             let r8 = res / 8;
@@ -1095,7 +1069,7 @@ mod tests {
                     for x in margin..(res - margin) {
                         let i = y * res + x;
                         g.msk[v * hw + i] = 1.0;
-                        // Shallow 0.021 overhang cliff (fires at 768 only with V9 sqrt(512/res) scaling!)
+                        // Shallow 0.021 overhang cliff (fires at 768 only with sqrt(512/res) scaling!)
                         let z = if y < res / 2 { 0.321 } else { 0.300 };
                         g.pos[(v * 3 + 0) * hw + i] = (x as f32 / (res as f32 * 0.5)) - 1.0;
                         g.pos[(v * 3 + 1) * hw + i] = (y as f32 / (res as f32 * 0.5)) - 1.0;
@@ -1107,7 +1081,7 @@ mod tests {
                     }
                 }
             }
-            let f47 = geom_r8_features_v9(&g);
+            let f47 = geom_r8_features(&g);
             assert_eq!(f47.len(), 6 * 47 * r8 * r8);
             assert!(f47.iter().all(|x| x.is_finite()));
 
@@ -1119,68 +1093,12 @@ mod tests {
             assert!(mean_cov > 0.20, "res={} mean_cov={}", res, mean_cov);
             assert!(max_crease > 0.20, "res={} max_crease={}", res, max_crease);
 
-            let guides = render_guides_v9(&g);
+            let guides = render_guides(&g);
             assert_eq!(guides.len(), 6);
             assert_eq!(guides[0].len(), hw * 3);
 
             let g2 = downsample_2x_nearest(&g);
             assert_eq!(g2.res, res / 2);
         }
-    }
-
-    #[test]
-    fn v9_parity_against_python_fixtures() {
-        let Ok(ref_root) = std::env::var("POLYSPRITE_V9_REF_DIR") else {
-            return;
-        };
-        let Ok(inp_root) = std::env::var("POLYSPRITE_V9_INPUT_ROOT") else {
-            return;
-        };
-        let rr = Path::new(&ref_root);
-        let ir = Path::new(&inp_root);
-        let mut cases = 0;
-        for entry in std::fs::read_dir(rr).expect("read reference cases") {
-            let rd = entry.unwrap().path();
-            if !rd.join("f47.npy").is_file() {
-                continue;
-            }
-            let pn = rd.file_name().unwrap().to_string_lossy();
-            let inputs = ir.join(pn.as_ref());
-            let ld = inputs.join("layouts");
-            let guide = read_npy_u8(&rd.join("gs_np.npy"));
-            // Each fixture holds six square RGB views at native resolution.
-            let res = ((guide.len() / 18) as f64).sqrt() as usize;
-            assert!(res > 0 && guide.len() == 18 * res * res, "invalid guide shape for {pn}");
-            cases += 1;
-            let pos_paths: Vec<String> = (0..6).map(|v| ld.join(format!("positions/view_{}.png", v)).to_string_lossy().into_owned()).collect();
-            let nrm_paths: Vec<String> = (0..6).map(|v| ld.join(format!("normals/view_{}.png", v)).to_string_lossy().into_owned()).collect();
-            let m25 = m25_prepare(&load_layouts(&pos_paths, &nrm_paths).unwrap());
-            let g = m25_resample(&m25, res);
-
-            // 1. 47ch 2px-subcell features against the reference fixtures
-            let got_f47 = geom_r8_features_v9(&g);
-            let want_f47 = read_npy_f32(&rd.join("f47.npy"));
-            assert_eq!(got_f47.len(), want_f47.len());
-            let max_f47 = got_f47.iter().zip(&want_f47).map(|(a, b)| (a - b).abs()).fold(0.0f32, f32::max);
-            assert!(max_f47 < 1e-5, "{} f47 max diff {}", pn, max_f47);
-
-            // 2. Native-res V9 RGB guide against the reference fixtures
-            let got_guides = render_guides_v9(&g);
-            let want_gs = guide;
-            let flat_got: Vec<u8> = got_guides.into_iter().flatten().collect();
-            assert_eq!(flat_got.len(), want_gs.len());
-            let max_g = flat_got.iter().zip(&want_gs).map(|(&a, &b)| (a as i32 - b as i32).unsigned_abs()).max().unwrap_or(0);
-            let diff_px = flat_got.iter().zip(&want_gs).filter(|(&a, &b)| (a as i32 - b as i32).unsigned_abs() > 1).count();
-            assert!(diff_px == 0 && max_g <= 1, "{} guide diff_px(>1)={} max_g={}", pn, diff_px, max_g);
-
-            // 3. White-background RefAdapterV2 prep against the reference fixtures
-            let rgba = image::open(inputs.join("ref.png")).unwrap().to_rgba8();
-            let (rw, rh, got_ref) = prep_adapter_ref_white(&rgba, res);
-            let want_ref_im = image::open(rd.join("ref_white.png")).unwrap().to_rgb8();
-            assert_eq!((rw, rh), (want_ref_im.width() as usize, want_ref_im.height() as usize));
-            let diff_ref = got_ref.iter().zip(want_ref_im.as_raw()).filter(|(&a, &b)| (a as i32 - b as i32).unsigned_abs() > 1).count();
-            assert_eq!(diff_ref, 0, "{} ref_white pixels differing >1: {}", pn, diff_ref);
-        }
-        assert!(cases > 0, "no reference cases found");
     }
 }

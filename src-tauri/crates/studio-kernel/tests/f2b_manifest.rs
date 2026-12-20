@@ -406,7 +406,7 @@ fn test_refusals_in_plain_words() {
     fixture.write("plugin.toml", with_manifest_change("kinds = []").as_bytes());
     match load_manifest(&fixture.0, true) {
         Ok(manifest) if manifest.kinds == Some(Vec::new()) && current.len() == 2 => {
-            panic!("F2B-026: empty kinds were accepted and both permission diagnostics differ")
+            panic!("empty kinds were accepted and both permission diagnostics differ")
         }
         Err(error) => assert!(error.message.contains("kinds is a list"), "{error:?}"),
         Ok(manifest) => panic!("unexpectedly accepted kinds {:?}", manifest.kinds),
@@ -415,7 +415,7 @@ fn test_refusals_in_plain_words() {
 }
 
 #[test]
-fn test_python_caches_left_in_an_old_checkout_dont_stop_a_plugin() {
+fn test_plugin_ignores_python_cache_directories() {
     let fixture = Fixture::new("old-caches");
     fixture.write("lib/a.js", b"export const a = 1;\n");
     let manifest = load_manifest(&fixture.0, true).unwrap();
@@ -440,7 +440,7 @@ fn test_python_caches_left_in_an_old_checkout_dont_stop_a_plugin() {
     if let Err(error) = loaded {
         let msg = error.message;
         if msg.contains("can't hold") && msg.contains("store.cpython-312.pyc") {
-            panic!("F2B-027: standard Python cache directories are refused: {msg}");
+            panic!("standard Python cache directories are refused: {msg}");
         }
         panic!("unexpected scan refusal: {msg}");
     }

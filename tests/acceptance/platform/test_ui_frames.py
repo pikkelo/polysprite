@@ -179,7 +179,7 @@ def test_kit_files_and_plugin_files(pager):
     for resource in ("kit/vendor/fonts/fonts.css", "kit/js/frame/ps_frame.js"):
         assert studio.raw("GET", f"{base}/{resource}")[0] == 200, resource
     bad_paths = (
-        "kit/js/ps.js", "kit/index.html", "kit/js/app/core.js", "kit/../app/polysprite/core/ui_frames.py",
+        "kit/js/ps.js", "kit/index.html", "kit/js/app/core.js", "kit/../app/ui/js/boot.js",
         "kit/vendor/fonts/..", "secret.js", "plugin.toml", "notes.html",
         "%2e%2e/secret.js", "p/other/ui/card.js", "page/pager.9-0.html", "nothing",
     )
@@ -206,7 +206,7 @@ def test_kit_files_and_plugin_files(pager):
     differences = (bad_refusals, different_types, stage_mime, len(set(policies.values())))
     if (
         bad_refusals == {
-            "kit/../app/polysprite/core/ui_frames.py": 400, "kit/vendor/fonts/..": 400,
+            "kit/../app/ui/js/boot.js": 400, "kit/vendor/fonts/..": 400,
             "notes.html": 200, "%2e%2e/secret.js": 400, "page/pager.9-0.html": 200,
         }
         and different_types == {"pal.gpl": (200, "nosniff", "application/octet-stream")}

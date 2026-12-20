@@ -140,7 +140,7 @@ def test_import_needs_a_form_with_a_file(studio):
     upload(studio, "x.hex", b"ff0000", field="image", status=400)
 
 
-@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="F2-011")
+@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="Palette import errors omit format guidance")
 @pytest.mark.parametrize("filename, payload, words", [
     ("x.txt", b"ff0000", "isn't a palette file"),
     ("noext", b"ff0000", "isn't a palette file"),

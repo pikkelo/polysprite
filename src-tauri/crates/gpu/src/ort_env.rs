@@ -44,9 +44,6 @@ fn find_ort_dylib() -> Option<PathBuf> {
         if let Ok(dir) = std::env::var("POLYSPRITE_ORT_DIR") {
             candidates.push(PathBuf::from(&dir).join(lib_name));
         }
-        if let Ok(home) = std::env::var("POLYSPRITE_PYTHON_HOME") {
-            candidates.push(PathBuf::from(&home).join("ort").join(lib_name));
-        }
         // ONNX Runtime is in runtime/ort of the app folder: the exe's folder, or a checkout above it.
         if let Ok(exe) = std::env::current_exe() {
             let mut cur = exe.parent();

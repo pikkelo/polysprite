@@ -155,7 +155,7 @@ def test_plugin_results_reopen_with_their_project(plugin_host):
     assert after[0] == 200 and after[2] == original[2]
 
 
-@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="F2B-038")
+@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="Manifest accepts unregistered project kinds")
 def test_plugin_kinds_set_its_screens_and_actions(plugin_host):
     invalid = ("badkinds", "definePlugin({});", {"manifest": 'kinds = ["vehicle"]\n'})
     studio = plugin_host(package(manifest='kinds = ["prop"]\n'), invalid, enabled=False, project="prop")

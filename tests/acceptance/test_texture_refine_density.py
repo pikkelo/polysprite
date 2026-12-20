@@ -73,7 +73,7 @@ def refine_project(start_mesh_kernel_host):
     return start
 
 
-@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="F2-113")
+@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="Refine runs without history during another Apply")
 def test_refine_runs_unrecorded_while_an_apply_is_open(refine_project):
     studio, worker, directory = refine_project(views=1, hold_apply=True)
     signals = studio.data_dir / "plugin-data/f2-history"

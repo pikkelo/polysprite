@@ -5,7 +5,6 @@ Called by `scripts/hooks/pre-commit` on staged changes. Blocks commits that stag
 - local machine/checkout/home paths or Windows user profile paths;
 - high-confidence secret tokens or private key blocks.
 
-Also prints a single non-blocking notice when dependency/vendored files are staged.
 Inline suppression for an intentional test literal: end the line with `# scan-ok` or `// scan-ok`.
 Override: `POLYSPRITE_SKIP_PRECOMMIT_SCAN=1`.
 """
@@ -19,10 +18,6 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(Path(__file__).resolve().parent) not in sys.path:
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-
-import check_security_diff  # noqa: E402
 
 FORBIDDEN_FILENAMES = frozenset({
     "secrets.json",
@@ -181,12 +176,6 @@ def run(root: Path = ROOT) -> int:
     staged = [p.strip() for p in staged_raw.splitlines() if p.strip()]
     if not staged:
         return 0
-
-    # 1-line heads-up (non-blocking) when dependencies/vendored files are staged.
-    deps = check_security_diff.classify(staged)["dependencies"]
-    if deps:
-        shown = ", ".join(deps[:5]) + (f" (+{len(deps) - 5} more)" if len(deps) > 5 else "")
-        print(f"[pre-commit] Note: dependency/vendored files staged: {shown} (verify before merging).", file=sys.stderr)
 
     issues = check_staged_filenames(staged)
     diff_text = git_out(root, "diff", "--cached", "-U0", "--no-color", "--", ".")

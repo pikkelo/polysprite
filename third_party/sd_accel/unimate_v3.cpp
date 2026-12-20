@@ -6,7 +6,7 @@
 //   spectral_feats [B,J,8]
 // Output: velocity [B,J,12,F]. All joints and frames are valid (the plugin pads nothing), so there are no masks.
 //
-// Network (reference: UniMate's models/denoiser, graph_adaln.py + blocks/): y = time + caption (+ pooled T-pose);
+// Network: y = time + caption (+ pooled T-pose);
 // tokens = [T-pose frame, motion frames] per joint, + depth and joint-name embeddings; 10 blocks of adaLN-modulated
 // spatial attention (over joints, graph-distance and edge-type biases, spectral RoPE), temporal attention (over
 // frames, RoPE base 200) and a SwiGLU MLP; final layer: modulated norm, root token attends to the joints, root and

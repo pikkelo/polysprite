@@ -21,7 +21,7 @@
     },
     {
       "name": "dev security gates and the test venv",
-      "paths": ["scripts/pre_commit_check.py", "scripts/check_security_diff.py", "scripts/fetch_ort_webgpu.py",
+      "paths": ["scripts/pre_commit_check.py", "scripts/fetch_ort_webgpu.py",
                 "scripts/setup_python.py", "xtask/Cargo.toml", "xtask/src/main.rs", ".cargo/config.toml", "app/requirements-tests.lock",
                 "app/requirements-ort.lock"],
       "tests": {"dev": ["tests/dev/test_*.py"]}

@@ -28,8 +28,7 @@ def history_host(_server_registry):
         prepare=_stage_history_plugin,
         keep_dev=("f2-history",),
     )
-    # The Python session fixture starts at 3000. Establish the same input
-    # explicitly because the generic kernel leaves missing plugin fields unset.
+    # Set the initial face budget explicitly because the kernel leaves missing plugin fields unset.
     api(server, "POST", "/api/plugins/lowpoly/lowpoly/pixel-config", {"max_faces": 3000})
     api(server, "POST", LITE + "/history/clear", {})
     return server
@@ -265,7 +264,7 @@ def test_interrupted_action_only_changes_version_and_history_after_real_outputs(
     assert history(server)["can_undo"] is not changed
 
 
-@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="F2-113")
+@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="A concurrent Apply prevents history recording")
 def test_while_another_apply_is_open_the_job_runs_unrecorded(history_host):
     server = history_host
     signals = server.data_dir / "plugin-data/f2-history"

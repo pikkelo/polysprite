@@ -1,6 +1,6 @@
 //! Client + lazy subprocess lifecycle manager for `polysprite.exe --infer-worker`.
 //!
-//! All GPU inference (Anima `sd.cpp` Vulkan/Metal, PixelTAE-2x, MV-Paint V9, Hunyuan3D ONNX/WebGPU)
+//! All GPU inference (Anima `sd.cpp` Vulkan/Metal, PixelTAE-2x, MV-Paint, Hunyuan3D ONNX/WebGPU)
 //! and fused Rust 3D raster/bake operations flow through this single serialized client.
 
 use std::net::TcpListener;

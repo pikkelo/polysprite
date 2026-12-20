@@ -1,8 +1,7 @@
 """Generate the e2e smoke-suite fixtures (CPU only, a few hundred KB, nothing committed).
 
-    <engine python> tests/e2e/make_fixtures.py <out_dir>
+    <test python> tests/e2e/make_fixtures.py <out_dir>
 
-Runs under the engine's Python (it has numpy, PIL and trimesh; the Playwright venv does not).
 Writes into <out_dir>:
   concept.png    256x256 RGBA character silhouette on a transparent background (no rembg needed)
   humanoid.glb   textured T-pose box character, 1.7 m, Y-up (auto-rigs on the CPU)

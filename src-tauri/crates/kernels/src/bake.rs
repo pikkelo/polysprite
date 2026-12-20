@@ -1,8 +1,4 @@
 //! Pure-Rust 3D texture projection & multi-view baking kernels.
-//!
-//! Replaces PyTorch/CUDA `linear_grid_put_2d`, `custom_rasterizer.interpolate`,
-//! and `fast_bake_texture` with tight, memory-safe procedural Rust (~30-50x faster
-//! than CPU PyTorch and zero CUDA context overhead).
 
 use super::raster;
 

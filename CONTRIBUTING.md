@@ -17,9 +17,9 @@ Thanks for contributing! Polysprite is a local-first desktop app built on a pure
 All CPU test suites run offline in isolated temporary sandboxes (`CUDA_VISIBLE_DEVICES=-1`):
 
 - Boundary check, kernel guards & JS plugin tests: `cargo xtask test --app`
-- JS plugin unit tests directly: `node --import ./tests/plugins/library_paths.mjs --test tests\plugins\*.test.mjs`
+- JS plugin unit tests directly: `node --import ./tests/plugins/library_paths.mjs --test tests/plugins/*.test.mjs`
 - Rust unit tests: `cargo xtask test --rust-only`
-- JS syntax check: `node --check app\ui\js\<file>.js`
+- JS syntax check: `node --check app/ui/js/boot.js`
 - Full CPU + browser gate: `cargo xtask test --e2e`
 
 See [tests/README.md](tests/README.md) for details, including the optional GPU golden-path check (`cargo xtask gpu-check`) when changing inference payloads or native GPU code.
@@ -28,11 +28,7 @@ See [tests/README.md](tests/README.md) for details, including the optional GPU g
 
 - **Keep changes focused and simple.** Prefer straightforward procedural code over heavy abstractions.
 - **Avoid unnecessary dependencies.** New or bumped Rust crates, vendored JS files (`app/ui/vendor/`), or `third_party/` changes need clear justification.
-- **Security boundaries.** Before opening a PR, run:
-  ```bat
-  .work\venv\tests\Scripts\python.exe scripts\check_security_diff.py
-  ```
-  Changes touching listed dependency manifests or core sandbox/host boundary files receive extra review and should include targeted tests.
+- Changes to the plugin sandbox, the local server or stored secrets get extra review and need a targeted test.
 - **No machine-local paths or secrets.** Never commit local paths, `.env`, `secrets.json`, or `dev.local`.
 - **UI changes:** Follow [docs/UX_BAR.md](docs/UX_BAR.md) and keep `app/ui/` CSP-clean (no inline `<script>` or `on*=""` attributes).
 - **Architecture:** See [AGENTS.md](AGENTS.md) for contracts and rebuild rules.

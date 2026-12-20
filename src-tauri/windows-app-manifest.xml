@@ -1,8 +1,7 @@
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
   <!-- Tauri's default manifest, plus the `runtime` assembly and long-path awareness.
-       runtime/runtime.manifest (scripts/runtime_dlls.py): python312.dll and the MSVC runtime load from runtime/ beside the exe.
-       Long paths: when the user has turned Windows' long paths on, the app (and its embedded Python and GPU worker,
-       which run from this exe) isn't held to 260 characters. -->
+       The MSVC runtime loads from runtime/ beside the executable.
+       Windows long paths apply to the app and its GPU worker when enabled on the system. -->
   <dependency>
     <dependentAssembly>
       <assemblyIdentity

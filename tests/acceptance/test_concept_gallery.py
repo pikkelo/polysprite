@@ -87,7 +87,7 @@ def test_apply_results_runs_cutouts_before_pixel_art(gallery):
     assert actions == ["cutout.save", "concept.postprocess"]
 
 
-@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="F2-101")
+@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="Gallery Apply rejects mixed batches")
 def test_apply_results_refuses_other_edits_and_reports_a_partial_run(gallery):
     studio, worker = gallery
     variant = generate(studio, worker, (0, 0, 255), 2)["concept_result_id"]

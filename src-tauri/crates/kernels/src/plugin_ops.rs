@@ -35,7 +35,6 @@ macro_rules! with_kernel_operations {
             "image_apply_outline", "{image: bytes, outline: \"inner\"|\"outer\"|\"none\", line_color?: \"darker\"|\"solid\", darken?: number, solid_hex?: string}", "{blob,width,height}" => op_image_apply_outline($args, $buffers, $blobs);
             "image_pixel_grid", "{image: bytes, cutout: value, settings: value, grid: value?, manual_cutout: bool, strip_cast_shadows: bool, palette: value?, anchors: value?}", "{blob,width,height}" => op_image_pixel_grid($args, $buffers, $blobs);
             "image_count_figures", "{image: bytes}", "{figures,head_blobs,components,ok,reason}" => op_image_count_figures($args, $buffers, $blobs);
-            "image_tone_match", "{views: array, reference: bytes, strength: number, depths: value?}", "{blobs}" => op_image_tone_match($args, $buffers, $blobs);
             "image_decode_rgba_nd", "{image: bytes}", "tensor" => op_image_decode_rgba_nd($args, $buffers, $blobs, $out_buffers);
             "image_encode_rgba_nd", "{tensor: tensor}", "{blob,width,height}" => op_image_encode_rgba_nd($args, $buffers, $blobs, $tensors);
             "image_quantize_median_cut", "{tensor: tensor, colors: uint}", "{indices,palette}" => op_image_quantize_median_cut($args, $buffers, $out_buffers, $tensors);

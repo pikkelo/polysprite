@@ -22,9 +22,6 @@ def project_data(studio):
     return api(studio, "GET", LITE + "/state")["project"]["data"]
 
 
-_BAD_PLUGIN_DATA = pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="F2-141")
-
-
 def test_an_untouched_new_project_writes_nothing_and_leaves_nothing(studio):
     studio.reset_workspace("character")
     first = open_path(studio)
@@ -144,7 +141,7 @@ def test_store_state_survives_module_reload(host, tmp_path):
     assert project_data(restarted)["meta"]["prompt"] == "kept"
 
 
-def test_python_apply_undo_redo_restores_files_and_state(history_host):
+def test_apply_undo_redo_restores_files_and_state(history_host):
     studio = history_host
     file = open_path(studio) / "variants/default/f2-history/model.txt"
     file.parent.mkdir(parents=True, exist_ok=True)
@@ -308,7 +305,7 @@ def test_live_schema_growth_initializes_new_fields_without_reset(studio):
     assert project_data(studio)["character"]["character_name"] == "Kept"
 
 
-@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="F2-165")
+@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="Aborting Apply also restores unrecorded views")
 def test_abort_restores_pre_apply_state_and_keeps_unrecorded_views(history_host):
     studio = history_host
     view = open_path(studio) / "variants/default/lowpoly/views/painted/view_0.png"

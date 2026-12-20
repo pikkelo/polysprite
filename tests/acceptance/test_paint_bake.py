@@ -159,7 +159,7 @@ def painter(host, _server_registry):
     return start
 
 
-@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="F2-105/F2-113")
+@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="Rebake runs without history during another Apply")
 def test_rebake_happy_path_and_unrecorded_when_apply_busy(painter):
     studio, worker = painter(exact_paint=True, history_plugin=True)
     api(studio, "POST", PAINT, {"paint_resolution": 512, "bake_cfg": {}})

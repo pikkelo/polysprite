@@ -101,7 +101,7 @@ You can move or back up Polysprite by copying the folder, and uninstall it by de
 <details>
 <summary><strong>Linux &amp; SteamOS</strong></summary>
 
-Unpack `Polysprite-<version>-steamos.tar.gz` (or install the `steamos` channel from itch.io) and run `./run_polysprite.sh`. Model setup works the same way under **Settings › Models**.
+Unpack `Polysprite-<version>-steamos.tar.gz` (or install the `steamos` channel from itch.io) and run `./polysprite`. Model setup works the same way under **Settings › Models**.
 
 </details>
 

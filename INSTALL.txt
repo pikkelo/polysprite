@@ -1,24 +1,22 @@
 Polysprite - install and first run
 ==================================
 
-Polysprite is a free Windows desktop studio for pixel-art and
+Polysprite is a free desktop studio for pixel-art and
 low-poly game characters. Everything runs locally on your graphics card.
 
 
 1. What you need
 ----------------
 
-- Windows 10 or 11, 64-bit.
-- A graphics card with an up-to-date driver that supports Vulkan (get the latest
-  driver from the card maker's website).
-- Disk space: about 220 MB for the app (unzipped) plus ~8.4 GB for the default models.
-  Use an SSD if you can.
+- A graphics card that supports Vulkan, with an up-to-date driver.
+- Disk space: about 9 GB for the app and default models, plus your projects.
+  Optional HyPaint adds 3.2 GB. Use an SSD if you can.
 - GPU memory (VRAM):
     8 GB      minimum. Full pipeline (concept, T-pose, 3D mesh, multi-view texture
               painting, auto-rig); slower, close other GPU apps.
     12-16 GB  full pipeline with more headroom and fewer model swaps.
-    24 GB     recommended (RTX 3090 / 4090): keeps models resident between steps.
-- WebView2 (already part of Windows 11 and current Windows 10).
+    24 GB     recommended (RTX 3090 / 4090): keeps models loaded unless a step
+              needs the whole card.
 
 The archive includes the app and its runtime. Keep the extracted folders together.
 
@@ -26,13 +24,20 @@ The archive includes the app and its runtime. Keep the extracted folders togethe
 2. Install
 ----------
 
-Download Polysprite-<version>-win64.zip, then:
+Windows 10 or 11 (64-bit)
+  WebView2 is already part of Windows 11 and current Windows 10.
 
-  1. Unzip it to a folder with a short path, for example C:\Polysprite or
-     D:\Games\Polysprite. Very long folder paths can break the unzip.
+  1. Unzip Polysprite-<version>-win64.zip to a folder with a short path, for
+     example C:\Polysprite. Very long folder paths can break the unzip.
   2. Open the Polysprite folder and double-click polysprite.exe.
      Windows SmartScreen may warn about an unknown publisher (the app is not code
      signed): click "More info", then "Run anyway".
+
+SteamOS / Linux (x86-64)
+  1. Extract Polysprite-<version>-steamos.tar.gz to a folder you can write to.
+  2. Open a terminal in the extracted folder and run ./polysprite
+
+  On Steam Deck, Auto uses the 8 GB tier if it can't detect dedicated VRAM.
 
 
 3. First run
@@ -40,9 +45,9 @@ Download Polysprite-<version>-win64.zip, then:
 
 - A startup screen shows while the app starts.
 - If you downloaded models from itch.io, unpack them into the same Polysprite
-  folder as the app so the files land under data\models\.
+  folder as the app so the files land under data/models/.
 - With no models yet, Settings > Models opens. Either:
-    * click Download for the available models in the app's data\ folder, or
+    * click Download to save the models in the app's data/models/ folder, or
     * point it at a folder that already has Polysprite models.
   You can open Models again from Settings in the top bar.
 - Settings > About shows the licences of Polysprite and of the AI models.
@@ -51,24 +56,25 @@ Download Polysprite-<version>-win64.zip, then:
 4. Where your files go
 ----------------------
 
-Everything stays inside the Polysprite folder:
+By default, your files stay inside the Polysprite folder:
 
-  data\           working files and, by default, the downloaded models (data\models\...)
-  projects\       your saved characters and exports
-  logs\           engine logs (attach these when you report a problem)
+  data/           working files and downloaded models (data/models/)
+  projects/       your saved characters, props and sprites
+  exports/        your exports
+  logs/           engine logs (attach these when you report a problem)
   settings.json   your settings (models folder, GPU memory tier)
 
-Outside the folder: the window's browser cache in %LOCALAPPDATA%\com.polysprite.studio.
+On Windows, WebView2 also keeps a cache in %LOCALAPPDATA%\com.polysprite.studio.
 
 The folder is portable: you can move or copy it to another folder, drive or PC.
-To uninstall, delete the folder (and the folder above if you want).
+To uninstall, back up your work and delete the Polysprite folder.
 
-What the logs contain (logs\engine.log, crash.log, trace.log, and Copy Log on the
+What the logs contain (logs/engine.log, crash.log, trace.log, and Copy Log on the
 start screen): times, the app version, the operating system, GPU model and VRAM,
 which steps ran and how long they took, model loads, the GPU memory tier, warnings
 and errors with their details, and each request's route, result code and duration.
 They do NOT contain your prompts, tags, character / project / outfit / palette /
-recipe names, notes, images, e-mail, Windows user or PC name: those are replaced
+recipe names, notes, images, e-mail, user or PC name: those are replaced
 with placeholders such as <prompt>, <name>, <project>, %USERPROFILE%, <app> or
 <models> before anything is written. Nothing is ever sent anywhere; you choose
 what to attach. engine.log keeps at most 3 files of 5 MB (oldest dropped). To stop
@@ -81,11 +87,11 @@ settings.json, or POLYSPRITE_ENGINE_LOG=0).
 
 Polysprite's own code uses the MIT License (LICENSE). Bundled third-party code,
 assets and model weights have separate terms in Settings > About,
-THIRD_PARTY_NOTICES.md and LICENSES\.
+THIRD_PARTY_NOTICES.md and LICENSES/.
 
 - Anima and the LoRAs built on it are for
   non-commercial use only. The images you make may be used commercially.
 - The background-removal port and Hunyuan3D models use the Tencent Hunyuan 3D
-  2.0 Community License. See LICENSES\Tencent-Hunyuan3D-2.0-Community-License.txt.
+  2.0 Community License. See LICENSES/Tencent-Hunyuan3D-2.0-Community-License.txt.
 
 See README.md for more detail, developer notes and the agent (MCP) interface.

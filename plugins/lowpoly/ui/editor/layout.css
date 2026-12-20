@@ -28,6 +28,10 @@
   min-width: 0;
 }
 
+#outfit-deck-grid .outfit-card-title-row {
+  flex-wrap: wrap;
+}
+
 #outfit-deck-grid :is(.outfit-card-eye, .outfit-card-del) {
   min-height: 0;
 }

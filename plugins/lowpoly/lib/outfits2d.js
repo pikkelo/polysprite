@@ -1,6 +1,6 @@
 import { data2d, seedLockAction } from "../shared-2d/defaults_2d.js";
-import { actionError } from "../shared-2d/common.js";
-import { editorState } from "./editor_state.js";
+import { actionError, defaultVariantName } from "../shared-2d/common.js";
+import { editorState, variantName } from "./editor_state.js";
 import { encodeRgba, imageSize, randHex } from "../shared-2d/generate2d.js";
 import { base64, decodeBase64, fit, imageReply, png, query, readBlob } from "../shared-2d/images_2d.js";
 import { PROP_CATEGORIES, PROP_VIEWS, defaultTexCfg, validateBakeCfg } from "../shared-2d/presets.js";
@@ -62,9 +62,13 @@ function outfitPatch(args) {
   return patch;
 }
 
+function outfitId(name) {
+  return name.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^[_-]+|[_-]+$/g, "").slice(0, 48) || "outfit";
+}
+
 export function createOutfit(ctx, args) {
   const patch = outfitPatch(args);
-  const base = patch.name.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^[_-]+|[_-]+$/g, "").slice(0, 48) || "outfit";
+  const base = outfitId(patch.name);
   const ids = new Set(ctx.project.listVariants());
   let id = base;
   while (ids.has(id) || RESERVED.test(id)) id = base.slice(0, 39) + "_" + randHex();
@@ -89,8 +93,18 @@ function independentRig(row, info, basePreset) {
   delete info.base_skeleton_sig;
 }
 
+function variantSlotName(ids, id) {
+  // Directory order can change when another outfit is added or deleted.
+  const [prefix, digits] = id.split("_");
+  const number = Number(digits);
+  const numbered = variantName(number);
+  return Number.isInteger(number) && outfitId(numbered) === prefix + "_" + digits
+    ? numbered : variantName(ids.filter(key => key === "default" || key < id).length + 1);
+}
+
 function makeDefault(ctx, { variant: id }) {
-  if (!ctx.project.listVariants().includes(id)) throw missing(id);
+  const ids = ctx.project.listVariants();
+  if (!ids.includes(id)) throw missing(id);
   const variants = ctx.project.data().variants;
   const promoted = variants[id], previous = variants.default;
   if (ctx.project.info().kind !== "character" || id === "default" || promoted.outfit_kind === "garment") {
@@ -114,8 +128,10 @@ function makeDefault(ctx, { variant: id }) {
   const candidate = promoted.rig_candidate;
   if (candidate) independentRig(candidate, candidate.info, preset);
   if (promoted.rerig_pending?.preset === "base") promoted.rerig_pending.preset = preset;
-  variants.default = { ...promoted, id: "default" };
-  variants[id] = { ...previous, id };
+  const baseName = defaultVariantName(ctx.project.info().kind);
+  const otherName = variantSlotName(ids, id);
+  variants.default = { ...promoted, id: "default", name: promoted.name === otherName ? baseName : promoted.name };
+  variants[id] = { ...previous, id, name: previous.name === baseName ? otherName : previous.name };
   ctx.project.setData({ variants });
   const active = ctx.project.activeVariant();
   if (active === id || active === "default") ctx.project.setActiveVariant(active === id ? "default" : id);

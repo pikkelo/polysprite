@@ -461,8 +461,7 @@ function clearSelectingOutfitCards() {
 async function createNewOutfitQuick(kind = "full") {
   if (uiState.busy) return;
   const isGarment = kind === "garment";
-  const nextNum = (uiState.outfits || []).length + 1;
-  const name = isGarment ? `Garment ${nextNum}` : `Variant ${nextNum}`;
+  const name = isGarment ? `Garment ${uiState.outfits.length + 1}` : uiState.nextVariantName;
   if (!(await confirmMeshReplace("Switching to a new outfit", { switchingOutfits: true }))) return;
   if (isGarment) {
     const baseObj = getBaseOutfitObj();

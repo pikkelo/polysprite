@@ -748,6 +748,34 @@ test("Make Default exchanges complete outfits and detaches a transferred skin", 
   assert.equal(base.readText("views/refined/view_0.png"), "front");
   assert.equal(other.readText("weight_fixes.npz"), "weights");
   assert.ok(!base.exists("weight_fixes.npz") && !other.exists("views/refined/view_0.png"));
+
+  let meshes;
+  const hero = await makeMockCtx({ hookHandler: async (stage, files) => {
+    if (stage === "export.files") meshes = Object.keys(files).filter(name => name.endsWith(".glb"));
+    return files;
+  } });
+  hero.project.setData({ character: { character_name: "Hero" } });
+  const actions = lowpolyPlugin.actions;
+  const created = await actions["outfits.create"].run(hero, { name: "Variant 2" });
+  const variant = created.active_variant;
+  await actions["outfits.create"].run(hero, { name: "Coat", outfit_kind: "garment" });
+  hero.project.setActiveVariant(variant);
+  hero.project.listVariants = () => Array.from(hero._state.variantFiles.keys()).sort();
+  const before = structuredClone(hero.project.data().variants);
+  for (const id of ["default", variant]) hero.variantData(id).write("base_mesh.glb", makeGlbBytes());
+  const bundle = () => lowpolyPlugin.routes["GET /export/bundle"].run(hero, {
+    queryParams: { variants: ["default," + variant], engine: ["three"] },
+  });
+  await swap.run(hero, { variant });
+  await bundle();
+  assert.deepEqual(meshes, ["hero_default_outfit.glb", "hero_variant_2.glb"]);
+  await swap.run(hero, { variant });
+  assert.deepEqual(hero.project.data().variants, before);
+  await actions["outfits.update"].run(hero, { variant: "default", name: "Winter Jacket" });
+  await actions["outfits.update"].run(hero, { variant, name: "Winter-Jacket" });
+  await swap.run(hero, { variant });
+  await bundle();
+  assert.deepEqual(meshes, ["hero_winter_jacket.glb", "hero_winter_jacket_variant_2.glb"]);
 });
 
 test("character & prop initData/initVariant and Section 3.5 summarize manifest", async () => {

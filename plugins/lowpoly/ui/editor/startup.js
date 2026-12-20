@@ -106,6 +106,7 @@ async function renderEditorSnapshot(st, current, forceMeshReload) {
 
   if (Array.isArray(st.variants)) {
     uiState.outfits = variants;
+    uiState.nextVariantName = st.next_variant_name;
   }
   if (st.active_variant) {
     if (uiState.activeOutfit !== st.active_variant) resetMirrorCenter();

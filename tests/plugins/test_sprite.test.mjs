@@ -696,9 +696,12 @@ test("all 4 group modes (sprites, portraits, layers, scenes) + inpaint + cutout 
     framing: "headshot",
     transparent_mode: "anima_rgba",
     expressions: ["neutral", "happy"],
-    seed: 50,
   });
   assert.equal(prtRes.generated.length, 2);
+  const seed = ctx._animaCalls.at(-2).seed;
+  assert.ok(Number.isInteger(seed) && seed >= 0);
+  assert.equal(ctx._animaCalls.at(-1).seed, seed);
+  assert.deepEqual(prtRes.generated.map(item => item.seed), [seed, seed]);
   const prtTry2 = await spritePlugin.actions["sprite.generate"].run(ctx, {
     group_id: "portraits",
     expressions: ["happy"],

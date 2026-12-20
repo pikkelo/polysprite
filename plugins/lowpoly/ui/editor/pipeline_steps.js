@@ -39,6 +39,7 @@ async function psPipelineRefresh() {
         const [model, methods] = await Promise.all([
           ps.call("character.editor_pipeline", choices), ps.steps.methods().catch(() => ({})),
         ]);
+        if (psPipe.again) continue;
         const registered = methods.steps || [];
         const steps = model.steps.map(step => ({ ...registered.find(row => row.id === step.id), ...step }));
         psPipe.model = { ...model, steps };

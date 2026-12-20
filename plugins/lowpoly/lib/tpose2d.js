@@ -1,5 +1,5 @@
 import { base64, decodeBase64, decodeBase64Bytes, decodeImage, fit, imageForm, imageReply, readBlob } from "../shared-2d/images_2d.js";
-import { data2d, tposeClothes, tposeMode, tposeSettings } from "../shared-2d/defaults_2d.js";
+import { data2d, tposeInput, tposeSettings } from "../shared-2d/defaults_2d.js";
 import { invalidateArtifacts } from "./common.js";
 import { actionError } from "../shared-2d/common.js";
 import { NO_CONCEPT_MSG, readConceptSafe } from "../shared-2d/concept_bridge.js";
@@ -17,9 +17,7 @@ import {
   joinNegatives, singleLoraList, stripNegativeTags, stripTags, composeTposePrompt, withAutoNegatives,
 } from "../shared-2d/prompts.js";
 import { frameSheet, resizeRef } from "../shared-2d/sheets.js";
-import { state2d, tposeStrength } from "./state_2d.js";
-
-const MODES = ["auto", "from_concept", "cloth_swap"];
+import { state2d } from "./state_2d.js";
 
 async function reference(ctx, data, args, outfit, fromDefault) {
   const source = args.ref_source ?? "concept";
@@ -98,18 +96,13 @@ export function stripBaseBodyDiff(ctx, genBlob, baseBlob, maskBlob = null, thres
 async function planTpose(ctx, args) {
   const id = variantId(ctx, args.variant);
   const d = data2d(ctx), kind = ctx.project.info().kind, prop = kind === "prop";
-  const edits = {};
-  for (const k of ["outfit_prompt", "outfit_negative"]) if (args[k] != null) edits[k] = args[k].trim();
-  const mode = args.mode?.trim().toLowerCase();
-  if (MODES.includes(mode)) edits.tpose_mode = mode;
-  if (args.concept_id != null) edits.source_concept_id = args.concept_id.trim() || null;
-  const outfit = Object.keys(edits).length ? updateVariant(ctx, id, edits) : d.variants[id] || {};
-  const defaults = ctx.variantData("default");
-  const base = readBlob(defaults, "tpose.png");
-  const swap = tposeMode(kind, id, outfit) === "cloth_swap";
-  const clothes = tposeClothes(args, outfit, swap);
+  const outfit = d.variants[id];
+  const clothes = tposeInput(outfit, args);
+  const { swap } = clothes;
+  const base = swap ? readBlob(ctx.variantData("default"), "tpose.png") : null;
   // No card shows these: the call or the preset decides them, never an earlier picture.
-  const { steps: _steps, cfg: _cfg, ref_adapter: _adapter, lora_file: _lora, ...saved } = tposeSettings(d, id);
+  const { steps: _steps, cfg: _cfg, ref_adapter: _adapter, lora_file: _lora,
+    lora_strength: _strength, use_identity: _identity, remove_bg: _removeBg, ...saved } = tposeSettings(d, id);
   const resize = args.aspect != null || args.megapixels != null;
   const explicitSize = args.width != null || args.height != null;
   if (resize && explicitSize) throw actionError("Choose shape and megapixels, or explicit width and height.");
@@ -119,9 +112,9 @@ async function planTpose(ctx, args) {
   const megapixels = restoreSize ? saved.megapixels : args.megapixels ?? q.megapixels;
   const [w, h] = restoreSize ? [saved.width, saved.height] : tposeSize(args.aspect ?? (prop ? "1:1" : DEFAULT_TPOSE_ASPECT), megapixels);
   const width = args.width ?? w, height = args.height ?? h;
-  const { ref_strength: refStrength } = tposeStrength(d, id, swap, args.ref_strength);
+  const refStrength = args.ref_strength ?? (swap ? 1 : saved.ref_strength ?? 1);
   args = { ...saved, ...args };
-  const ref = await reference(ctx, d, args, outfit, swap ? base : null);
+  const ref = await reference(ctx, d, args, outfit, base);
   const steps = args.steps ?? q.steps, cfg = args.cfg ?? 1;
   const seed = args.seed >= 0 ? args.seed
     : swap && args.lock_base_seed !== false && d.variants.default?.tpose_seed != null ? d.variants.default.tpose_seed : randomSeed();
@@ -173,14 +166,14 @@ async function planTpose(ctx, args) {
   if (build) prompt = tposeBuildPrompt(prompt, build);
   const meta = {
     ...style.meta, prompt: rawPrompt, negative: rawNegative, ref_source: ref.source, ref_adapter: args.ref_adapter ?? "",
-    ref_guidance: args.ref_guidance ?? 1, ref_end: args.ref_end ?? 1,
+    ref_strength: refStrength, ref_guidance: args.ref_guidance ?? 1, ref_end: args.ref_end ?? 1,
     ref_megapixels: refMegapixels, remove_bg: removeBg, steps, cfg, width, height, use_identity: useIdentity,
     megapixels: explicitSize || megapixels == null ? width * height / 1000000 : megapixels,
   };
   if (args.style_x != null) meta.style_x = styleX;
   if (args.style_y != null) meta.style_y = styleY;
   return {
-    id, swap, prop, build, refStrength, genArgs, prompt, negative, meta, seed, pixel, removeBg, base, outfit,
+    id, swap, prop, build, genArgs, prompt, negative, meta, seed, pixel, removeBg, base, outfit,
     guard: !prop && removeBg && outfit.outfit_kind !== "garment",
   };
 }
@@ -202,15 +195,14 @@ async function generate(ctx, args) {
   }
   const warning = count > 1 ? "Detected " + count + " figures — erase extras in Edit Cutout or re-roll." : null;
   // Cutout Restore reads the picture's colours back from under its transparent pixels.
-  const mode = plan.swap ? "cloth_swap" : "from_concept";
   await saveTpose(ctx, plan.id, preserveHiddenRgb(ctx, norm, image), {
-    ref_strengths: { ...plan.outfit.ref_strengths, [mode]: plan.refStrength },
+    ...(args.concept_id != null ? { source_concept_id: args.concept_id.trim() || null } : {}),
     ref_meta: { ...plan.meta, pixel_lora_file: genRes.pixel_lora_file || "" },
     tpose_build: plan.build ?? plan.outfit.tpose_build ?? null, tpose_seed: plan.seed, tpose_warning: warning, tpose_blocks: blocks, lock_base_seed: args.lock_base_seed !== false,
   });
   return {
     ...(await state2d(ctx)), interrupted: false, seed: plan.seed, size: imageSize(ctx, image), last_run: animaLastRun(genRes),
-    mode_used: mode, used_pixel_tae: plan.pixel, tpose_warning: warning,
+    mode_used: plan.swap ? "cloth_swap" : "from_concept", used_pixel_tae: plan.pixel, tpose_warning: warning,
   };
 }
 
@@ -445,7 +437,7 @@ function uploadRef(ctx, req) {
 }
 
 const strings = ["prompt", "negative", "unet_name", "ref_adapter", "lora_file", "extra_lora_file",
-  "sampler", "scheduler", "variant", "mode", "concept_id", "outfit_prompt", "outfit_negative", "auto_tags", "auto_negative"];
+  "sampler", "scheduler", "variant", "concept_id", "outfit_prompt", "outfit_negative", "auto_tags", "auto_negative"];
 const flags = ["use_tpose_lora", "use_pixel_lora", "remove_bg", "lock_base_seed", "use_3d_lora_on_swap", "use_identity", "strip_base"];
 const numbers = ["lora_strength", "extra_lora_strength", "ref_strength", "ref_guidance", "ref_end", "ref_megapixels",
   "cfg", "swap_lora_3d_strength"];
@@ -486,6 +478,7 @@ export const TPOSE_ACTIONS = {
       type: "object", additionalProperties: false,
       properties: {
         ...fields(strings, "string"), ...fields(flags, "boolean"), ...fields(numbers, "number"),
+        mode: { enum: ["from_concept", "cloth_swap"], description: "Full variants use their concept. Use cloth_swap for a single base T-pose edit with the supplied clothing tags." },
         ref_source: { enum: ["concept", "custom"] },
         ...TPOSE_BUILD_ARGS,
         style_x: PIXEL_STYLE_AXIS, style_y: PIXEL_STYLE_AXIS, aspect: { enum: TPOSE_ASPECT_IDS }, megapixels: { type: "number", minimum: 0.25, maximum: 2 },

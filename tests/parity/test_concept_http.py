@@ -136,6 +136,7 @@ class ConceptHttpTest(unittest.TestCase):
                                         {"name": "Armour", "outfit_prompt": "plate armour"})
         self.assertEqual(code, 200, outfit)
         tpose = self.call("GET", "/prompt/preview?kind=%20TPose%20&variant=" + outfit["active_variant"]
+                          + "&mode=cloth_swap&outfit_prompt=plate%20armour"
                           + "&prompt=3d%20render%2C%20sheet&use_tpose_lora=false&remove_bg=false")
         self.assertEqual(tpose["kind"], "tpose")
         self.assertIn("plate armour", tpose["prompt"])

@@ -1,7 +1,7 @@
 /* ==== Getting started guide (first launch, reopen from "? Guide") ==== */
 // Three illustrated stages, with project-specific copy and artwork.
 const GUIDE_STEPS = [
-  ["Concept", "Describe a character or upload an image."],
+  ["Concept", "Describe or upload a character. Change clothes here for each variant."],
   ["3D & Texture", "Create a mesh and pixel textures."],
   ["Rig & Export", "Add movement, then export to your game."],
 ];

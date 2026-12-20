@@ -236,7 +236,7 @@ function applyRefMetaToInputs(rm) {
     $("ref-style-y").value = String(sy);
   }
   if (typeof syncStyleStrengthUi === "function") syncStyleStrengthUi(); // UX-SWEEP-B (#5)
-  if (rm.ref_strength !== undefined) restoreStrength(rm);
+  $("ref-strength").value = rm.ref_strength ?? 1;
   $("ref-megapixels").value = rm.ref_megapixels ?? $("ref-megapixels").defaultValue;
   if (typeof autoGrowAllTextareas === "function") autoGrowAllTextareas();
 }

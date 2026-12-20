@@ -22,7 +22,7 @@ export const paintSourceArg = {
   description: "Paint from tpose (Clean View for props) or concept (including an uploaded reference). Omit to prefer this outfit's T-Pose, then Concept.",
 };
 
-export function pipelineSources(ctx, args, { prop, isDefault, name, conceptList, tpose }) {
+export function pipelineSources(ctx, args, { prop, isDefault, name, outfit, conceptList, tpose }) {
   const { available, items, main_id } = conceptList;
   const concept = !!(items.length || main_id);
   const reference = concept || !!(ctx.project.info() && ctx.projectData.exists("custom_ref.png"));
@@ -39,8 +39,8 @@ export function pipelineSources(ctx, args, { prop, isDefault, name, conceptList,
 
   const paintSource = resolvePaintSource(args.paint_source, tpose, reference);
   let tposeLock = reference ? "" : needRefMsg;
-  if (!prop && !isDefault && reference && !ctx.variantData("default").exists("tpose.png")) {
-    tposeLock = "needs the Default Outfit's T-pose first";
+  if (outfit.outfit_kind === "garment") {
+    tposeLock = ctx.variantData("default").exists("tpose.png") ? "" : "needs the Default Outfit's T-pose first";
   }
   return { reference, tposeLock, sourceLock, paintSource, paintLock: paintSource ? "" : sourceLock("auto") };
 }
@@ -61,7 +61,7 @@ async function pipeline(ctx, args) {
   const lowpoly = !!(files?.exists("uv_mesh.glb") || files?.exists("base_mesh.glb") || texture);
   const mesh = !!(lowpoly || rig || files?.exists("hp_mesh.glb"));
   const { reference, tposeLock, sourceLock, paintLock } = pipelineSources(ctx, args, {
-    prop, isDefault, name, conceptList, tpose,
+    prop, isDefault, name, outfit: meta, conceptList, tpose,
   });
   const done = { tpose, mesh, texture, rig, export: false };
   const locks = {

@@ -1,20 +1,6 @@
 const buildRow = { id: "build", left: "Long legs", right: "Chibi", fixed: true, max: 1 };
 const tposeBuild = { list: [buildRow], values: {} };
-let buildControl, strengthControl;
-const strengthSlider = { values: {}, list: [] };
-
-function readRefStrength() {
-  const field = $("ref-strength");
-  return Number(field.value || field.defaultValue);
-}
-
-function restoreStrength(meta) {
-  const field = $("ref-strength");
-  field.value = meta.ref_strength;
-  field.defaultValue = meta.ref_strength_default;
-  strengthSlider.values.strength = meta.ref_strength;
-  strengthControl?.render();
-}
+let buildControl;
 
 function restoreTposeBuild({ build = 0, build_sliders = [] } = {}) {
   tposeBuild.list = [buildRow, ...build_sliders.map(({ left, right }) => ({
@@ -39,17 +25,6 @@ function initAutoTagsFields() {
     pixel: () => false, origin: () => 0, pairs: true, rowDefaults: { max: 1 },
     onInput() { buildControl.render(); schedulePromptPreview(); },
   });
-  const field = $("ref-strength");
-  strengthSlider.list = [{ id: "strength", left: "New Clothes", right: "Like Base", fixed: true,
-    min: Number(field.min), max: 1, step: Number(field.step) }];
-  strengthControl = mountStyleSliders($("swap-strength"), strengthSlider, {
-    pixel: () => false, origin: () => Number(field.defaultValue), add: false,
-    onInput() {
-      field.value = strengthSlider.values.strength;
-      strengthControl.render();
-      schedulePromptPreview();
-    },
-  });
   const box = document.createElement("div");
   box.className = "final-prompt";
   box.setAttribute("role", "note");
@@ -60,7 +35,7 @@ function initAutoTagsFields() {
   box.appendChild(preview);
   $("tpose-advanced").appendChild(box);
   for (const id of ["tpose-auto-tags", "tpose-auto-avoid"]) xsAutoTagsInit(id, schedulePromptPreview);
-  for (const id of ["ref-strength", "ref-prompt", "ref-negative", "swap-outfit-prompt", "swap-outfit-negative", "ref-style-x", "ref-style-y", "ref-extra-lora-strength"]) {
+  for (const id of ["ref-prompt", "ref-negative", "ref-style-x", "ref-style-y", "ref-extra-lora-strength"]) {
     $(id).addEventListener("input", schedulePromptPreview);
   }
 }
@@ -74,10 +49,6 @@ function schedulePromptPreview() {
       const args = {
         ...tposeBuildArgs(),
         kind: "tpose", variant, prompt: $("ref-prompt").value, negative: $("ref-negative").value,
-        ref_strength: readRefStrength(),
-        // The source the card shows, so it fits the clothes sent with it.
-        mode: getActiveOutfitObj()?.tpose_mode,
-        ...outfitClothesArgs(),
         use_tpose_lora: $("ref-use-tpose-lora").checked,
         use_pixel_lora: $("ref-use-pixel-lora").checked,
         extra_lora_file: $("ref-lora").value,

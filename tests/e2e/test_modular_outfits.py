@@ -185,6 +185,26 @@ class ModularOutfitsFlow(E2ETest):
             self.assertEqual(len(glbs), 1, glbs)
 
 
+class OutfitMode(E2ETest):
+    def prepare(self):
+        ws_concept()
+
+    def test_variant_never_shows_the_garment_lock(self):
+        self.goto_3d(wait_mesh=False)
+        self.editor.click("#btn-new-garment")
+        self.wait_editor("isActiveGarment() && !uiState.busy && $('step-status-tpose').classList.contains('locked')")
+        held = []
+        steps = re.compile(r"/api/plugins/lowpoly/editor/steps\b")
+        self.page.route(steps, lambda route: held.append(route))
+        self.editor.click("#outfit-kind-full")
+        self.wait_until(lambda: held and self.editor_js("!isActiveGarment()"))
+        self.assertFalse(self.editor_js("$('outfit-kind-full').classList.contains('active') && $('btn-gen-tpose').disabled"))
+        held.pop().continue_()
+        self.page.unroute(steps)
+        self.wait_editor("$('outfit-kind-full').classList.contains('active') && !$('btn-gen-tpose').disabled")
+        self.assertNotIn("Locked", self.editor.text_content("#step-status-tpose"))
+
+
 class OutfitManagement(E2ETest):
     def prepare(self):
         ws_import()
@@ -246,6 +266,7 @@ class OutfitManagement(E2ETest):
             self.assertEqual(self.editor_js("uiState.activeOutfit"), "default")
 
     def test_rename_and_delete_outfit_with_concept_thumbnail(self):
+        self.page.set_viewport_size(ModularOutfitsFlow.viewport)
         frame = self.gallery_frame('concept')
         self.wait_idle(20)  # an upload while a job runs is refused
         frame.set_input_files('#file-concept', fixture('concept.png'))
@@ -279,7 +300,6 @@ class OutfitManagement(E2ETest):
         self.assertEqual(self.editor_js('document.activeElement.id'), 'swap-outfit-name', 'the cursor stays where the user types')
         self.editor.press('#swap-outfit-name', 'Tab')
         self.wait_until(lambda: any(o['name'] == 'Jacket' for o in api('/api/plugins/lowpoly/editor/state')['variants']))
-        self.editor.click('#outfit-source-concept')
         self.wait_editor("document.querySelector('#outfit-concept-picker img')?.naturalWidth > 0")
         # The chosen concept looks selected (also after picking another), and T-Pose stays on
         ws_concept()
@@ -290,6 +310,7 @@ class OutfitManagement(E2ETest):
                          " && document.querySelectorAll('#outfit-concept-picker .xs-tile.sel').length === 1")
         self.editor.locator('#outfit-concept-picker .xs-tile').nth(1).click()
         self.wait_editor("document.querySelectorAll('#outfit-concept-picker .xs-tile')[1].classList.contains('sel')")
+        _shot(self.page, 'variant-two-concepts.png')
         self.assertTrue(self.editor.is_checked('#ref-use-tpose-lora'))
         self.editor.set_input_files('#file-tpose', fixture('concept.png'))
         self.wait_editor("!!getActiveOutfitObj()?.has_tpose", 10, "T-pose uploaded to Jacket")
@@ -403,20 +424,19 @@ class OutfitManagement(E2ETest):
 
         # Also test a realistic human click (mousedown -> 150ms hold -> mouseup) on Default Outfit card
         # while an outfit input has unsaved typed text (blur->change->saveActiveOutfitMeta re-render race)
-        self.editor.click('#outfit-source-swap')
-        self.editor.fill('#swap-outfit-prompt', 'red wool cloak')
+        self.editor.fill('#swap-outfit-name', 'red wool cloak')
         self.editor_js("applySessionSnapshot(null)")
-        self.assertEqual(self.editor.locator('#swap-outfit-prompt').input_value(), 'red wool cloak')
+        self.assertEqual(self.editor.locator('#swap-outfit-name').input_value(), 'red wool cloak')
         default_card.hover()
         self.page.mouse.down()
         self.page.wait_for_timeout(180)
         self.page.mouse.up()
-        self.wait_editor("uiState.activeOutfit === 'default'", 10, "human-paced click on Default Outfit card after typing in prompt switches selection")
+        self.wait_editor("uiState.activeOutfit === 'default'", 10, "human-paced click on Default Outfit card after typing a name switches selection")
         self.assertTrue(self.editor_js("document.querySelectorAll('#outfit-deck-grid .outfit-card')[0].classList.contains('active')"))
-        # Verify the typed prompt was also preserved on the variant
+        # Verify the typed name was also preserved on the variant
         st_variants = api("/api/plugins/lowpoly/editor/state")["variants"]
         var_row = next(v for v in st_variants if v["id"] == variant_id)
-        self.assertEqual(var_row["outfit_prompt"], "red wool cloak")
+        self.assertEqual(var_row["name"], "red wool cloak")
 
         # Immediate visual busy feedback during variant create, select, and delete
         held = []
@@ -572,7 +592,6 @@ class OutfitManagement(E2ETest):
         self.editor.click("#btn-garment-studio-apply")
         self.wait_editor("!garmentStudio.open && document.getElementById('garment-inpaint-overlay').hidden && uiState.activeOutfit !== 'default'", 15, "garment created, applied, and studio closed")
         garment_id = self.editor_js("uiState.activeOutfit")
-        self.assertTrue(self.editor_js("document.getElementById('swap-prompt-fields').hidden"), "Card 1 prompt fields must stay hidden in Garment mode")
         st = api("/api/plugins/lowpoly/editor/state")["variants"]
         jak = next(o for o in st if o["id"] == garment_id)
         self.assertTrue(jak["has_tpose"])

@@ -23,31 +23,12 @@ document.getElementById("app").innerHTML = `
                 <button type="button" id="outfit-kind-garment" class="small" data-outfit-kind="garment" aria-pressed="false" data-lock-busy>Garment</button>
               </div>
             </div>
-            <div id="outfit-source-row" class="row-between outfit-type-row">
-              <span id="outfit-source-label" class="pane-label">From</span>
-              <div class="btn-row" role="group" aria-labelledby="outfit-source-label">
-                <button type="button" id="outfit-source-swap" class="small active" data-tpose-mode="cloth_swap" aria-pressed="true" data-lock-busy>Base</button>
-                <button type="button" id="outfit-source-concept" class="small" data-tpose-mode="from_concept" aria-pressed="false" data-lock-busy>Concept</button>
-              </div>
-            </div>
-            <div id="swap-strength" hidden></div>
             <div id="outfit-concept-wrap" class="field" hidden>
-              <span>Concept</span>
+              <div class="row-between">
+                <span>Concept</span>
+                <button type="button" id="outfit-go-concept" class="small" data-lock-busy>Go to Concept</button>
+              </div>
               <div id="outfit-concept-picker" class="outfit-concept-picker" role="listbox" aria-label="Source concept"></div>
-            </div>
-            <div id="swap-prompt-fields">
-            <label class="field">
-              Outfit Clothes
-              <input type="text" id="swap-outfit-prompt" placeholder="long jeans, closed winter sweater, boots" />
-            </label>
-            <label class="field">
-              Remove Old Clothes (e.g. jacket, hat, shorts)
-              <input
-                type="text"
-                id="swap-outfit-negative"
-                placeholder="Replaced items to remove: jacket, tanktop, hat, shorts..."
-              />
-            </label>
             </div>
             <div id="garment-inpaint-box" class="garment-inpaint-box" hidden>
               <span id="garment-base-empty" class="mono-dim">Generate or upload Default Outfit T-pose first.</span>

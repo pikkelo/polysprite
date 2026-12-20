@@ -491,11 +491,32 @@ async function drawSprite(ctx, group, item, palInfo, primary, extra, style = {})
   return { image, cut, seed: result.seed ?? seed, pixel_lora_file: result.pixel_lora_file || "" };
 }
 
-export async function generateSprites(ctx, args) {
+// Project JSON may come back with its object keys in a different order.
+function sameInputs(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(key => sameInputs(a[key], b[key]));
+}
+
+function samePortrait(ctx, item, recipe, reference) {
+  if (item.edited_pixels !== false || item.cutout_manual || item.extra_ref_path
+    || !item.created_at || item.updated_at !== item.created_at
+    || !Object.keys(recipe).every(key => sameInputs(item[key], recipe[key]))
+    || !ctx.projectData.exists(item.path)) return false;
+  if (!reference) return !item.ref_path;
+  const saved = readBlob(ctx.projectData, item.ref_path);
+  if (!saved) return false;
+  const bytes = new Uint8Array(ctx.blobs.read(saved));
+  return bytes.length === reference.length && bytes.every((byte, i) => byte === reference[i]);
+}
+
+export async function generateSprites(ctx, args, checkOnly = false) {
   const state = loadSpriteState(ctx);
   const group = findGroup(state, args.group_id);
   const mode = group.mode;
   const settings = group.settings;
+  if (checkOnly && mode !== "portraits") return { ready: false };
 
   if (args.source_concept_id !== undefined) group.source_concept_id = args.source_concept_id || null;
   const source = mode === "layers"
@@ -527,11 +548,13 @@ export async function generateSprites(ctx, args) {
   const height = args.height > 0 ? args.height : defaultH;
   const steps = Math.max(1, Math.round(Number(args.steps ?? settings.steps ?? (mode === "scenes" ? 10 : 8))));
   const cfgVal = args.cfg ?? settings.cfg ?? 1.0;
-  const baseSeed = Number.isInteger(args.seed) && args.seed >= 0 ? args.seed : randomSeed();
+  const seed = args.seed ?? settings.seed;
+  const baseSeed = Number.isInteger(seed) && seed >= 0 ? seed : randomSeed();
 
   // Persist user's chosen main controls onto the group.
   group.settings = {
     ...settings,
+    seed: baseSeed,
     aspect,
     megapixels,
     steps,
@@ -676,38 +699,50 @@ export async function generateSprites(ctx, args) {
   const created = [];
   let interrupted = false;
   const targets = portrait ? portraitTargets(group, args) : [null];
+  const check = checkOnly || targets.length > 1;
+  const reference = check && primary ? new Uint8Array(ctx.blobs.read(primary)) : null;
+  const missing = [];
+  for (const expr of targets) {
+    const fullPrompt = buildPrompt({
+      userPrompt: madeWith.prompt, basePrompt, auto: auto(back),
+      framingTags: expr && FRAMING_PRESETS[framing].tags, exprTags: expr?.tags,
+    });
+    const recipe = {
+      ...(expr && { expr: expr.id, tags: expr.tags, framing }),
+      prompt: expr ? fullPrompt : madeWith.prompt, base_prompt: basePrompt, negative: madeWith.negative,
+      made_with: {
+        ...madeWith, width, height, loras, full_prompt: fullPrompt,
+        adapter: (primary || extra) ? snaprefAdapter ?? null : null,
+        pixel_decode: hasPixel && post.grid_mode === "div4" && Boolean(info.paths?.pixel_tae),
+      },
+      seed: baseSeed, source_concept_id: source?.id || null,
+      transparent_mode: back.cutout ? "anima_rgba" : "solid_white",
+      post_cfg: post, palette: palInfo.palette,
+    };
+    if (!check || !group.items.some(item => samePortrait(ctx, item, recipe, reference))) missing.push({ expr, recipe });
+  }
+  if (checkOnly) return { ready: !missing.length };
+  if (!missing.length) return { ok: true, interrupted, generated: created, group_id: group.id };
 
   async function runLoop() {
-    for (const [i, expr] of targets.entries()) {
-      if (expr) ctx.progress(i / targets.length, expr.label);
+    for (const [i, { expr, recipe }] of missing.entries()) {
+      if (expr) ctx.progress(i / missing.length, expr.label);
       if (ctx.cancelled()) {
         interrupted = true;
         break;
       }
-      const fullPrompt = buildPrompt({
-        userPrompt: madeWith.prompt, basePrompt, auto: auto(back),
-        framingTags: expr && FRAMING_PRESETS[framing].tags, exprTags: expr?.tags,
-      });
       const prefix = expr ? `prt_${slugify(expr.id, "expr", 24)}` : scene ? "scn" : "spr";
       const id = `${prefix}_${state.next_seq++}_${randHex(expr ? 3 : 4)}`;
+      const stamp = nowStamp();
       const item = {
-        id, group_id: group.id,
-        ...(expr ? { label: expr.label, expr: expr.id, tags: expr.tags, framing } : {
+        id, group_id: group.id, ...recipe,
+        ...(expr ? { label: expr.label } : {
           aspect, label: String(args.label || (scene && args.title) || "").trim().slice(0, 60)
             || `${scene ? "Scene" : "Sprite"} ${group.items.length + 1}`,
         }),
-        prompt: expr ? fullPrompt : madeWith.prompt, base_prompt: basePrompt, negative: madeWith.negative,
-        made_with: {
-          ...madeWith, width, height, loras, full_prompt: fullPrompt,
-          adapter: (primary || extra) ? snaprefAdapter : null,
-          pixel_decode: hasPixel && post.grid_mode === "div4" && Boolean(info.paths?.pixel_tae),
-        },
-        seed: baseSeed,
         ...itemFiles(id, !back.cutout),
-        cutout_manual: false, edited_pixels: false, source_concept_id: source?.id || null,
-        transparent_mode: back.cutout ? "anima_rgba" : "solid_white",
-        raw_is_1x: hasPixel, post_cfg: post, palette: palInfo.palette,
-        created_at: nowStamp(), updated_at: nowStamp(),
+        cutout_manual: false, edited_pixels: false, raw_is_1x: hasPixel,
+        created_at: stamp, updated_at: stamp,
       };
       const drawn = await drawSprite(ctx, group, item, palInfo, primary, extra);
       if (!drawn) {

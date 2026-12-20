@@ -143,7 +143,7 @@ const paletteHost = () => document.querySelector(".xs-view");
       forms.set(id, {
         ...formOf(settings),
         redraw: mode === "layers" ? "area" : "whole",
-        seed: settings.seed,
+        seed: Number.isInteger(settings.seed) && settings.seed >= 0 ? settings.seed : xsRandomSeed(),
         expressions: new Set(["neutral", "happy", "angry", "sad"]),
         sceneRef: null, // { b64, name }
       });
@@ -190,6 +190,8 @@ const paletteHost = () => document.querySelector(".xs-view");
     view: () => stageHostEl,
     redraw: redrawPictures,
     addStep: (key, what, go) => {
+      lastRun.delete(form());
+      syncMake();
       steps.push({ what, keys: [`inpaint:${key}`], undo: () => go(-1), redo: () => go(1) });
       syncEditBar();
     },
@@ -743,14 +745,69 @@ const paletteHost = () => document.querySelector(".xs-view");
     return field;
   }
 
+  function generationArgs() {
+    const f = form();
+    const args = {
+      group_id: activeGroupId,
+      megapixels: f.megapixels,
+      aspect: f.aspect,
+      steps: f.steps,
+      seed: f.seed,
+      use_pixel_lora: f.usePixelLora,
+      lora_name: f.loraName,
+      lora_strength: f.loraStrength,
+      negative: f.negative,
+      base_prompt: groupWords(),
+      ...ownAutoTags(),
+    };
+    if (kind === "portraits") {
+      args.framing = f.framing;
+      args.transparent_mode = f.transparentMode;
+      args.expressions = Array.from(f.expressions);
+    }
+    return args;
+  }
+
+  let portraitCheck;
+  function portraitsReady(g) {
+    const args = generationArgs();
+    if (!args.expressions.length || !args.expressions.every(expr => g.items.some(it => it.expr === expr && it.seed === args.seed))) return false;
+    const key = JSON.stringify(args);
+    if (portraitCheck?.group !== g || portraitCheck.key !== key) {
+      const check = portraitCheck = { group: g, key };
+      ps.call("sprite.portraits_ready", args).then(result => result.ready, () => false).then(ready => {
+        check.ready = ready;
+        if (portraitCheck === check && activeGroup() === g) syncMake();
+      });
+    }
+    return portraitCheck.ready;
+  }
+
+  const lastRun = new WeakMap();
+
+  function makeInputs() {
+    const f = form();
+    const g = activeGroup();
+    return JSON.stringify({
+      ...f, expressions: [...f.expressions], source: g.source_id, palette: groupPalette(g),
+      target: painting() ? inpaintKey() : null,
+      basePrompt: paintsOwnWords() ? spriteInpaint.basePrompt(inpaintKey()) : groupWords(),
+    });
+  }
+
   // The card's parts that follow the painted area and the tries, from the state.
   function syncMake() {
     if (!makeCard) return;
     const area = painting();
     const ready = hasPicture(activeGroup()) && (!area || spriteInpaint.hasArea(inpaintKey()));
+    const f = form();
+    const last = lastRun.get(f);
+    const reroll = !area && kind === "portraits" ? portraitsReady(activeGroup())
+      : !!last && last.inputs === makeInputs() && (area ? !!spriteTries.draft(inpaintKey(), "Inpaint")
+        : activeGroup().items.some(it => it.id === last.id));
     makeCard.setAction({
-      label: area && spriteTries.draft(inpaintKey(), "Inpaint") ? "Reroll" : "Generate",
-      primary: ready, disabled: !ready || uiState.busy, onClick: runGenerate,
+      label: reroll ? "Reroll" : "Generate",
+      primary: ready, disabled: !ready || uiState.busy || reroll === undefined, onClick: () => runGenerate(reroll),
     });
     if (!basePromptBox) return;
     const own = paintsOwnWords();
@@ -855,6 +912,8 @@ const paletteHost = () => document.querySelector(".xs-view");
       f.loraName && ui.slider({ label: "Style Strength", min: 0, max: 2, step: 0.05, value: f.loraStrength, onInput: (v) => { f.loraStrength = v; } }),
       rows.content,
     ].filter(Boolean));
+    makeCard.addEventListener("input", syncMake);
+    makeCard.addEventListener("change", syncMake);
     return makeCard;
   }
 
@@ -867,15 +926,16 @@ const paletteHost = () => document.querySelector(".xs-view");
       const mp = xsMegapixelsInit({
         inputId: "sp-megapixels", aspectId: "sp-aspect", outId: "sp-size", containerSel: ".xs-mp",
         computeSize: (aspect, value) => sizeFromAspectMp($("sp-aspect") ? aspect : f.aspect, value),
-        onChange: () => { f.megapixels = mp.value(); },
+        onChange: () => { f.megapixels = mp.value(); syncMake(); },
       });
       mp.bind();
     }
     xsSeedInit("sprites", {
-      form: f,
-      onChange(seed) { f.seed = seed; },
+      onChange(seed) { f.seed = seed; syncMake(); },
       onCommit(seed) {
-        updateGroup({ settings: { seed } }, "Could not save the seed.");
+        const g = activeGroup();
+        g.settings.seed = seed;
+        ps.call("sprite.group_settings", { group_id: g.id, settings: { seed } }).catch(err => toast(err.message, true));
       },
     });
     const more = sidebarEl.querySelector(".sp-more");
@@ -886,6 +946,7 @@ const paletteHost = () => document.querySelector(".xs-view");
       xsAutoTagsSet(id, f[field]);
       xsAutoTagsInit(id, () => {
         f[field] = xsAutoTagsValue(id) ?? null;
+        syncMake();
         syncAutoTags();
       });
     }
@@ -1197,35 +1258,23 @@ const paletteHost = () => document.querySelector(".xs-view");
 
   // ---- Actions ----
 
-  async function runGenerate() {
+  async function runGenerate(reroll) {
     const g = activeGroup();
     const mode = g.mode;
     const f = form();
+    if (reroll) xsKeepSeed("sprites", xsRandomSeed());
+    const inputs = makeInputs();
     if (painting()) {
       activeTool = null;
       syncScreen();
       await renderStage(); // the brush is back in hand
       const result = await spriteInpaint.run();
-      if (result) f.generatedSeed = result.seed;
-      xsSyncSeed("sprites");
+      if (result) lastRun.set(f, { inputs });
+      syncMake();
       return;
     }
-    const args = {
-      megapixels: f.megapixels,
-      aspect: f.aspect,
-      steps: f.steps,
-      seed: f.seed,
-      use_pixel_lora: f.usePixelLora,
-      lora_name: f.loraName,
-      lora_strength: f.loraStrength,
-      negative: f.negative,
-      base_prompt: groupWords(),
-      ...ownAutoTags(),
-    };
+    const args = generationArgs();
     if (mode === "portraits") {
-      args.framing = f.framing;
-      args.transparent_mode = f.transparentMode;
-      args.expressions = Array.from(f.expressions);
       if (!args.expressions.length) return ps.toast("Pick at least one expression.", true);
     } else if (mode === "layers") {
       args.prompt = f.prompt.trim();
@@ -1244,8 +1293,6 @@ const paletteHost = () => document.querySelector(".xs-view");
       }
     }
 
-    args.group_id = g.id;
-
     let res = null;
     try {
       res = await ps.runJob(`Generating ${g.name}…`, "sprite.generate", args, {
@@ -1259,7 +1306,7 @@ const paletteHost = () => document.querySelector(".xs-view");
     if (res?.ok && !res.interrupted) {
       const result = res.generated.at(-1);
       if (result) {
-        f.generatedSeed = result.seed;
+        lastRun.set(f, { inputs, id: result.id });
         if (activeGroupId === g.id) selectedItemId = result.id;
       }
       await refreshState(true);
@@ -1283,17 +1330,18 @@ const paletteHost = () => document.querySelector(".xs-view");
   }
 
   // Fills the card with what a picture was made with.
-  async function useSettings({ made_with: made, expr }) {
+  async function useSettings({ made_with: made, expr, seed }) {
     Object.assign(form(), formOf(made), { pixelChosen: true, redraw: "whole", ...(expr && { expressions: new Set([expr]) }) });
     activeTool = null;
     await saveGroupWords(made.base_prompt);
+    if (seed >= 0) xsKeepSeed("sprites", seed);
     await updateGroup({ settings: { palette: made.palette } }, "Could not use its palette.");
     toast("Its settings are in the card.");
   }
 
   function reuseSeed({ seed, label }) {
+    lastRun.delete(form());
     xsKeepSeed("sprites", seed, label);
-    toast(`The next one keeps the seed of ${label}.`);
   }
 
   // Pictures that are gone, or saved with what waited for Apply on them.

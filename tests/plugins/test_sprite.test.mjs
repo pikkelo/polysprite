@@ -706,8 +706,8 @@ test("all 4 group modes (sprites, portraits, layers, scenes) + inpaint + cutout 
   const prtTry2 = await spritePlugin.actions["sprite.generate"].run(ctx, {
     group_id: "portraits",
     expressions: ["happy"],
-    seed: 51,
   });
+  assert.equal(prtTry2.generated[0].seed, prtRes.generated[0].seed);
   assert.equal(prtTry2.generated[0].crowned, false);
   const crowned = spritePlugin.actions["sprite.item_update"].run(ctx, { item_id: prtTry2.generated[0].id, crown: true });
   assert.equal(crowned.item.crowned, true);
@@ -906,6 +906,23 @@ test("palette, outline and restyle change one picture, and one piece of an outfi
   assert.throws(() => run("sprite.group_create", { name: "Outfit 3", mode: "layers", source_concept_id: from }), /base of another/);
   await run("sprite.group_delete", { group_id: twin.id });
   assert.equal((await run("sprite.state", {})).groups.find((g) => g.id === "portraits").source_id, "c1", "gone: the main concept");
+});
+
+test("portrait batches draw only missing expressions with the same inputs", async () => {
+  const ctx = makeCtx();
+  const run = (name, args) => spritePlugin.actions[name].run(ctx, args);
+  const expressions = ["neutral", "happy"];
+  const draw = async (args = {}) => (await run("sprite.generate", { group_id: "portraits", expressions, ...args })).generated;
+  const [neutral, happy] = await draw();
+  expressions.push("angry", "sad");
+  assert.deepEqual((await draw()).map(it => it.expr), ["angry", "sad"]);
+  assert.equal(ctx._animaCalls.length, expressions.length);
+  assert.deepEqual(await draw(), []);
+  await run("sprite.apply_edits", { item_id: neutral.id, paint_b64: Buffer.from(solidImg(8, 8, [10, 200, 10, 255])).toString("base64") });
+  assert.deepEqual((await draw()).map(it => it.expr), ["neutral"]);
+  assert.equal((await draw({ base_prompt: "raincoat" })).length, expressions.length);
+  ctx.projectData.writeBlob(happy.ref_path, ctx.blobs.create(solidImg(8, 8, [10, 200, 10, 255])));
+  assert.deepEqual((await draw()).map(it => it.expr), ["happy"]);
 });
 
 test("an edited sprite redraws with its original seed, prompt and reference", async () => {

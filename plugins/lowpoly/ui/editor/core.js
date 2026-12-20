@@ -163,6 +163,7 @@ function syncEditorBusy() {
 // Each control's owner, after the blanket busy lock above: its own readiness has the last word.
 function syncEditorControls() {
   buildControl?.render();
+  strengthControl?.render();
   syncContextualBusyButtons();
   if (typeof renderPaintLayerCount === "function") renderPaintLayerCount();
   syncTouchupKnife();

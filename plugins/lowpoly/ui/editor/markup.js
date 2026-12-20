@@ -30,6 +30,7 @@ document.getElementById("app").innerHTML = `
                 <button type="button" id="outfit-source-concept" class="small" data-tpose-mode="from_concept" aria-pressed="false" data-lock-busy>Concept</button>
               </div>
             </div>
+            <div id="swap-strength" hidden></div>
             <div id="outfit-concept-wrap" class="field" hidden>
               <span>Concept</span>
               <div id="outfit-concept-picker" class="outfit-concept-picker" role="listbox" aria-label="Source concept"></div>

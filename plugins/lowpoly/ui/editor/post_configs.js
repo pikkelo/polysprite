@@ -215,7 +215,7 @@ function applyRefMetaToInputs(rm) {
   xsSyncSegs();
   if (!rm) return;
   if (rm.ref_source) $("ref-source").value = rm.ref_source;
-  if (rm.prompt) $("ref-prompt").value = rm.prompt;
+  if (rm.prompt !== undefined) $("ref-prompt").value = rm.prompt;
   if (rm.negative !== undefined) $("ref-negative").value = rm.negative;
   // T-Pose is on unless the stored settings say it was turned off; Pixel Art the other way round.
   const selectHasValue = (sel, val) => !!sel && Array.from(sel.options).some((o) => o.value === val);
@@ -223,9 +223,9 @@ function applyRefMetaToInputs(rm) {
   if ($("ref-use-pixel-lora")) $("ref-use-pixel-lora").checked = !!rm.use_pixel_lora;
   const ex = rm.extra_lora_file || "";
   if ($("ref-lora")) $("ref-lora").value = selectHasValue($("ref-lora"), ex) ? ex : "";
-  if (rm.extra_lora_strength !== undefined && $("ref-extra-lora-strength")) {
-    $("ref-extra-lora-strength").value = rm.extra_lora_strength;
-    if ($("ref-extra-lora-val")) $("ref-extra-lora-val").textContent = Number(rm.extra_lora_strength).toFixed(2);
+  if ($("ref-extra-lora-strength")) {
+    $("ref-extra-lora-strength").value = rm.extra_lora_strength ?? $("ref-extra-lora-strength").defaultValue;
+    if ($("ref-extra-lora-val")) $("ref-extra-lora-val").textContent = Number($("ref-extra-lora-strength").value).toFixed(2);
   }
   if ($("ref-style-x")) {
     const sx = clampPixelStyle(rm.style_x);
@@ -236,7 +236,7 @@ function applyRefMetaToInputs(rm) {
     $("ref-style-y").value = String(sy);
   }
   if (typeof syncStyleStrengthUi === "function") syncStyleStrengthUi(); // UX-SWEEP-B (#5)
-  if (rm.ref_strength !== undefined) $("ref-strength").value = rm.ref_strength;
-  if (rm.ref_megapixels !== undefined) $("ref-megapixels").value = rm.ref_megapixels;
+  if (rm.ref_strength !== undefined) restoreStrength(rm);
+  $("ref-megapixels").value = rm.ref_megapixels ?? $("ref-megapixels").defaultValue;
   if (typeof autoGrowAllTextareas === "function") autoGrowAllTextareas();
 }

@@ -18,6 +18,7 @@ import { buildOutfitActions, OUTFIT_ROUTES } from "./lib/outfits2d.js";
 import { NONE } from "./shared-2d/palette.js";
 import { paletteChoicesAction, paletteMineActions, paletteResolveAction } from "./shared-2d/palette_library.js";
 import { agentProjectSummary, pipelineAction } from "./lib/pipeline.js";
+import { tposeStrength } from "./lib/state_2d.js";
 import { promptPreviewAction } from "./shared-2d/prompt_preview.js";
 import { LIGHT_ACTIONS } from "./lib/light.js";
 import { buildTextureActions, defaultBakeCfg, installedControlnet, refinePrompt, TEXTURE_ROUTES } from "./lib/texture.js";
@@ -122,7 +123,7 @@ const workflowActions = {
     http: "POST /lowpoly/prompt-preview",
     title: "Preview the T-pose or refine prompt", group: "tpose",
     doc: "Compose the T-pose prompt and automatic tags or the default refine prompt.",
-  }, refinePrompt),
+  }, refinePrompt, tposeStrength),
   "lowpoly.image_options": {
     http: "GET /lowpoly/image-options",
     title: "Read the 3D image controls",

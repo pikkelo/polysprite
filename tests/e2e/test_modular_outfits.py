@@ -403,6 +403,7 @@ class OutfitManagement(E2ETest):
 
         # Also test a realistic human click (mousedown -> 150ms hold -> mouseup) on Default Outfit card
         # while an outfit input has unsaved typed text (blur->change->saveActiveOutfitMeta re-render race)
+        self.editor.click('#outfit-source-swap')
         self.editor.fill('#swap-outfit-prompt', 'red wool cloak')
         self.editor_js("applySessionSnapshot(null)")
         self.assertEqual(self.editor.locator('#swap-outfit-prompt').input_value(), 'red wool cloak')

@@ -1594,6 +1594,82 @@ test("texture.paint cancels before worker on Stop, persists fixed seed, and text
   assert.equal(vfiles.exists("textured_mesh.glb"), true);
 });
 
+test("a full variant rerolls the default T-pose without hidden clothes", async () => {
+  const requests = [];
+  const ctx = await makeMockCtx({
+    kernelOverrides: { image_crop: ({ image }) => ({ blob: image }) },
+    callHandler(action, args, c) {
+      if (action === "concept.read") {
+        assert.equal(args.id, "original");
+        return { image: c.blobs.create(PNG_BYTES) };
+      }
+      if (action === "anima.generate") {
+        requests.push({ ...args, ref_slots: args.ref_slots.map(slot => ({ ...slot, image: c.blobs.read(slot.image) })) });
+        return { image: c.blobs.create(PNG_BYTES) };
+      }
+    },
+  });
+  const actions = lowpolyPlugin.actions;
+  const generate = args => actions["tpose.generate"].run(ctx, { seed: 8421, ...args });
+  await generate({ concept_id: "original", prompt: "blue coat", negative: "hat", aspect: "1:1", megapixels: 1,
+    use_pixel_lora: true, style_x: 0.5, build: 0.5, ref_strength: 0.8,
+    build_sliders: [{ left: "slender", right: "muscular", value: -0.5 }] });
+  const fresh = await actions["outfits.create"].run(ctx, { name: "Winter" });
+  await generate({});
+  assert.deepEqual(requests[1], requests[0]);
+  assert.match(requests[0].prompt, /slender/);
+  await actions["outfits.update"].run(ctx, { variant: fresh.active_variant, outfit_prompt: "armor", outfit_negative: "blue coat" });
+  await generate({});
+  assert.deepEqual(requests[2], requests[0]);
+  const preview = await actions["lowpoly.prompt_preview"].run(ctx, { kind: "tpose" });
+  assert.equal(preview.prompt, requests[0].prompt);
+  await generate({ mode: "from_concept", outfit_prompt: "armor", outfit_negative: "blue coat" });
+  assert.match(requests[3].prompt, /armor/);
+  assert.doesNotMatch(requests[3].prompt, /blue coat/);
+  const { variants } = ctx.project.data(), row = variants[fresh.active_variant];
+  ctx.project.setData({ variants: { ...variants, [row.id]: { ...row, ref_meta: { ...row.ref_meta, steps: 99 } } } });
+  await generate({});
+  assert.equal(requests[4].steps, requests[0].steps, "the quality preset picks the steps");
+});
+
+test("T-pose reference strength follows the outfit and source, with explicit and saved values first", async () => {
+  let strength;
+  const ctx = await makeMockCtx({
+    kernelOverrides: { image_crop: ({ image }) => ({ blob: image }) },
+    callHandler(action, args, c) {
+      if (action === "anima.generate") {
+        strength = args.ref_strength;
+        return { image: c.blobs.create(PNG_BYTES) };
+      }
+    },
+  });
+  const actions = lowpolyPlugin.actions;
+  ctx.variantData("default").write("tpose.png", PNG_BYTES);
+  const variant = await actions["outfits.create"].run(ctx, { name: "Winter", tpose_mode: "auto" });
+  assert.equal(variant.ref_meta.ref_strength, 0.35);
+  const preview = async args => (await actions["lowpoly.prompt_preview"].run(ctx, { kind: "tpose", ...args })).ref_strength;
+  assert.equal(await preview({}), 0.35);
+  assert.equal(await preview({ mode: "from_concept" }), 1);
+  const generate = async args => {
+    await actions["tpose.generate"].run(ctx, args);
+    return strength;
+  };
+  assert.equal(await generate({}), Math.fround(0.35));
+  assert.equal(await preview({ mode: "from_concept" }), 1);
+  assert.equal(await generate({ ref_strength: 1 }), 1);
+  assert.equal(await generate({}), 1);
+  assert.equal(await preview({ ref_strength: 0 }), 0);
+  const { variants, ref_meta } = ctx.project.data();
+  const id = variant.active_variant;
+  ctx.project.setData({
+    variants: { ...variants, [id]: { ...variants[id], ref_strengths: undefined } },
+    ref_meta: { ...ref_meta, ref_strength: 1 },
+  });
+  assert.equal(await preview({}), 1);
+  const garment = await actions["outfits.create"].run(ctx, { name: "Coat", outfit_kind: "garment" });
+  assert.equal(garment.ref_meta.ref_strength, 1);
+});
+
 test("tpose.garment_inpaint inpaints over base T-pose and strips unchanged base character pixels", async () => {
   const ctx = await makeMockCtx({
     owner: "lowpoly",

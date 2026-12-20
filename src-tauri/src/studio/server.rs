@@ -603,6 +603,23 @@ fn validate_open_url(raw: &str) -> Result<String, String> {
     Ok(url.to_string())
 }
 
+fn should_open_keyboard(deck: bool, enabled: bool, no_open: bool) -> bool {
+    deck && enabled && !no_open
+}
+
+async fn api_open_steam_keyboard() -> StatusCode {
+    if should_open_keyboard(
+        super::settings::is_steam_deck(),
+        super::kernel_host::steam_keyboard_enabled(),
+        no_open_env(),
+    ) {
+        tokio::task::spawn_blocking(|| {
+            let _ = Command::new("steam").args(["-if-running", "steam://open/keyboard"]).status();
+        });
+    }
+    StatusCode::NO_CONTENT
+}
+
 async fn api_open_url(Json(req): Json<OpenUrlReq>) -> Response {
     let url = match validate_open_url(&req.url) {
         Ok(u) => u,
@@ -749,6 +766,7 @@ pub fn build_routes(state: StudioState) -> Router {
         .route("/api/lite/progress/preview", get(api_progress_preview))
         .route("/api/open-folder", post(api_open_folder))
         .route("/api/open-url", post(api_open_url))
+        .route("/api/open-steam-keyboard", post(api_open_steam_keyboard))
         .route("/api/about/licenses", get(api_about_licenses));
     let router = router
         .route_layer(middleware::from_fn(enginelog::record_matched_route))
@@ -1009,6 +1027,14 @@ mod tests {
         assert_eq!(resp.status().as_u16(), 400, "{:?}", resp.text().await);
         server.abort();
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn steam_keyboard_requires_deck_setting_and_external_opening() {
+        assert!(should_open_keyboard(true, true, false));
+        assert!(!should_open_keyboard(false, true, false));
+        assert!(!should_open_keyboard(true, false, false));
+        assert!(!should_open_keyboard(true, true, true));
     }
 
     #[test]

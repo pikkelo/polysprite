@@ -1437,6 +1437,27 @@ function initModelsSetupModal() {
     if (b) settingsSaveQuality(b.dataset.quality);
   });
   settingsLoadQuality();
+  const keyboard = $("settings-steam-keyboard");
+  async function syncKeyboard() {
+    try {
+      const { settings } = await api("/settings");
+      keyboard.closest(".settings-row").hidden = typeof settings.steam_keyboard !== "boolean";
+      keyboard.checked = settings.steam_keyboard === true;
+    } catch (_) {}
+  }
+  liveSyncOn("hello", syncKeyboard);
+  liveSyncOn("settings", syncKeyboard);
+  keyboard.addEventListener("change", async () => {
+    keyboard.disabled = true;
+    try {
+      await api("/settings", { method: "POST", body: JSON.stringify({ steam_keyboard: keyboard.checked }) });
+    } catch (err) {
+      keyboard.checked = !keyboard.checked;
+      toast(err.message, true);
+    } finally {
+      keyboard.disabled = false;
+    }
+  });
   $("settings-opt-celebrate")?.addEventListener("change", (e) => {
     try {
       localStorage.setItem("polysprite.celebrate", e.target.checked ? "1" : "0");

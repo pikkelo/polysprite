@@ -1045,6 +1045,9 @@
   }
 
   const EVENTS = {
+    openSteamKeyboard(rec) {
+      if (document.activeElement === rec.iframe && navigator.userActivation.isActive) window.psHost.openSteamKeyboard();
+    },
     log(rec, m) {
       fetch("/api/lite/plugins/log", {
         method: "POST",

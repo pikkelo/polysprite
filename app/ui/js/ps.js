@@ -26,6 +26,13 @@
 
   const ui = window.PsUi;
 
+  function openSteamKeyboard() {
+    if ($("settings-steam-keyboard").checked) {
+      fetch("/api/open-steam-keyboard", { method: "POST" }).catch(() => {});
+    }
+  }
+  window.psOnTextClick(openSteamKeyboard);
+
   // ---------------------------------------------------------------- calls and state
 
   function actionRoute(id) {
@@ -1008,6 +1015,7 @@
   });
 
   window.psHost = Object.freeze({
+    openSteamKeyboard,
     mountTool,
     unmountTool,
     selectTool,

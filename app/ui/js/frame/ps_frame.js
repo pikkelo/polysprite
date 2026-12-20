@@ -117,6 +117,7 @@
   function send(ev, data, transfer) {
     post({ ...(data || {}), t: "ev", ev }, transfer);
   }
+  window.psOnTextClick(() => send("openSteamKeyboard"));
   const toastActions = new Map();
   let toastActionSeq = 0;
   function toastMessage(text, isError, { action } = {}) {

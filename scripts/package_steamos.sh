@@ -27,18 +27,7 @@ fi
 mkdir -p "$OUT/docs" "$OUT/runtime"
 cp "$BIN" "$OUT/polysprite.bin"
 chmod +x "$OUT/polysprite.bin"
-cat > "$OUT/polysprite" <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-DIR="$(cd "$(dirname "$0")" && pwd)"
-if [ -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]; then
-  export GTK_IM_MODULE=simple
-  export XMODIFIERS=""
-else
-  export XMODIFIERS=""
-fi
-exec "$DIR/polysprite.bin" --ozone-platform=x11 "$@"
-EOF
+cp "$REPO/scripts/launch_steamos.sh" "$OUT/polysprite"
 chmod +x "$OUT/polysprite"
 
 git -C "$REPO" ls-files -z -- app plugins LICENSES |

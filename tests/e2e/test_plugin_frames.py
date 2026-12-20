@@ -130,6 +130,77 @@ class FramesTest(E2ETest):
         return self.editor_js(f"directExtensions.get('{CARD}').host.getBoundingClientRect().height")
 
 
+class SteamKeyboard(FramesTest):
+    def test_only_text_clicks_ask_for_the_keyboard_on_a_deck(self):
+        engine = Suite.engine
+        route = "/api/open-steam-keyboard"
+
+        def count():
+            return self.requests.count(("POST", Suite.base() + route))
+
+        def fields(page):
+            page.evaluate("""() => {
+                const box = document.createElement("div");
+                box.popover = "manual";
+                box.style.inset = "auto auto 0 0";
+                box.innerHTML = '<textarea id="typing"></textarea><input type="range"><button>Click</button>';
+                document.body.append(box);
+                box.showPopover();
+            }""")
+            return page.locator("#typing")
+
+        def general():
+            self.page.click("#btn-open-models")
+            self.page.click("#settings-tab-general")
+            return self.page.locator("#settings-steam-keyboard")
+
+        self.assertTrue(general().is_hidden())
+        self.page.click("#btn-close-models")
+        fields(self.page).click()
+        self.assertEqual(count(), 0)
+
+        previous = engine.extra_env
+
+        def restore():
+            engine.extra_env = previous
+            engine.restart()
+
+        self.context.close()
+        self.addCleanup(restore)
+        engine.extra_env = {**previous, "POLYSPRITE_STEAM_DECK": "1"}
+        engine.restart()
+        self.reload_app()
+        text = fields(self.page)
+        self.wait_js("document.getElementById('settings-steam-keyboard').checked")
+        text.focus()
+        self.page.locator("#typing + input").click()
+        self.page.locator("#typing ~ button").click()
+        self.assertEqual(count(), 0)
+        with self.page.expect_response("**" + route) as opened:
+            text.click()
+        self.assertTrue(opened.value.ok)
+        self.assertEqual(count(), 1)
+        self.js("() => { ps.navigate('probe_view'); }")
+        field = fields(self.frame(VIEW))
+        with self.page.expect_response("**" + route):
+            field.click()
+        self.assertEqual(count(), 2)
+
+        def toggle():
+            keyboard = general()
+            self.shot("steam-keyboard-on.png" if keyboard.is_checked() else "steam-keyboard-off.png")
+            with self.page.expect_response(lambda r: r.url.endswith("/api/lite/settings") and r.request.method == "POST") as saved:
+                keyboard.click()
+            self.assertTrue(saved.value.ok)
+            self.page.click("#btn-close-models")
+
+        toggle()
+        text.click()
+        field.click()
+        toggle()
+        self.assertEqual(count(), 2)
+
+
 class FrameSandbox(FramesTest):
     needs_mesh = True
 

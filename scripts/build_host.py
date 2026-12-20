@@ -48,15 +48,6 @@ SD_WRAPPERS = ("src/model/integrations/polysprite_paint.cpp", "src/model/integra
 # Vulkan driver (RADV on a Steam Deck) is the one used.
 CEF_FILES = ("libcef.so", "icudtl.dat", "resources.pak", "chrome_100_percent.pak", "chrome_200_percent.pak",
              "v8_context_snapshot.bin", "chrome-sandbox")
-LAUNCHER = """#!/usr/bin/env bash
-set -euo pipefail
-DIR="$(cd "$(dirname "$0")" && pwd)"
-if [ -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]; then
-  export GTK_IM_MODULE=simple
-fi
-export XMODIFIERS=""
-exec "$DIR/polysprite.bin" --ozone-platform=x11 "$@"
-"""
 
 
 def log(message):
@@ -256,7 +247,7 @@ def main(argv=None):
             files = {store.EXE: out / "polysprite.exe", **{name: out / name for name in runtime_dlls.host_files()}}
         else:
             launcher = out / "polysprite.launcher"
-            launcher.write_text(LAUNCHER, encoding="utf-8", newline="\n")
+            shutil.copyfile(ROOT / "scripts/launch_steamos.sh", launcher)
             launcher.chmod(0o755)
             files = {store.EXE: out / "polysprite", "polysprite": launcher, **cef_runtime(out)}
         previous = store.store(ROOT) / "current"

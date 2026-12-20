@@ -21,7 +21,7 @@ import time
 LINUX = sys.platform.startswith("linux")
 # Every tracked or new file under these goes into a host (or decides how it is built).
 NATIVE_INPUTS = ("src-tauri", "third_party/patches", "third_party/sd.cpp", "third_party/skintokens",
-                 "scripts/build_host.py", "scripts/build_skintokens.py", "scripts/native_cache.py",
+                 "scripts/build_host.py", "scripts/launch_steamos.sh", "scripts/build_skintokens.py", "scripts/native_cache.py",
                  "scripts/build_sdcpp.py", "scripts/runtime_dlls.py",
                  "tests/gpu", "app/ui/boot.html", "app/ui/css/startup.css", "app/ui/js/boot.js",
                  "app/ui/js/startup_screen.js", "app/ui/vendor/fonts", "plugins/studio/docs/api.json",

@@ -335,6 +335,11 @@ pub async fn start(state: &StudioState) -> Result<(), String> {
 
     let rt = KernelRuntime::new(cfg, Some(gpu), handle);
     state.vram.register_setting(&rt.settings, &state.settings)?;
+    if super::settings::is_steam_deck() {
+        rt.settings.register_spec(polysprite_studio_kernel::settings::SettingSpec::kernel(
+            "steam_keyboard", "boolean", "Open Steam Keyboard", json!(true), false,
+        )).map_err(|e| e.message)?;
+    }
     rt.plugins.set_log_sink(|owner, message| {
         let line = message.replace(['\r', '\n'], " ");
         enginelog::event(&format!("[{owner}] {line}"), false);
@@ -399,6 +404,10 @@ pub fn preview_job_id() -> Option<String> {
     });
     let id = active.next()?.id;
     active.next().is_none().then_some(id)
+}
+
+pub fn steam_keyboard_enabled() -> bool {
+    RUNTIME.get().and_then(|rt| rt.settings.get("steam_keyboard")) == Some(json!(true))
 }
 
 pub fn projects_dir() -> Option<PathBuf> {

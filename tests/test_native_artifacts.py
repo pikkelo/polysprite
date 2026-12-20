@@ -17,6 +17,15 @@ import native_cache
 import run_tests
 
 
+class LauncherTests(unittest.TestCase):
+    def test_chromium_handles_text_in_both_steam_modes(self):
+        script = Path(__file__).resolve().parents[1] / "scripts/launch_steamos.sh"
+        lines = script.read_text().splitlines()
+        self.assertIn("export GTK_IM_MODULE=simple", lines)
+        self.assertIn('export XMODIFIERS=""', lines)
+        self.assertNotIn("GAMESCOPE", script.read_text())
+
+
 class NativeArtifactsTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

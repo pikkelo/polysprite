@@ -35,6 +35,7 @@ HOST_ROUTES = frozenset({
     ("POST", "/api/lite/projects/export/pick"),
     ("POST", "/api/open-folder"),
     ("POST", "/api/open-url"),
+    ("POST", "/api/open-steam-keyboard"),
     ("GET", "/api/about/licenses"),
 })
 METHOD = r"(?:get|post|put|patch|delete|head|options|trace)"

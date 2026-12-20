@@ -1685,6 +1685,19 @@ function snapArtPixel() {
 }
 snapArtPixel();
 
+function psOnTextClick(open) {
+  document.addEventListener("click", (event) => {
+    if (!event.isTrusted || !event.detail) return;
+    // Extension controls can live inside a shadow root.
+    const field = event.composedPath()[0];
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+      if (field.readOnly || field.matches(":disabled")) return;
+      if (!["textarea", "text", "search", "url", "tel", "email", "password", "number"].includes(field.type)) return;
+    } else if (!field.isContentEditable) return;
+    open();
+  }, true);
+}
+
 // Disable browser native autocomplete popups globally across shell dialogs and plugin iframes.
 function disableNativeAutocomplete(root) {
   const scope = root || (typeof document !== "undefined" ? document : null);

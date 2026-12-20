@@ -576,9 +576,10 @@ function attachInlineZoomPan(
   const st = { scale: 1, tx: 0, ty: 0, dragging: false, moved: false, sx: 0, sy: 0, spaceHeld: false };
 
   // Cutout touch-up state (lazy created on demand)
+  const defaultTool = "erase_background";
   const cut = {
     active: false,
-    tool: "erase_background", // "erase" | "erase_background" | "restore"
+    tool: defaultTool, // "erase" | "erase_background" | "restore"
     size: 5,
     backgroundTol: 95,
     backgroundColor: "#ffffff",
@@ -760,6 +761,7 @@ function attachInlineZoomPan(
       st.ty -= (cut.boxTop - oy) * (st.scale - 1);
     }
     cut.active = false;
+    cut.tool = defaultTool;
     cut.painting = false;
     cut.lastClientX = null;
     cut.lastClientY = null;

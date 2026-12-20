@@ -1,5 +1,5 @@
 // Reference preparation and positioning.
-import { decodeRgba, encodeRgba, f32 as F, imageSize, toWhiteRgb } from "./generate2d.js";
+import { decodeRgba, encodeRgba, f32 as F, imageSize, revealRawRgb, toWhiteRgb } from "./generate2d.js";
 
 const SIZE = 1024;
 const round = x => Math.sign(x) * Math.round(Math.abs(x));
@@ -192,7 +192,7 @@ export function frameSheet(ctx, raw, cut, { pixel, removeBg, prop }) {
   }
   const rgba = decodeRgba(ctx, cut);
   const sil = silhouette(rgba, prop);
-  const rgb = toWhiteRgb(ctx, raw);
+  const rgb = revealRawRgb(ctx, raw);
   if (!sil) {
     return [prop ? resize(ctx, cut, SIZE, SIZE, pixel) : sheet(ctx, null, 0, 0, 0, 0, pixel),
       resize(ctx, rgb, SIZE, SIZE, pixel), null];

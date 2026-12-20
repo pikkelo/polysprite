@@ -7,6 +7,7 @@
 //      exact `diff === 0` -> `alpha = 0`, eliminating diffusion noise halos on untouched
 //      body pixels and preventing pixel-grid phase drift.
 
+import { preserveHiddenRgb } from "../shared-2d/generate2d.js";
 import { imageSize } from "./items.js";
 
 export function fitNearest(ctx, blob, width, height) {
@@ -128,13 +129,13 @@ export function extractDiffLayer1x(
     cutoutBlob = null,
   },
 ) {
-  const gen1xBlob = quantizeToBaseGrid1x(ctx, generatedBlob, {
+  const gen1xBlob = preserveHiddenRgb(ctx, generatedBlob, quantizeToBaseGrid1x(ctx, generatedBlob, {
     gridW,
     gridH,
     paletteKw,
     postCfg,
     cutout: cutoutBlob,
-  });
+  }));
   const stack1xBlob = fitNearest(ctx, visibleStack1xBlob, gridW, gridH);
   const maskFit = maskBlob ? fitNearest(ctx, maskBlob, gridW, gridH) : null;
 
@@ -147,18 +148,20 @@ export function extractDiffLayer1x(
     const diffRgb = gen.get(":, :, 0:3").ne(stack.get(":, :, 0:3")).any({ axis: -1 });
     const diffAlpha = genAlpha.ne(stackAlpha);
     let keep = diffRgb.or(diffAlpha).and(genAlpha.gt(0));
-    let erased = stackAlpha.gt(0).and(genAlpha.eq(0));
+    let hidden = genAlpha.eq(0);
+    let erased = stackAlpha.gt(0).and(hidden);
 
     if (maskFit) {
       const m = nd.fromImage(maskFit);
       const rawMask = m.get(":, :, 0").gt(127).or(m.get(":, :, 1").gt(127)).or(m.get(":, :, 2").gt(127));
       const dilated = dilateMaskNd(nd, rawMask, dilateRadius);
       keep = keep.and(dilated);
+      hidden = hidden.and(dilated);
       erased = erased.and(rawMask);
     }
 
     const out = gen.copy();
-    out.set(keep.not(), 0);
+    out.set(keep.or(hidden).not(), 0);
 
     const erasedPixels = Number(erased.countNonzero());
     let eraseBlob = null;

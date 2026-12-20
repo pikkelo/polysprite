@@ -629,6 +629,38 @@ class PictureModeRedraw(EditModelBase):
                 self.assertEqual(im.getpixel((w // 2, h // 4))[:3], (255, 0, 0), "the area")
                 self.assertEqual(im.getpixel((w // 4, h * 3 // 4)), before.getpixel((w // 4, h * 3 // 4)), "the rest")
 
+    def test_restore_reads_generated_colours_under_transparency(self):
+        from io import BytesIO
+
+        hidden = (180, 30, 90)
+        figure = Image.new("RGBA", (176, 176), (*hidden, 0))
+        figure.paste((200, 150, 60, 255), (70, 12, 101, 161))
+
+        def check(target):
+            layers = api("/api/plugins/concept/cutout/layers?target=" + target)
+            cut, raw = [Image.open(BytesIO(base64.b64decode(layers[key]))).convert("RGBA")
+                        for key in ("cutout_b64", "raw_b64")]
+            point = (cut.width // 4, cut.height // 2)
+            self.assertEqual(cut.getpixel(point), (*hidden, 0))
+            self.assertEqual(raw.getpixel(point), (*hidden, 255))
+
+        self.worker.queue("/anima/generate", image=figure)
+        result = api("/api/plugins/concept/concept/generate", {
+            "lora_file": "loras/pixel_art.safetensors", "post_cfg": {"grid_mode": "fixed", "target_px": 64, "remove_bg": True}})
+        check("concept&id=" + result["concept_result_id"])
+        self.worker.queue("/anima/generate", image=figure)
+        api("/api/plugins/lowpoly/tpose/generate", {"use_pixel_lora": True})
+        check("outfit")
+        for group in api("/api/plugins/sprite/state")["groups"]:
+            if group["mode"] not in ("sprites", "layers"):
+                continue
+            self.worker.queue("/anima/generate", image=figure)
+            item = api("/api/plugins/sprite/generate", {
+                "group_id": group["id"], "source_concept_id": "main", "prompt": "coat", "remove_bg": True,
+                "use_pixel_lora": True})["generated"][0]
+            raw = Image.open(BytesIO(api(item["restore_url"]))).convert("RGBA")
+            self.assertEqual(raw.getpixel((raw.width // 4, raw.height // 2)), (*hidden, 255))
+
     def test_pixel_art_tpose_is_edited_at_its_own_pixels(self):
         figure = Image.new("RGBA", (176, 176), (0, 0, 0, 0))
         figure.paste((60, 90, 160, 255), (14, 44, 161, 57))

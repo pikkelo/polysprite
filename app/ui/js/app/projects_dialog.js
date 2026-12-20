@@ -15,7 +15,7 @@
 
 const projectsDlg = {
   list: [], folders: [], root: "", cur: "", sel: [], anchor: null, exp: new Set(), view: "grid", versions: null,
-  filter: "all", sort: "recent", q: "", renaming: null, shownFor: null, initDone: false, loaded: false,
+  filter: "all", sort: "recent", q: "", renaming: null, shownFor: null, initDone: false, loaded: false, loadError: "",
 };
 
 /* ---- paths and lookups ----------------------------------------------------------------------------- */
@@ -496,6 +496,10 @@ function renderProjectsTree() {
 function renderProjectsGrid() {
   const d = projectsDlg;
   const grid = $("projects-grid");
+  if (!d.loaded) {
+    grid.replaceChildren(pfEl("div", "projects-none", d.loadError || "Loading…"));
+    return;
+  }
   const searching = projectsSearching();
   const folders = pfFoldersShown();
   const rows = projectsShown();
@@ -539,7 +543,7 @@ function renderProjectsHead() {
     b.classList.toggle("active", on);
     b.setAttribute("aria-pressed", String(on));
     const cnt = b.querySelector(".projects-count");
-    if (cnt) cnt.textContent = String(counts[b.dataset.filter] || 0);
+    if (cnt) cnt.textContent = projectsDlg.loaded ? String(counts[b.dataset.filter] || 0) : "";
   });
   document.querySelectorAll("#projects-sort [data-sort]").forEach((b) => {
     const on = b.dataset.sort === projectsDlg.sort;
@@ -1829,7 +1833,8 @@ async function pfLoad({ light = false } = {}) {
     projectsDlg.loaded = true;
     return true;
   } catch (err) {
-    toast(err.message, true);
+    if (!projectsDlg.loaded && projectsModalOpen()) projectsDlg.loadError = err.message;
+    else toast(err.message, true);
     return false;
   }
 }
@@ -1846,10 +1851,8 @@ async function refreshProjectsDialog() {
   const d = projectsDlg;
   const beforeData = JSON.stringify([d.list, d.folders]);
   const beforeCur = d.cur;
-  if (!(await pfLoad())) {
-    d.list = [];
-    d.folders = [];
-  }
+  const wasLoaded = d.loaded;
+  await pfLoad();
   await pfReleased;
   while (d.cur && !pfFolder(d.cur)) d.cur = pfParent(d.cur); // gone (deleted or moved elsewhere): its folder
   const prevSelLen = d.sel.length;
@@ -1857,7 +1860,7 @@ async function refreshProjectsDialog() {
   const hadRenaming = !!d.renaming;
   if (d.renaming && !pfExists(d.renaming.key)) d.renaming = null;
   if (d.view === "grid" && projectsModalOpen()) {
-    const changed = JSON.stringify([d.list, d.folders]) !== beforeData
+    const changed = !wasLoaded || JSON.stringify([d.list, d.folders]) !== beforeData
       || d.cur !== beforeCur || d.sel.length !== prevSelLen || (hadRenaming && !d.renaming);
     if (changed) renderProjectsDialog();
   }
@@ -1893,6 +1896,7 @@ async function openProjectsModal(select = null, folder = null) {
   }
   d.anchor = d.sel[0] || null;
   d.shownFor = open;
+  d.loadError = "";
   pfExpandTo(d.cur);
   // the last list shows until the new one comes: its OPEN mark follows the project open now, or a quick
   // double-click on the project opened before this one would only close the dialog

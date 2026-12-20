@@ -217,17 +217,18 @@ export function preserveHiddenRgb(ctx, rgbSource, result) {
   if (typeof ctx.kernels?.image_decode_rgba_nd !== "function" || typeof ctx.kernels?.image_encode_rgba_nd !== "function") return result;
   if (!ctx.kernels.image_info({ image: result }).has_alpha) return result;
   const dst = decodeRgba(ctx, result);
-  const src = decodeRgba(ctx, rgbSource);
-  if (dst.width !== src.width || dst.height !== src.height) return result;
+  const { width, height } = dst;
+  const [w, h] = imageSize(ctx, rgbSource);
+  // The pixel grid can resize the picture and replace transparent pixels with a matte.
+  const src = decodeRgba(ctx, w === width && h === height ? rgbSource
+    : ctx.kernels.image_resize({ image: rgbSource, width, height, filter: "nearest" }).blob);
   let changed = false;
   for (let i = 0; i < dst.data.length; i += 4) {
-    if (dst.data[i + 3] === 0 && dst.data[i] === 0 && dst.data[i + 1] === 0 && dst.data[i + 2] === 0) {
-      if (src.data[i] !== 0 || src.data[i + 1] !== 0 || src.data[i + 2] !== 0) {
-        dst.data[i] = src.data[i];
-        dst.data[i + 1] = src.data[i + 1];
-        dst.data[i + 2] = src.data[i + 2];
-        changed = true;
-      }
+    if (dst.data[i + 3] !== 0) continue;
+    for (let j = i; j < i + 3; j++) {
+      if (dst.data[j] === src.data[j]) continue;
+      dst.data[j] = src.data[j];
+      changed = true;
     }
   }
   return changed ? encodeRgba(ctx, dst) : result;

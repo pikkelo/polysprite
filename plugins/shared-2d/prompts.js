@@ -565,7 +565,7 @@ export function stripTags(text, dropNorm) {
 
 export function composeTposePrompt(base, kind, character, swap, useIdentity, outfit = {}) {
   const clothes = outfit.outfit_prompt?.trim();
-  const remove = swap && outfit.outfit_negative?.trim();
+  const remove = outfit.outfit_negative?.trim();
   if (remove) {
     base = stripNegativeTags(base, remove);
     character = { ...character, appearance_tags: stripNegativeTags(character?.appearance_tags, remove) };

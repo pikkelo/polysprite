@@ -177,7 +177,7 @@ def test_tpose_cloth_swap_stacks_pixel_and_extra_loras(tpose):
     wide.paste(base, ((wide.width - base.width) // 2, 0))
     worker.queue("/anima/generate", image=wide)
     api(studio, "POST", TPOSE, {
-        "variant": "knight", "mode": "cloth_swap", "outfit_prompt": "plate armor",
+        "variant": "knight", "mode": "cloth_swap", "aspect": "4:3", "outfit_prompt": "plate armor",
         "use_tpose_lora": True, "swap_lora_3d_strength": 0.9, "use_pixel_lora": True,
         "extra_lora_file": SOFT_ANIME, "extra_lora_strength": 0.4,
     })

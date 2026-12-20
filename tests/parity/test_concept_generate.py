@@ -149,7 +149,7 @@ class ConceptPortTest(ContractTestBase):
         if cut is not None:
             if (body.get("post_cfg") or {}).get("remove_bg") is False:
                 self.assertTrue((run["concept"][...,3] == 255).all(), "background removal stays off in the rendered image")
-                self.assertTrue((cut[...,3] == 0).any(), "the automatic cutout remains available for editing")
+                self.assertTrue((cut[...,3] == 255).all(), "Cut Out opens the picture as it is")
             else:
                 self.assertTrue((cut[...,3] == 0).any() and (cut[...,3] > 0).any())
         return run

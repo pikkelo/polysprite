@@ -218,6 +218,8 @@ set(GGML_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GGML_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(GGML_VULKAN {"OFF" if metal else "ON"} CACHE BOOL "" FORCE)
 set(GGML_METAL {"ON" if metal else "OFF"} CACHE BOOL "" FORCE)
+# ggml builds its shader tool in a nested project; a short folder keeps it inside Windows' 260-character paths.
+set_property(DIRECTORY PROPERTY EP_PREFIX "${{CMAKE_BINARY_DIR}}/ep")
 add_subdirectory("{ggml.as_posix()}" ggml EXCLUDE_FROM_ALL)
 include(FetchContent)
 set(JSON_BuildTests OFF CACHE BOOL "" FORCE)

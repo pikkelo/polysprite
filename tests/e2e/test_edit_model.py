@@ -663,7 +663,7 @@ class PictureModeRedraw(EditModelBase):
 
     def test_tpose_build_sliders(self):
         self.goto_3d()
-        self.editor_js("() => setStageCardCollapsed($('card-step-tpose'), false)")
+        self.open_stage_card("card-step-tpose")
         card = self.editor.locator("#tpose-build")
         card.locator(".ssl-right").click()
         card.locator(".ssl-add").click()
@@ -688,8 +688,8 @@ class PictureModeRedraw(EditModelBase):
         self.wait_editor("uiState.activeOutfit !== 'default' && !uiState.busy")
         self.page.screenshot(path=f"{ARTIFACTS_DIR}/variant.png")
         self.editor.click('.outfit-card[data-outfit-id="default"]')
-        self.wait_editor("uiState.activeOutfit === 'default' && !uiState.busy")
-        self.editor_js("() => setStageCardCollapsed($('card-step-tpose'), false)")
+        self.wait_editor("uiState.activeOutfit === 'default' && psPipelineSteps() && !uiState.busy")
+        self.open_stage_card("card-step-tpose")
         card = self.editor.locator("#tpose-build")
         self.assertEqual(card.locator(".ssl-range").last.input_value(), "-0.5")
         card.locator(".ssl-reset").click()

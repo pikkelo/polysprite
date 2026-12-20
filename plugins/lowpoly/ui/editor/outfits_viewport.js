@@ -189,48 +189,45 @@ function renderOutfitSelectors() {
       const acts = document.createElement("span");
       acts.className = "outfit-card-acts";
 
-      if (!isActive && outfitHasAnyMesh(o)) {
-        const isShown = o.id === "default" ? !!uiState.ghostEnabled : !!uiState.layeredOutfits?.has(o.id);
-        const eyeBtn = document.createElement("button");
-        eyeBtn.type = "button";
-        eyeBtn.className = "ghost outfit-card-eye" + (isShown ? " on" : "");
-        eyeBtn.dataset.outfitEye = o.id;
-        eyeBtn.setAttribute("aria-pressed", String(isShown));
-        eyeBtn.title = isShown ? "Hide in view" : "Wear together in view";
+      function cardAction(label, icon, style, run) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "ghost " + style;
+        button.title = label;
+        button.setAttribute("aria-label", label);
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("class", "ps-ico");
         svg.setAttribute("aria-hidden", "true");
         const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-        use.setAttribute("href", isShown ? "#ps-icon-eye" : "#ps-icon-eye-off");
+        use.setAttribute("href", "#ps-icon-" + icon);
         svg.appendChild(use);
-        eyeBtn.appendChild(svg);
-        eyeBtn.onclick = (e) => {
+        button.appendChild(svg);
+        button.onclick = (e) => {
           e.stopPropagation();
-          toggleOutfitEye(o.id);
+          run(o.id);
         };
-        acts.appendChild(eyeBtn);
+        acts.appendChild(button);
+        return button;
       }
 
+      if (!isActive && outfitHasAnyMesh(o)) {
+        const isShown = o.id === "default" ? !!uiState.ghostEnabled : !!uiState.layeredOutfits?.has(o.id);
+        const eyeBtn = cardAction(isShown ? "Hide in view" : "Wear together in view",
+          isShown ? "eye" : "eye-off", "outfit-card-eye", toggleOutfitEye);
+        eyeBtn.classList.toggle("on", isShown);
+        eyeBtn.dataset.outfitEye = o.id;
+        eyeBtn.setAttribute("aria-pressed", String(isShown));
+      }
       if (o.id !== "default") {
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "ghost outfit-card-del";
-        delBtn.title = "Delete outfit";
-        delBtn.setAttribute("aria-label", "Delete outfit");
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("class", "ps-ico");
-        svg.setAttribute("aria-hidden", "true");
-        const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-        use.setAttribute("href", "#ps-icon-trash");
-        svg.appendChild(use);
-        delBtn.appendChild(svg);
-        delBtn.dataset.lockBusy = "";
-        delBtn.disabled = !!uiState.busy;
-        delBtn.onclick = (e) => {
-          e.stopPropagation();
-          deleteOutfit(o.id);
-        };
-        acts.appendChild(delBtn);
+        const actions = [];
+        if (uiState.kind === "character" && o.outfit_kind !== "garment") {
+          actions.push(cardAction("Make Default", "crown", "outfit-card-eye", makeDefaultOutfit));
+        }
+        actions.push(cardAction("Delete outfit", "trash", "outfit-card-del", deleteOutfit));
+        for (const button of actions) {
+          button.dataset.lockBusy = "";
+          button.disabled = !!uiState.busy;
+        }
       }
       if (acts.childElementCount) head.appendChild(acts);
 
@@ -464,8 +461,7 @@ function clearSelectingOutfitCards() {
 async function createNewOutfitQuick(kind = "full") {
   if (uiState.busy) return;
   const isGarment = kind === "garment";
-  const nextNum = (uiState.outfits || []).length + 1;
-  const name = isGarment ? `Garment ${nextNum}` : `Variant ${nextNum}`;
+  const name = isGarment ? `Garment ${uiState.outfits.length + 1}` : uiState.nextVariantName;
   if (!(await confirmMeshReplace("Switching to a new outfit", { switchingOutfits: true }))) return;
   if (isGarment) {
     const baseObj = getBaseOutfitObj();
@@ -570,6 +566,33 @@ async function selectOutfit(outfitId) {
       _selectingOutfitId = null;
       clearSelectingOutfitCards();
     }
+  }
+}
+
+async function makeDefaultOutfit(variant) {
+  if (uiState.busy || _selectingOutfitId) return;
+  if (uiState.outfits.some(o => o.outfit_kind === "garment") &&
+      await ps.preferences.get("skipMakeDefault").catch(() => null) !== "1") {
+    const pick = await askChoice({
+      title: "Change the Default Outfit?",
+      message: ["Garments still fit the old body. Check them with Clear Body and re-apply Match Base."],
+      choices: [CHOICE_CANCEL, { id: "swap", label: "Make Default", primary: true }],
+    });
+    if (pick !== "swap") return;
+  }
+  if (!(await confirmMeshReplace("Changing the Default Outfit", { switchingOutfits: true }))) return;
+  closeMultiviewPreview();
+  if (uiState.busy) return;
+  setBusy(true, "Changing the Default Outfit…");
+  try {
+    if (_pendingOutfitMetaSave) await _pendingOutfitMetaSave;
+    const st = await ps.call("outfits.make_default", { variant });
+    uiState.activeMeshStage = null;
+    await applySessionSnapshot(st);
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    setBusy(false);
   }
 }
 

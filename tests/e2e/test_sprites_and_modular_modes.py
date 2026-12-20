@@ -135,14 +135,14 @@ class UnifiedSpritesWorkbench(E2ETest):
         hat = sf.locator(".xs-tile", has_text="Travel Hat")
         hat.click()
         eye = hat.locator(".xs-tb-corner")
-        self.wait_until(lambda: self._picture(sf).startswith("data:"), 10, "The outfit is drawn over its base")
-        dressed = self._picture(sf)
+        self.wait_until(lambda: self._outfit(sf), 10, "The stage shows the worn outfit from the group thumbnail")
+        dressed = self._outfit(sf)
         eye.click()
-        self.wait_until(lambda: self._picture(sf) not in ("", dressed), 10, "taken off: the picture is without it")
+        self.wait_until(lambda: self._outfit(sf) not in ("", dressed), 10, "taken off: the picture is without it")
         sf.locator(".xs-tile", has_text="New Piece").click()
         self.assertTrue(hat.evaluate("el => el.classList.contains('off')"))
         eye.click()
-        self.wait_until(lambda: self._picture(sf) == dressed, 10, "worn again: the whole outfit is back")
+        self.wait_until(lambda: self._outfit(sf) == dressed, 10, "worn again: the whole outfit is back")
 
         # 3. Scenes group: Shape and Megapixels as on Concept
         self.open_tab(sf, "Scenes")
@@ -241,12 +241,12 @@ class UnifiedSpritesWorkbench(E2ETest):
         self.page.keyboard.press("Escape")
 
         # The palette row switches to a Classic palette with swatches, and back to the concept's
-        row = sf.locator(".sp-sidebar .ppal-btn:not(.sp-from)")
+        row = sf.locator(".sp-sidebar button.ppal-btn:not(.sp-from)")
         before = row.inner_text()
         row.click()
         sf.locator('.ppal .ppal-li[data-key^="classic:"]').first.click()
         self.wait_until(
-            lambda: sf.evaluate("document.querySelectorAll('.sp-sidebar .ppal-btn:not(.sp-from) .ppal-sws i').length >= 2"),
+            lambda: row.locator(".ppal-sws i").count() >= 2,
             10,
             "Picked palette shows its swatches",
         )
@@ -277,24 +277,35 @@ class UnifiedSpritesWorkbench(E2ETest):
         self.click_mode("sprites")
         sf = self.sprites_frame()
         self.open_tab(sf, "Outfits")
-        self.wait_until(lambda: self._picture(sf).startswith("data:"), 10, "Outfit drawn over its base")
-        before = self._picture(sf)
+        self.wait_until(lambda: self._outfit(sf), 10, "Outfit drawn over its base")
+        before = self._outfit(sf)
 
         api("/api/plugins/sprite/sources/upload", {"image_b64": _solid_b64((0, 0, 255))})
         sf.locator(".sp-from").click()
         sf.locator('.sp-sources[aria-label="Uploads"] .xs-pk').click()
         self.wait_until(
-            lambda: self._picture(sf) not in ("", before),
+            lambda: self._outfit(sf) not in ("", before),
             10,
             "Base shows the chosen source",
         )
 
         sf.get_by_role("button", name="Undo").click()
         self.wait_until(
-            lambda: self._picture(sf) == before,
+            lambda: self._outfit(sf) == before,
             10,
             "Undo brings the previous base back",
         )
+
+    def _outfit(self, sf):
+        return sf.evaluate("""() => {
+            const img = document.querySelector('.xs-frame > img:not(.xs-cmp-img)');
+            if (!img?.naturalWidth || !img.complete || img.src !== document.querySelector('.sp-group.sel img')?.src) return '';
+            const canvas = document.createElement('canvas');
+            canvas.width = img.naturalWidth;
+            canvas.height = img.naturalHeight;
+            canvas.getContext('2d').drawImage(img, 0, 0);
+            return canvas.toDataURL();
+        }""")
 
     def _picture(self, sf):
         """The picked result's picture: a saved one's blob, or what the page draws from its parts."""
@@ -543,6 +554,54 @@ class SpriteLooks(E2ETest):
         self.assertTrue(sf.locator(".stage-action", has_text="Reroll").is_visible())
         return sf
 
+    def test_cut_out_underneath(self):
+        sf = self._pending_piece()
+        sf.locator('.xs-tool[data-tool="cut"]').click()
+        canvas = sf.locator(".cutout-edit-canvas")
+        canvas.wait_for()
+
+        def check_alpha(expected):
+            alpha = """img => {
+                if (img instanceof HTMLCanvasElement)
+                    return img.getContext('2d').getImageData(img.width / 4, img.height / 4, 1, 1).data[3];
+                if (!img.complete || !img.naturalWidth) return;
+                const ctx = document.createElement('canvas').getContext('2d');
+                ctx.drawImage(img, -img.naturalWidth / 4, -img.naturalHeight / 4);
+                return ctx.getImageData(0, 0, 1, 1).data[3];
+            }"""
+            stage = sf.locator(".xs-frame > .cutout-edit-canvas, .xs-frame:not(.is-cutout-open) > img:not(.xs-cmp-img)")
+            self.wait_until(lambda: stage.evaluate(alpha) == expected, 20, f"outfit alpha {expected}")
+
+        box = canvas.bounding_box()
+        point = {"x": box["width"] / 4, "y": box["height"] / 4}
+        check_alpha(255)
+        sf.get_by_role("button", name="Underneath").click()
+        self.assertTrue(sf.locator('[data-cut-tool="erase_background"]').is_disabled())
+        canvas.click(position=point)
+        check_alpha(0)
+        self.wait_until(lambda: sf.locator(".edit-pending").text_content() == "2 changes", 10, "mask stroke")
+        sf.locator(".xs-apply").click()
+        piece = sf.locator(".xs-tile", has_text="red scarf")
+        piece.wait_for()
+        piece.click()
+        check_alpha(0)
+        eye = piece.locator(".xs-tb-corner")
+        eye.click()
+        check_alpha(255)
+        eye.click()
+        check_alpha(0)
+        self.page.keyboard.press("Control+z")
+        check_alpha(255)
+        self.page.keyboard.press("Control+z")
+        check_alpha(0)
+        sf.locator('.xs-tool[data-tool="cut"]').click()
+        sf.get_by_role("button", name="Underneath").click()
+        sf.locator('[data-cut-tool="restore"]').click()
+        canvas.click(position=point)
+        check_alpha(255)
+        self.page.keyboard.press("Control+z")
+        check_alpha(0)
+
     def test_outfit_seed_lock(self):
         sf = self._pending_piece()
         seed = self.worker.requests("/anima/generate")[-1]["seed"]
@@ -592,6 +651,7 @@ class SpriteLooks(E2ETest):
     def test_sprite_keep_edits(self):
         self.click_mode("sprites")
         sf = self.sprites_frame()
+        sf.get_by_label("Pixel Art", exact=True).check()
         sf.locator('textarea[data-field="Describe"]').fill("hero")
         self.worker.queue("/anima/generate", image=Image.open(fixture("concept.png")).convert("RGBA"))
         sf.locator(".stage-action", has_text="Generate").click()
@@ -658,12 +718,15 @@ class SpriteLooks(E2ETest):
             self.wait_until(lambda: sf.locator(".xs-tile").count() == count + 1, 30, "the sprite is made")
             return self.worker.requests("/anima/generate")[-1]
 
+        pixel = sf.get_by_label("Pixel Art", exact=True)
+        pixel.check()
         describe.fill("sword")
         sf.locator(".sp-more summary").click()
         self.wait_until(lambda: "pixel art" in auto.input_value(), 10, "the tags the settings add")
         self.assertIn("sticker border", avoid.input_value())
-        sf.locator(".sp-checks label", has_text="Pixel Art").click()
+        pixel.uncheck()
         self.wait_until(lambda: "pixel art" not in auto.input_value(), 10, "they follow the settings")
+        pixel.check()
         auto.fill("green background")
         sent = make()
         self.assertTrue(sent["prompt"].startswith("green background, "), sent["prompt"])
@@ -672,10 +735,12 @@ class SpriteLooks(E2ETest):
 
         sf.locator("#btn-reset-sp-auto-tags").click()
         self.wait_until(lambda: "grey background" in auto.input_value(), 10, "reset: the settings' tags again")
+        pixel.uncheck()
         describe.fill("potion")
         sf.locator(".xs-tile.sel .xs-tb-menu").click()
         sf.locator(".xs-tmenu-item", has_text="Use its settings").click()
         self.wait_until(lambda: describe.input_value() == "sword" and auto.input_value() == "green background", 10, "the card holds what it was made with")
+        self.assertTrue(pixel.is_checked())
         sf.locator(".xs-tile.sel .xs-tb-menu").click()
         sf.locator(".xs-tmenu-item", has_text="Reuse Its Seed").click()
         again = make()

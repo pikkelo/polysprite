@@ -1175,6 +1175,7 @@ function attachInlineZoomPan(
         });
         if (cut.underneath && cut.tool === "erase_background") cut.tool = "erase";
       }
+      if (pendingMode) cut.barEl.querySelector("[data-cut-remove]").disabled = cut.underneath;
       cut.barEl.querySelectorAll("[data-cut-tool]").forEach((b) => {
         if (b.dataset.cutTool === "erase_background") b.disabled = cut.underneath;
         b.classList.toggle("active", b.dataset.cutTool === cut.tool);
@@ -1259,6 +1260,7 @@ function attachInlineZoomPan(
       const barEl = document.createElement("div");
       barEl.className = "inline-cutout-bar" + (extBarHost ? " docked" : "");
       barEl.innerHTML = pendingMode ? `
+        <button type="button" class="hud-btn" data-cut-remove>Remove Background</button>
         <span class="xs-seg" role="group" aria-label="Brush">
           <button type="button" class="hud-btn" data-cut-tool="erase_background" title="Erase the background color where you drag">Background</button>
           <button type="button" class="hud-btn" data-cut-tool="erase" title="Erase where you drag">Erase</button>
@@ -1300,6 +1302,25 @@ function attachInlineZoomPan(
       ["pointerdown", "click", "dblclick"].forEach((ev) => {
         barEl.addEventListener(ev, (e) => e.stopPropagation());
       });
+      if (pendingMode) barEl.querySelector("[data-cut-remove]").onclick = async () => {
+        if (uiState.busy || cut.underneath || cut.painting) return;
+        const { doc } = cut;
+        const { ver } = doc;
+        const project = uiState.project?.path;
+        const label = "Removing background…";
+        const result = await pictureJob(label, "cutout", async () => {
+          const out = await ps.runJob(label, `${ps.frame.plugin}.remove_background`,
+            { image_b64: pictureDocUrl(doc).split(",")[1] }, { toast: false, rethrow: true, syncState: false });
+          return out.interrupted ? out : loadImageElement(`data:image/png;base64,${out.cutout_b64}`);
+        });
+        if (!result || project !== uiState.project?.path || seq !== cut.openSeq || !canvas.isConnected) return;
+        if (pictureDocs.get(`${doc.target}:${doc.id}`) !== doc || doc.ver !== ver || cut.underneath || cut.painting) return;
+        ctx.clearRect(0, 0, W, H);
+        ctx.drawImage(result, 0, 0);
+        doc.cur.set(ctx.getImageData(0, 0, W, H).data);
+        cut.strokeBox = { x0: 0, y0: 0, x1: W - 1, y1: H - 1 };
+        endStroke();
+      };
       barEl.querySelectorAll("[data-cut-tool]").forEach((b) => {
         b.onclick = () => {
           cut.tool = b.dataset.cutTool;

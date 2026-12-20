@@ -968,6 +968,8 @@ fn unnorm_wan21_latent(z_diff: &[f32], hl: usize, wl: usize) -> Vec<f32> {
 }
 
 pub struct AlphaReq {
+    pub alpha_tae_path: Option<String>,
+    pub pixel_alpha_tae_path: Option<String>,
     pub models: ModelPaths,
     pub adapter_path: String,
     pub width: usize,
@@ -1716,6 +1718,96 @@ pub struct SdEngine {
 // Raw pointer is only mutated under the worker mutex; cancel uses an atomic inside sd.cpp.
 unsafe impl Send for SdEngine {}
 
+fn project_cutout(rgba: &mut [u8], out_w: usize, out_h: usize, pap: &PapifyOpts) -> Result<(), String> {
+    let hw = out_w * out_h;
+    if !pap.palette_rgb.is_empty() {
+        let mut rgb_only = vec![0u8; hw * 3];
+        let mut fg_msk = vec![0.0f32; hw];
+        for p in 0..hw {
+            rgb_only[p * 3] = rgba[p * 4];
+            rgb_only[p * 3 + 1] = rgba[p * 4 + 1];
+            rgb_only[p * 3 + 2] = rgba[p * 4 + 2];
+            fg_msk[p] = if rgba[p * 4 + 3] >= 128 { 1.0 } else { 0.0 };
+        }
+        let mapped = pap_project_rgb(out_h, out_w, &rgb_only, Some(&fg_msk), pap)?;
+        for p in 0..hw {
+            rgba[p * 4] = mapped[p * 3];
+            rgba[p * 4 + 1] = mapped[p * 3 + 1];
+            rgba[p * 4 + 2] = mapped[p * 3 + 2];
+        }
+    }
+    Ok(())
+}
+
+enum AlphaDecoder<'a> {
+    Soft(&'a str),
+    Pixel(&'a str),
+}
+
+fn rgb_guide(rgb: &[u8]) -> Vec<f32> {
+    let n = rgb.len() / 3;
+    let mut guide = vec![0.0; n * 3];
+    for (i, pixel) in rgb.chunks_exact(3).enumerate() {
+        for c in 0..3 {
+            guide[c * n + i] = pixel[c] as f32 / 255.0;
+        }
+    }
+    guide
+}
+
+impl AlphaDecoder<'_> {
+    // The palette probe needs continuous opacity and uses the unquantized pixel guide.
+    fn decode(&self, z: &[f32], guide: &[f32], lw: usize, lh: usize) -> Result<(Vec<f32>, Option<Vec<f32>>), String> {
+        let latent = unnorm_wan21_latent(z, lh, lw);
+        match self {
+            Self::Soft(path) => {
+                let (alpha, clean) = decode_alpha_tae(path, &latent, guide, lh, lw)?;
+                Ok((alpha, Some(clean)))
+            }
+            Self::Pixel(path) => Ok((decode_pixel_alpha_tae(path, &latent, guide, lh, lw)?, None)),
+        }
+    }
+
+    fn finish(&self, z: &[f32], rgb: &[u8], lw: usize, lh: usize) -> Result<Vec<u8>, String> {
+        let (alpha, clean) = self.decode(z, &rgb_guide(rgb), lw, lh)?;
+        let n = alpha.len();
+        let mut rgba = Vec::with_capacity(n * 4);
+        if let Some(clean) = clean {
+            let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+            for (i, &a) in alpha.iter().enumerate() {
+                rgba.extend_from_slice(&[byte(clean[i]), byte(clean[n + i]), byte(clean[2 * n + i]), byte(a)]);
+            }
+        } else {
+            for (pixel, &a) in rgb.chunks_exact(3).zip(&alpha) {
+                rgba.extend_from_slice(pixel);
+                rgba.push(if a >= 0.5 { 255 } else { 0 });
+            }
+            use polysprite_kernels::sprite_cleanup::{clean_sprite_rgba, DEFAULT_HOLE_AREA};
+            clean_sprite_rgba(&mut rgba, lw * 2, lh * 2, Some(&alpha), true, DEFAULT_HOLE_AREA);
+        }
+        Ok(rgba)
+    }
+}
+
+impl Gen2DReq {
+    fn alpha_request(&self, adapter: &str, width: usize, height: usize, rgb: Vec<u8>) -> AlphaReq {
+        AlphaReq {
+            models: self.models.clone(),
+            adapter_path: adapter.to_string(),
+            alpha_tae_path: None,
+            pixel_alpha_tae_path: None,
+            width, height, rgb,
+            steps: self.alpha_steps.max(1),
+            seed: 0,
+        }
+    }
+
+    fn pixel_alpha_decoder(&self) -> Result<AlphaDecoder<'_>, String> {
+        self.pixel_alpha_tae_path.as_deref().filter(|s| !s.is_empty()).map(AlphaDecoder::Pixel)
+            .ok_or_else(|| "Pixel Alpha decoder (`pixel_alpha_tae.safetensors`) is required for 1x RGBA pixel-art cutouts".to_string())
+    }
+}
+
 impl SdEngine {
     pub fn new(progress: Arc<Mutex<LiveProgress>>, variant_key: String) -> Result<Self, String> {
         ensure_sd_log_callback();
@@ -2349,6 +2441,13 @@ impl SdEngine {
             let out_h = lh * 2;
             let hw = out_w * out_h;
 
+            let mut rgb_u8 = Vec::with_capacity(hw * 3);
+            for i in 0..hw {
+                rgb_u8.push((rgb_chw[i].clamp(0.0, 1.0) * 255.0).round() as u8);
+                rgb_u8.push((rgb_chw[hw + i].clamp(0.0, 1.0) * 255.0).round() as u8);
+                rgb_u8.push((rgb_chw[2 * hw + i].clamp(0.0, 1.0) * 255.0).round() as u8);
+            }
+
             if let Some(ref alpha_path) = req.alpha_adapter_path {
                 if let Ok(mut g) = self.progress.lock() {
                     g.set_subpass("Cutting out alpha", req.steps, true);
@@ -2364,52 +2463,10 @@ impl SdEngine {
                     req.alpha_steps.max(1),
                     0,
                 )?;
-                let z_alp_vae = unnorm_wan21_latent(&z_alp_diff, lh, lw);
-                let mut rgb_u8 = Vec::with_capacity(hw * 3);
-                for i in 0..hw {
-                    rgb_u8.push((rgb_chw[i].clamp(0.0, 1.0) * 255.0).round() as u8);
-                    rgb_u8.push((rgb_chw[hw + i].clamp(0.0, 1.0) * 255.0).round() as u8);
-                    rgb_u8.push((rgb_chw[2 * hw + i].clamp(0.0, 1.0) * 255.0).round() as u8);
-                }
-                let pa_tae = req
-                    .pixel_alpha_tae_path
-                    .as_deref()
-                    .filter(|s| !s.is_empty())
-                    .ok_or_else(|| {
-                        "Pixel Alpha decoder (`pixel_alpha_tae.safetensors`) is required for 1x RGBA pixel-art cutouts".to_string()
-                    })?;
-                // RGB-guided 2x binary alpha decoder (matches quantized u8 RGB input used in training).
-                let mut rgb_q_chw = vec![0.0f32; 3 * hw];
-                for i in 0..hw {
-                    rgb_q_chw[i] = rgb_u8[i * 3] as f32 / 255.0;
-                    rgb_q_chw[hw + i] = rgb_u8[i * 3 + 1] as f32 / 255.0;
-                    rgb_q_chw[2 * hw + i] = rgb_u8[i * 3 + 2] as f32 / 255.0;
-                }
-                let alpha = decode_pixel_alpha_tae(pa_tae, &z_alp_vae, &rgb_q_chw, lh, lw)?;
-                let mask: Vec<bool> = alpha.iter().map(|&a| a >= 0.5).collect();
-                let mut rgba = Vec::with_capacity(hw * 4);
-                for i in 0..hw {
-                    rgba.extend_from_slice(&rgb_u8[i * 3..i * 3 + 3]);
-                    rgba.push(if mask[i] { 255 } else { 0 });
-                }
-                polysprite_kernels::sprite_cleanup::clean_sprite_rgba(
-                    &mut rgba,
-                    out_w,
-                    out_h,
-                    Some(&alpha),
-                    true,
-                    polysprite_kernels::sprite_cleanup::DEFAULT_HOLE_AREA,
-                );
+                let rgba = req.pixel_alpha_decoder()?.finish(&z_alp_diff, &rgb_u8, lw, lh)?;
                 return Ok((out_w, out_h, 4, rgba));
-            } else {
-                let mut rgb_u8 = Vec::with_capacity(hw * 3);
-                for i in 0..hw {
-                    rgb_u8.push((rgb_chw[i].clamp(0.0, 1.0) * 255.0).round() as u8);
-                    rgb_u8.push((rgb_chw[hw + i].clamp(0.0, 1.0) * 255.0).round() as u8);
-                    rgb_u8.push((rgb_chw[2 * hw + i].clamp(0.0, 1.0) * 255.0).round() as u8);
-                }
-                return Ok((out_w, out_h, 3, rgb_u8));
             }
+            return Ok((out_w, out_h, 3, rgb_u8));
         }
 
         let use_alpha_tae = req.alpha_adapter_path.is_some() && req.alpha_tae_path.is_some();
@@ -2458,56 +2515,12 @@ impl SdEngine {
                         req.alpha_steps.max(1),
                         0,
                     )?;
-                    let z_alp_vae = unnorm_wan21_latent(&z_alp_diff, lh, lw);
-                    let n_pix = out_w * out_h;
-                    let mut rgb_chw = vec![0.0f32; 3 * n_pix];
-                    for i in 0..n_pix {
-                        rgb_chw[i] = rgb_u8[i * 3] as f32 / 255.0;
-                        rgb_chw[n_pix + i] = rgb_u8[i * 3 + 1] as f32 / 255.0;
-                        rgb_chw[2 * n_pix + i] = rgb_u8[i * 3 + 2] as f32 / 255.0;
-                    }
-                    let (alpha_f32, rgb_clean_chw) =
-                        decode_alpha_tae(alpha_tae, &z_alp_vae, &rgb_chw, lh, lw)?;
-                    let mut rgba = Vec::with_capacity(n_pix * 4);
-                    for i in 0..n_pix {
-                        rgba.push((rgb_clean_chw[i].clamp(0.0, 1.0) * 255.0).round() as u8);
-                        rgba.push(
-                            (rgb_clean_chw[n_pix + i].clamp(0.0, 1.0) * 255.0).round() as u8,
-                        );
-                        rgba.push(
-                            (rgb_clean_chw[2 * n_pix + i].clamp(0.0, 1.0) * 255.0).round() as u8,
-                        );
-                        rgba.push((alpha_f32[i].clamp(0.0, 1.0) * 255.0).round() as u8);
-                    }
+                    let rgba = AlphaDecoder::Soft(alpha_tae).finish(&z_alp_diff, &rgb_u8, lw, lh)?;
                     return Ok((out_w, out_h, 4, rgba));
                 }
             }
 
-            let alpha_u8 = self.extract_alpha(&AlphaReq {
-                models: ModelPaths {
-                    dit_path: req.models.dit_path.clone(),
-                    text_path: req.models.text_path.clone(),
-                    vae_path: req.models.vae_path.clone(),
-                    te_on_cpu: req.models.te_on_cpu,
-                    low_vram: req.models.low_vram,
-                    lora_merge: req.models.lora_merge,
-                    preview_tae_path: req.models.preview_tae_path.clone(),
-                },
-                adapter_path: alpha_path.clone(),
-                width: out_w,
-                height: out_h,
-                rgb: rgb_u8.clone(),
-                steps: req.alpha_steps.max(1),
-                seed: 0,
-            })?;
-            let n_pix = out_w * out_h;
-            let mut rgba = Vec::with_capacity(n_pix * 4);
-            for i in 0..n_pix {
-                rgba.push(rgb_u8[i * 3]);
-                rgba.push(rgb_u8[i * 3 + 1]);
-                rgba.push(rgb_u8[i * 3 + 2]);
-                rgba.push(alpha_u8[i]);
-            }
+            let rgba = self.extract_alpha(&req.alpha_request(alpha_path, out_w, out_h, rgb_u8))?;
             return Ok((out_w, out_h, 4, rgba));
         }
 
@@ -2570,62 +2583,59 @@ impl SdEngine {
         res.extract_f32_vec("z_alp")
     }
 
-    /// Clean-T=0 Native RGBA v2 standalone alpha extraction (`T=0` KV-cache + 4 Euler steps).
-    /// Returns grayscale `width * height` u8 alpha matte.
     pub fn extract_alpha(&self, req: &AlphaReq) -> Result<Vec<u8>, String> {
-        let _guard = AnimaModeGuard;
-        let cpath = CString::new(model_path(&req.adapter_path)?).map_err(|e| e.to_string())?;
-        let ok = unsafe { polysprite_anima_set_alpha(cpath.as_ptr()) };
-        if !ok {
-            return Err(format!("polysprite_anima_set_alpha failed for {}", req.adapter_path));
+        let decoder = req.pixel_alpha_tae_path.as_deref().map(AlphaDecoder::Pixel)
+            .or_else(|| req.alpha_tae_path.as_deref().map(AlphaDecoder::Soft));
+        // PixelTAE outputs two pixels per latent cell, while the VAE encodes eight.
+        let scale = if matches!(decoder, Some(AlphaDecoder::Pixel(_))) { 4 } else { 1 };
+        let w = (req.width * scale).next_multiple_of(16);
+        let h = (req.height * scale).next_multiple_of(16);
+        let (lw, lh) = (w / 8, h / 8);
+        let (gw, gh) = (w / scale, h / scale);
+        let mut guide = image::RgbImage::from_pixel(gw as u32, gh as u32, image::Rgb([255; 3]));
+        for (src, dst) in req.rgb.chunks_exact(req.width * 3).zip(guide.chunks_exact_mut(gw * 3)) {
+            dst[..src.len()].copy_from_slice(src);
         }
-
-        let inp = OwnedTensor::new_u8_image(req.width, req.height, 3, &req.rgb)?;
-        let lora_mode = LoraMergeMode::default_lora_mode(&req.models.dit_path, req.models.low_vram);
+        let enlarged;
+        let input = if scale == 1 {
+            &guide
+        } else {
+            enlarged = image::imageops::resize(&guide, w as u32, h as u32, image::imageops::FilterType::Nearest);
+            &enlarged
+        };
+        let inp = OwnedTensor::new_u8_image(w, h, 3, input)?;
+        let common = Self::load_common_snippet(&req.models)?;
         let script = format!(
             "# version: 0.0.0\n\
              fn main(in_rgb) {{\n\
-             {}\
+             {common}\
              \x20   rng = make_rng(\"cpu\", seed = {})\n\
              \x20   img_f32 = image::to_f32(in_rgb, channels = 3)\n\
              \x20   z_rgb = vae_to_dit_latents(vae, vae_encode(vae, img_f32, rng = rng, posterior = \"mode\"))\n\
-             \x20   uncond = encode_prompt(text, \"\", width = {}, height = {})\n\
-             \x20   base_pred = predictor(base_model, uncond)\n\
-             \x20   kv_sigmas = tensor::vector([0.000001, 0.0])\n\
-             \x20   _kv = sample(z_rgb, kv_sigmas, predict = base_pred, method = \"euler\", rng = rng)\n\
-             \x20   alpha_model = apply_lora(base_model, load_lora({}), weight = 1.0, mode = {})\n\
-             \x20   alpha_pred = predictor(alpha_model, uncond)\n\
-             \x20   sigmas = make_sigmas(alpha_pred, latent = z_rgb, steps = {}, scheduler = \"sgm_uniform\", flow_shift = 3.0)\n\
-             \x20   zeros = tensor::zeros_like(z_rgb)\n\
-             \x20   start = add_noise(alpha_pred, zeros, tensor::randn_like(z_rgb, rng = rng), sigma = sigmas[0])\n\
-             \x20   z_alp = sample(start, sigmas, predict = alpha_pred, method = \"euler\", rng = rng)\n\
-             \x20   alpha_img = vae_decode(vae, dit_to_vae_latents(vae, z_alp))\n\
-             \x20   return {{alpha = alpha_img}}\n\
-             }}\n",
-            Self::load_common_snippet(&req.models)?,
+             \x20   return {{z_rgb = z_rgb}}\n}}\n",
             req.seed,
-            req.width,
-            req.height,
-            dgl_quote(&model_path(&req.adapter_path)?),
-            dgl_quote(lora_mode),
-            req.steps.max(1),
         );
-
-        let res = self.run_dgl(&script, &[("in_rgb", &inp)])?;
-        let (aw, ah, ac, raw) = res.extract_u8_image("alpha")?;
-        if ac == 1 {
-            return Ok(raw);
+        let z_rgb = self.run_dgl(&script, &[("in_rgb", &inp)])?.extract_f32_vec("z_rgb")?;
+        let z = self.extract_alpha_from_latent(
+            &req.models, &req.adapter_path, &z_rgb, lw, lh, w, h, req.steps, req.seed,
+        )?;
+        let mut rgba = if let Some(decoder) = decoder {
+            decoder.finish(&z, &guide, lw, lh)?
+        } else {
+            let mask = self.vae_alpha(&common, &z, lw, lh)?;
+            let mut rgba = Vec::with_capacity(gw * gh * 4);
+            for (pixel, a) in guide.chunks_exact(3).zip(mask) {
+                rgba.extend_from_slice(pixel);
+                rgba.push((a * 255.0).round() as u8);
+            }
+            rgba
+        };
+        for y in 0..req.height {
+            let start = y * gw * 4;
+            rgba.copy_within(start..start + req.width * 4, y * req.width * 4);
         }
-        // Average RGB channels -> single-channel u8 matte
-        let n = aw * ah;
-        let mut out = Vec::with_capacity(n);
-        for i in 0..n {
-            let r = raw[i * ac] as u32;
-            let g = raw[i * ac + 1] as u32;
-            let b = raw[i * ac + 2] as u32;
-            out.push(((r + g + b + 1) / 3) as u8);
-        }
-        Ok(out)
+        rgba.truncate(req.width * req.height * 4);
+        Ok(rgba)
     }
 
     /// MV-Paint 6-view texture painting (`GeomEncoder` + `SubpixelBranch` + `RefAdapter v2` @ `t=6`
@@ -2929,10 +2939,9 @@ impl SdEngine {
             for v in &mut rgb_chw {
                 *v = v.clamp(0.0, 1.0);
             }
-            let z_alp_vae = unnorm_wan21_latent(&z_alp_diff, lh, lw);
             let sw = lw * 2;
             let sh = lh * 2;
-            let alpha_small = decode_pixel_alpha_tae(pa_tae, &z_alp_vae, &rgb_chw, lh, lw)?;
+            let (alpha_small, _) = AlphaDecoder::Pixel(pa_tae).decode(&z_alp_diff, &rgb_chw, lw, lh)?;
             if alpha_small.len() == sw * sh && w == sw * 4 && h == sh * 4 {
                 let mut mask = vec![0.0f32; w * h];
                 for sy in 0..sh {
@@ -2951,23 +2960,19 @@ impl SdEngine {
         // Path B: AlphaTAE-8x-Guided (full w x h mask guided by img0)
         if let Some(alpha_tae) = req.alpha_tae_path.as_deref().filter(|s| !s.is_empty()) {
             if w == lw * 8 && h == lh * 8 && img0.len() == w * h * 3 {
-                let z_alp_vae = unnorm_wan21_latent(&z_alp_diff, lh, lw);
-                let n_pix = w * h;
-                let mut rgb_chw = vec![0.0f32; 3 * n_pix];
-                for p in 0..n_pix {
-                    rgb_chw[p] = img0[p * 3] as f32 / 255.0;
-                    rgb_chw[n_pix + p] = img0[p * 3 + 1] as f32 / 255.0;
-                    rgb_chw[2 * n_pix + p] = img0[p * 3 + 2] as f32 / 255.0;
-                }
-                let (alpha_f32, _) = decode_alpha_tae(alpha_tae, &z_alp_vae, &rgb_chw, lh, lw)?;
-                if alpha_f32.len() == n_pix {
+                let (alpha_f32, _) = AlphaDecoder::Soft(alpha_tae).decode(&z_alp_diff, &rgb_guide(img0), lw, lh)?;
+                if alpha_f32.len() == w * h {
                     return Ok((alpha_f32, z_alp_diff));
                 }
             }
         }
 
-        // Path C: Qwen VAE decode fallback
-        let z_alp_t = OwnedTensor::new_f32_latent(lw, lh, 16, &z_alp_diff)?;
+        Ok((self.vae_alpha(common, &z_alp_diff, lw, lh)?, z_alp_diff))
+    }
+
+    fn vae_alpha(&self, common: &str, z_alp_diff: &[f32], lw: usize, lh: usize) -> Result<Vec<f32>, String> {
+        let (w, h) = (lw * 8, lh * 8);
+        let z_alp_t = OwnedTensor::new_f32_latent(lw, lh, 16, z_alp_diff)?;
         let dec_sc = format!(
             "# version: 0.0.0\nfn main(z_alp) {{\n\
              {common}\
@@ -2978,7 +2983,7 @@ impl SdEngine {
         let dec_res = self.run_dgl(&dec_sc, &[("z_alp", &z_alp_t)])?;
         let (aw, ah, ac, abytes) = dec_res.extract_u8_image("img")?;
         if aw != w || ah != h || ac < 3 {
-            return Err(format!("PAP alpha probe decode mismatch {}x{}x{}", aw, ah, ac));
+            return Err(format!("Alpha decode mismatch {}x{}x{}", aw, ah, ac));
         }
         let mut mask = vec![0.0f32; w * h];
         for p in 0..(w * h) {
@@ -2987,7 +2992,7 @@ impl SdEngine {
             let b = abytes[p * ac + 2] as f32;
             mask[p] = (r + g + b) / (3.0 * 255.0);
         }
-        Ok((mask, z_alp_diff))
+        Ok(mask)
     }
 
     /// 2D / Pixel / T-Pose / Ref-conditioned Anima generation with PAPify periodic x0_hat palette
@@ -3504,50 +3509,8 @@ impl SdEngine {
                         0,
                     )?
                 };
-                let z_alp_vae = unnorm_wan21_latent(&z_alp_diff, lh, lw);
-                let pa_tae = req
-                    .pixel_alpha_tae_path
-                    .as_deref()
-                    .filter(|s| !s.is_empty())
-                    .ok_or_else(|| {
-                        "Pixel Alpha decoder (`pixel_alpha_tae.safetensors`) is required for 1x RGBA pixel-art cutouts".to_string()
-                    })?;
-                let mut rgb_q_chw = vec![0.0f32; 3 * hw];
-                for p in 0..hw {
-                    rgb_q_chw[p] = rgb_u8[p * 3] as f32 / 255.0;
-                    rgb_q_chw[hw + p] = rgb_u8[p * 3 + 1] as f32 / 255.0;
-                    rgb_q_chw[2 * hw + p] = rgb_u8[p * 3 + 2] as f32 / 255.0;
-                }
-                let alpha = decode_pixel_alpha_tae(pa_tae, &z_alp_vae, &rgb_q_chw, lh, lw)?;
-                let mut rgba = Vec::with_capacity(hw * 4);
-                for p in 0..hw {
-                    rgba.extend_from_slice(&rgb_u8[p * 3..p * 3 + 3]);
-                    rgba.push(if alpha[p] >= 0.5 { 255 } else { 0 });
-                }
-                polysprite_kernels::sprite_cleanup::clean_sprite_rgba(
-                    &mut rgba,
-                    out_w,
-                    out_h,
-                    Some(&alpha),
-                    true,
-                    polysprite_kernels::sprite_cleanup::DEFAULT_HOLE_AREA,
-                );
-                if !pap.palette_rgb.is_empty() {
-                    let mut rgb_only = vec![0u8; hw * 3];
-                    let mut fg_msk = vec![0.0f32; hw];
-                    for p in 0..hw {
-                        rgb_only[p * 3] = rgba[p * 4];
-                        rgb_only[p * 3 + 1] = rgba[p * 4 + 1];
-                        rgb_only[p * 3 + 2] = rgba[p * 4 + 2];
-                        fg_msk[p] = if rgba[p * 4 + 3] >= 128 { 1.0 } else { 0.0 };
-                    }
-                    let mapped = pap_project_rgb(out_h, out_w, &rgb_only, Some(&fg_msk), &tae_pap)?;
-                    for p in 0..hw {
-                        rgba[p * 4] = mapped[p * 3];
-                        rgba[p * 4 + 1] = mapped[p * 3 + 1];
-                        rgba[p * 4 + 2] = mapped[p * 3 + 2];
-                    }
-                }
+                let mut rgba = req.pixel_alpha_decoder()?.finish(&z_alp_diff, &rgb_u8, lw, lh)?;
+                project_cutout(&mut rgba, out_w, out_h, &tae_pap)?;
                 return Ok((out_w, out_h, 4, rgba));
             }
 
@@ -3575,24 +3538,10 @@ impl SdEngine {
             if let Ok(mut g) = self.progress.lock() {
                 g.set_subpass("Cutting out alpha", steps, true);
             }
-            if let Some(alpha_tae) = req.alpha_tae_path.as_deref().filter(|s| !s.is_empty()) {
-                if out_w == lw * 8 && out_h == lh * 8 && raw_rgb.len() >= out_w * out_h * 3 {
-                    let z_alp_diff = if pap.alpha_probe_reuse_final {
-                        if let Some(z) = last_probe_z_alp.take() {
-                            z
-                        } else {
-                            self.extract_alpha_from_latent(
-                                &req.models,
-                                alpha_path,
-                                &z_t,
-                                lw,
-                                lh,
-                                w,
-                                h,
-                                req.alpha_steps.max(1),
-                                0,
-                            )?
-                        }
+            let mut rgba = if let Some(alpha_tae) = req.alpha_tae_path.as_deref().filter(|s| !s.is_empty()) {
+                let z_alp_diff = if pap.alpha_probe_reuse_final {
+                    if let Some(z) = last_probe_z_alp.take() {
+                        z
                     } else {
                         self.extract_alpha_from_latent(
                             &req.models,
@@ -3605,86 +3554,25 @@ impl SdEngine {
                             req.alpha_steps.max(1),
                             0,
                         )?
-                    };
-                    let z_alp_vae = unnorm_wan21_latent(&z_alp_diff, lh, lw);
-                    let n_pix = out_w * out_h;
-                    let mut rgb_chw = vec![0.0f32; 3 * n_pix];
-                    for p in 0..n_pix {
-                        rgb_chw[p] = raw_rgb[p * 3] as f32 / 255.0;
-                        rgb_chw[n_pix + p] = raw_rgb[p * 3 + 1] as f32 / 255.0;
-                        rgb_chw[2 * n_pix + p] = raw_rgb[p * 3 + 2] as f32 / 255.0;
                     }
-                    let (alpha_f32, rgb_clean_chw) =
-                        decode_alpha_tae(alpha_tae, &z_alp_vae, &rgb_chw, lh, lw)?;
-                    let mut clean_rgb_u8 = vec![0u8; n_pix * 3];
-                    let mut alpha_u8 = vec![0u8; n_pix];
-                    let mut fg_msk = vec![0.0f32; n_pix];
-                    for p in 0..n_pix {
-                        clean_rgb_u8[p * 3] =
-                            (rgb_clean_chw[p].clamp(0.0, 1.0) * 255.0).round() as u8;
-                        clean_rgb_u8[p * 3 + 1] =
-                            (rgb_clean_chw[n_pix + p].clamp(0.0, 1.0) * 255.0).round() as u8;
-                        clean_rgb_u8[p * 3 + 2] =
-                            (rgb_clean_chw[2 * n_pix + p].clamp(0.0, 1.0) * 255.0).round() as u8;
-                        let a = (alpha_f32[p].clamp(0.0, 1.0) * 255.0).round() as u8;
-                        alpha_u8[p] = a;
-                        fg_msk[p] = if a >= 128 { 1.0 } else { 0.0 };
-                    }
-                    let snap_rgb = if !pap.palette_rgb.is_empty() {
-                        pap_project_rgb(out_h, out_w, &clean_rgb_u8, Some(&fg_msk), pap)?
-                    } else {
-                        clean_rgb_u8
-                    };
-                    let mut rgba = Vec::with_capacity(n_pix * 4);
-                    for p in 0..n_pix {
-                        rgba.extend_from_slice(&[
-                            snap_rgb[p * 3],
-                            snap_rgb[p * 3 + 1],
-                            snap_rgb[p * 3 + 2],
-                            alpha_u8[p],
-                        ]);
-                    }
-                    return Ok((out_w, out_h, 4, rgba));
-                }
-            }
-
-            // Fallback standalone Clean-T=0 alpha extraction
-            let alpha_u8 = self.extract_alpha(&AlphaReq {
-                models: ModelPaths {
-                    dit_path: req.models.dit_path.clone(),
-                    text_path: req.models.text_path.clone(),
-                    vae_path: req.models.vae_path.clone(),
-                    te_on_cpu: req.models.te_on_cpu,
-                    low_vram: req.models.low_vram,
-                    lora_merge: req.models.lora_merge,
-                    preview_tae_path: req.models.preview_tae_path.clone(),
-                },
-                adapter_path: alpha_path.to_string(),
-                width: out_w,
-                height: out_h,
-                rgb: raw_rgb.clone(),
-                steps: req.alpha_steps.max(1),
-                seed: 0,
-            })?;
-            let n_pix = out_w * out_h;
-            let mut fg_msk = vec![0.0f32; n_pix];
-            for p in 0..n_pix {
-                fg_msk[p] = if alpha_u8[p] >= 128 { 1.0 } else { 0.0 };
-            }
-            let snap_rgb = if !pap.palette_rgb.is_empty() {
-                pap_project_rgb(out_h, out_w, &raw_rgb, Some(&fg_msk), pap)?
+                } else {
+                    self.extract_alpha_from_latent(
+                        &req.models,
+                        alpha_path,
+                        &z_t,
+                        lw,
+                        lh,
+                        w,
+                        h,
+                        req.alpha_steps.max(1),
+                        0,
+                    )?
+                };
+                AlphaDecoder::Soft(alpha_tae).finish(&z_alp_diff, &raw_rgb, lw, lh)?
             } else {
-                raw_rgb
+                self.extract_alpha(&req.alpha_request(alpha_path, out_w, out_h, raw_rgb))?
             };
-            let mut rgba = Vec::with_capacity(n_pix * 4);
-            for p in 0..n_pix {
-                rgba.extend_from_slice(&[
-                    snap_rgb[p * 3],
-                    snap_rgb[p * 3 + 1],
-                    snap_rgb[p * 3 + 2],
-                    alpha_u8[p],
-                ]);
-            }
+            project_cutout(&mut rgba, out_w, out_h, pap)?;
             return Ok((out_w, out_h, 4, rgba));
         }
 

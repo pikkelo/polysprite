@@ -39,8 +39,8 @@ const GPU_DOCS = {
     returns: "{ ok, elapsed_s, width, height, channels, out_path: BlobHandle }",
   },
   "/anima/alpha": {
-    doc: "Cut out foreground alpha from an image using the Anima alpha adapter.",
-    args: "models, adapter_path, image_path ({ $blob_file }), steps, seed, out_path ({ $out_file: \".png\" })",
+    doc: "Return an RGBA cutout at the input size. Use pixel_alpha_tae_path for a 1x sprite or alpha_tae_path for a soft cutout.",
+    args: "models, adapter_path, alpha_tae_path?, pixel_alpha_tae_path?, image_path ({ $blob_file }), steps, seed, out_path ({ $out_file: \".png\" })",
     returns: "{ ok, elapsed_s, width, height, out_path: BlobHandle }",
   },
   "/anima/mvpaint": {

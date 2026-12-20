@@ -49,7 +49,7 @@ from urllib.parse import urlsplit
 from PIL import Image
 from sandbox_ports import allowed_port, candidate_ports
 
-GENERATE_ENDPOINTS = ("/anima/generate", "/hy3d/generate")
+GENERATE_ENDPOINTS = ("/anima/generate", "/anima/alpha", "/hy3d/generate")
 ONNX_ENDPOINTS = ("/onnx/run", "/onnx/generate")
 LLM_ENDPOINTS = ("/llm/generate", "/llm/load")
 # Every worker endpoint the studio calls (src-tauri/src/studio/*.rs, `post_json("/...")`).
@@ -368,7 +368,7 @@ class StandInWorker(_Server):
             sys.path[:0] = [str(root / "tests"), str(root / "app")]
             from rig_fixture import worker_reply
             return 200, worker_reply(body)
-        if endpoint == "/anima/generate":
+        if endpoint in ("/anima/generate", "/anima/alpha"):
             img = answer.get("image")
             if img is None:
                 img = self.default_image((int(body.get("width", 1024)), int(body.get("height", 1024))))

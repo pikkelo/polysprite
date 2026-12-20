@@ -1,8 +1,9 @@
 """Concept card actions, crisp image switching, and Reuse Its Seed."""
+import base64
 import io
 from pathlib import Path
 from PIL import Image
-from harness import ARTIFACTS_DIR, E2ETest, api, stand_in_engine, ws_concept, ws_new
+from harness import ARTIFACTS_DIR, E2ETest, api, stand_in_engine, ws_concept, ws_new, ws_plugin_action
 
 
 class ConceptControls(E2ETest):
@@ -612,6 +613,47 @@ class ConceptControls(E2ETest):
         for name, title in (("picked", "Picked"), ("applied", "Applied"), ("generated", "Generated")):
             self.assertEqual(self.concept.evaluate(swatches, colors), [f"{title} (1 colors)", colors[name]])
             colors[name] = None
+
+    def test_cutout_remove_background(self):
+        worker = stand_in_engine(self, "anima", "anima_adapters")
+        ws_new()
+        image = Image.new("RGB", (128, 128), "white")
+        image.paste("blue", (32, 32, 96, 96))
+        worker.queue("/anima/generate", image=image)
+        ws_plugin_action("concept.generate", {"seed": 1, "post_cfg": {"remove_bg": False, "grid_mode": "none"}})
+        self.reload_app()
+        self.concept.click('#panel-concept .xs-rail button[data-tool="cut"]')
+        remove = self.concept.locator("[data-cut-remove]")
+        remove.wait_for()
+        self.screenshot("bar.png")
+        corner = "document.querySelector('.cutout-edit-canvas').getContext('2d').getImageData(0,0,1,1).data[3]"
+        count = "xsPendingCount(xsDefs.get('concept'))"
+        original = f"{corner} === 255 && {count} === 0"
+        self.assertTrue(self.concept.evaluate(original))
+        mask = Image.new("RGBA", image.size)
+        mask.paste("blue", (32, 32, 96, 96))
+        worker.queue("/anima/alpha", image=mask, delay=1)
+        remove.click()
+        self.wait_until(lambda: worker.requests("/anima/alpha"), 10, "alpha started")
+        self.page.click("#btn-stop")
+        self.wait_concept("!uiState.busy")
+        self.assertTrue(self.concept.evaluate(original))
+        worker.queue("/anima/alpha", image=mask)
+        remove.click()
+        pending = f"{corner} === 0 && {count} === 1 && !uiState.busy"
+        self.wait_concept(pending)
+        self.page.set_viewport_size({"width": 1280, "height": 800})
+        self.screenshot("bar-pending.png")
+        self.concept.click("#panel-concept .edit-history button:has-text('Undo')")
+        self.wait_concept(original)
+        self.concept.click("#panel-concept .edit-history button:has-text('Redo')")
+        self.wait_concept(pending)
+        self.concept.click("#panel-concept .xs-apply")
+        self.wait_concept(f"{count} === 0 && !uiState.busy")
+        saved = self.concept.evaluate("async () => (await ps.call('cutout.layers', { target: 'concept', id: selectedConceptRow().id })).cutout_b64")
+        with Image.open(io.BytesIO(base64.b64decode(saved))) as applied:
+            self.assertEqual(applied.getpixel((0, 0))[3], 0)
+            self.assertEqual(applied.getpixel((64, 64))[3], 255)
 
     def test_paint_and_cutout_strokes_on_one_picture(self):
         """Paint, Cut Out and Paint again on one picture: Undo takes the strokes back one by one, and Apply saves them all."""

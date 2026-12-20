@@ -11,7 +11,7 @@ import {
 } from "../shared-2d/generate2d.js";
 import { base64, decodeBase64, fit } from "../shared-2d/images_2d.js";
 import { NONE, effectiveConceptPalette, isLimited, normalize, paletteTagFor, papifyPayload, resolveRef, rows as paletteRows } from "../shared-2d/palette.js";
-import { INPAINT_ARGS, PICTURE_ARGS, OUTLINE_TAG, REDRAW_ARGS, RESTYLE_ARGS, STYLE_ARGS, pixelPicture } from "../shared-2d/pictures.js";
+import { INPAINT_ARGS, PICTURE_ARGS, OUTLINE_TAG, REDRAW_ARGS, RESTYLE_ARGS, STYLE_ARGS, inpaintSize, pixelPicture } from "../shared-2d/pictures.js";
 import { renderPixelGrid } from "../shared-2d/pixel_grid.js";
 import { DEFAULT_PROMPT, PROP_DEFAULT_NEGATIVE, PROP_DEFAULT_PROMPT } from "../shared-2d/presets.js";
 import {
@@ -488,17 +488,6 @@ function inpaintedConcept(ctx, args) {
   const image = args.base_image_b64?.trim() ? decodeBase64(ctx, args.base_image_b64, "base_image_b64") : imgs.image;
   if (!image) throw actionError("The concept image is missing.", "not_found");
   return { row, image, cutout: imgs.cutout || null };
-}
-
-// The size a picture is drawn at: the one it was generated at, else its own, with small pixel art enlarged.
-function inpaintSize(row, width, height) {
-  if (row.seed != null && Number(row.meta?.width) >= 384 && Number(row.meta?.height) >= 384) {
-    return [Math.round(Number(row.meta.width) / 16) * 16, Math.round(Number(row.meta.height) / 16) * 16];
-  }
-  const maxSide = Math.max(width, height, 1);
-  const scale = maxSide < 384 ? Math.max(4, Math.round(704 / maxSide)) : 1;
-  const snap64 = (v) => Math.max(384, Math.min(1280, Math.round((v * scale) / 64) * 64));
-  return [snap64(width), snap64(height)];
 }
 
 // Draws the masked part of `image` again, the way `row` was generated (its meta, post_cfg and seed). `finish` takes

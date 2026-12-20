@@ -6,7 +6,7 @@ import { base64, decodeBase64, fit, imageReply, png, query, readBlob } from "../
 import { PROP_CATEGORIES, PROP_VIEWS, defaultTexCfg, validateBakeCfg } from "../shared-2d/presets.js";
 import { offSheet, onSheet } from "../shared-2d/sheets.js";
 import { state2d } from "./state_2d.js";
-import { INPAINT_ARGS, PICTURE_ARGS, RESTYLE_ARGS, cutoutLayers, editedPicture, styleSlidersAction } from "../shared-2d/pictures.js";
+import { INPAINT_ARGS, PICTURE_ARGS, RESTYLE_ARGS, cutoutLayers, editedPicture, removeBackgroundAction, styleSlidersAction } from "../shared-2d/pictures.js";
 
 const STATE_FIX = { tool: "get_state", args: {}, needs_user_ok: false };
 const ID = /^[a-z0-9_-]{1,200}$/;
@@ -381,6 +381,7 @@ export function buildOutfitActions() {
         return { seed: args.seed };
       },
     },
+    "lowpoly.remove_background": removeBackgroundAction,
     "lowpoly.style_sliders": { http: "POST /lowpoly/style-sliders", ...styleSlidersAction(editorState), agent: false },
     "outfits.create": action("POST /variants/create", "Add an outfit", outfitFields, ["name"], (ctx, args) => {
       createOutfit(ctx, args);

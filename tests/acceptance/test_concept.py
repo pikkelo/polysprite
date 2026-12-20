@@ -8,6 +8,7 @@ from PIL import Image
 import pytest
 
 from regressions import ExpectedRegression
+from test_concept_generate import DiagnosticWorker, _place_models
 from test_kernels_image import png
 from test_projects_manage import CONCEPT, LITE, MESH, api, open_path, project, stage_project
 
@@ -66,6 +67,40 @@ def multipart(fields):
             label += f'; filename="{filename}"'
         chunks.extend((f"--{boundary}\r\nContent-Disposition: {label}\r\n\r\n".encode(), body, b"\r\n"))
     return b"".join([*chunks, f"--{boundary}--\r\n".encode()]), f"multipart/form-data; boundary={boundary}"
+
+
+def test_cutout_keeps_erased_pixels_and_hidden_colors(host):
+    worker = DiagnosticWorker()
+    studio = host(prepare=_place_models, worker=worker)
+    studio.reset_workspace("character")
+    source = rgba(128, 128)
+    source[64, 64, 3] = 0
+    mask = Image.new("RGBA", (128, 128))
+    mask.paste((200, 30, 30, 255), (32, 32, 96, 96))
+    worker.queue("/anima/alpha", image=mask)
+    out = api(studio, "POST", CONCEPT + "/remove-background", {"image_b64": b64(source)})
+    result = pixels(out["cutout_b64"])
+    request, = worker.requests("/anima/alpha")
+    assert request["pixel_alpha_tae_path"] and request["alpha_tae_path"] is None
+    assert result.shape == source.shape
+    np.testing.assert_array_equal(result[:, :, :3], source[:, :, :3])
+    assert result[64, 64, 3] == result[0, 0, 3] == 0
+    assert result[63, 63, 3] == 255
+
+    source = rgba(768, 768)
+    source[384, 384, 3] = 0
+    source[192, 384, :3] = 255
+    mask = Image.new("RGBA", (768, 768))
+    mask.paste((200, 30, 30, 255), (192, 192, 576, 576))
+    mask.putpixel((384, 192), (20, 40, 60, 128))
+    worker.queue("/anima/alpha", image=mask)
+    out = api(studio, "POST", CONCEPT + "/remove-background", {"image_b64": b64(source)})
+    result = pixels(out["cutout_b64"])
+    request = worker.requests("/anima/alpha")[-1]
+    assert request["alpha_tae_path"] and request["pixel_alpha_tae_path"] is None
+    np.testing.assert_array_equal(result[192, 384], [20, 40, 60, 128])
+    np.testing.assert_array_equal(result[384, 384], source[384, 384])
+    np.testing.assert_array_equal(result[0, 0], [*source[0, 0, :3], 0])
 
 
 def test_save_outfit(studio):

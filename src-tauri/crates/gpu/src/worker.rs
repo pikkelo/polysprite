@@ -262,6 +262,8 @@ struct Hy3dPaintJson {
 
 #[derive(Deserialize)]
 struct AnimaAlphaJson {
+    alpha_tae_path: Option<String>,
+    pixel_alpha_tae_path: Option<String>,
     models: ModelsJson,
     adapter_path: String,
     image_path: String,
@@ -1848,11 +1850,13 @@ pub fn run_worker_with_opts(host: &str, port: u16, token: Option<String>) -> i32
                     let (w, h, rgb) = load_rgb_resized(&p.image_path, None, None)?;
                     let base_models: ModelPaths = p.models.into();
 
-                    let alpha = {
+                    let rgba = {
                         ensure_sd_engine(&slots, &progress, &variant_key, &detail)?;
                         let guard = slots.sd_slot.lock().unwrap();
                         let eng = guard.as_ref().ok_or("SdEngine unavailable")?;
                         eng.extract_alpha(&AlphaReq {
+                            alpha_tae_path: p.alpha_tae_path,
+                            pixel_alpha_tae_path: p.pixel_alpha_tae_path,
                             models: base_models,
                             adapter_path: p.adapter_path.clone(),
                             width: w,
@@ -1862,7 +1866,7 @@ pub fn run_worker_with_opts(host: &str, port: u16, token: Option<String>) -> i32
                             seed: p.seed,
                         })?
                     };
-                    save_image_bytes(&p.out_path, w, h, 1, &alpha)?;
+                    save_image_bytes(&p.out_path, w, h, 4, &rgba)?;
                     Ok(serde_json::json!({
                         "ok": true,
                         "width": w,

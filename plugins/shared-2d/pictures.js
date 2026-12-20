@@ -1,8 +1,8 @@
 // What the picture tools do to one picture, whichever screen it belongs to: each plugin finds and stores its
 // own pictures (a concept, an outfit's T-pose, a texture view) and calls these for the edit itself.
-import { hasTransparency, imageSize, paletteKw, preserveHiddenRgb, processConcept, removeBgIfOpaque, revealRawRgb } from "./generate2d.js";
+import { alphaStepsFor, animaMvPaint, decodeRgba, encodeRgba, toWhiteRgb, hasTransparency, imageSize, ownAlpha, paletteKw, preserveHiddenRgb, processConcept, removeBgIfOpaque, revealRawRgb } from "./generate2d.js";
 import { PIXEL_STYLE_AXIS } from "./prompts.js";
-import { base64, fit } from "./images_2d.js";
+import { base64, decodeBase64, fit } from "./images_2d.js";
 
 const string = { type: "string" };
 // What an inpaint pass is asked for, whichever picture it edits: the argument schema of every inpaint preview.
@@ -63,11 +63,47 @@ export const styleSlidersAction = (state) => ({
   },
 });
 
-// The Cut Out tool's two layers: the cutout to edit (the picture's own, or the picture with an opaque background
-// removed) and the picture with its hidden colors shown, which Restore paints back.
+const smallPixelArt = (width, height) => Math.max(width, height) < 384;
+
+// The size a picture is drawn at: the one it was generated at, else its own, with small pixel art enlarged.
+export function inpaintSize(row, width, height) {
+  if (row.seed != null && Number(row.meta?.width) >= 384 && Number(row.meta?.height) >= 384) {
+    return [Math.round(Number(row.meta.width) / 16) * 16, Math.round(Number(row.meta.height) / 16) * 16];
+  }
+  const maxSide = Math.max(width, height, 1);
+  const scale = smallPixelArt(width, height) ? Math.max(4, Math.round(704 / maxSide)) : 1;
+  const snap64 = (v) => Math.max(384, Math.min(1280, Math.round((v * scale) / 64) * 64));
+  return [snap64(width), snap64(height)];
+}
+
+// Each frame can run only its own plugin's routed actions.
+export const removeBackgroundAction = {
+  http: "POST /remove-background",
+  title: "Remove Background",
+  doc: "Preview the picture with the background removed.",
+  effect: "read", gpu: true, long: true, agent: false,
+  args: { type: "object", properties: { image_b64: string }, required: ["image_b64"], additionalProperties: false },
+  async run(ctx, { image_b64 }) {
+    const image = decodeBase64(ctx, image_b64);
+    const [width, height] = imageSize(ctx, image);
+    const pixel = smallPixelArt(width, height);
+    const pass = await animaMvPaint(ctx, {
+      mode: "alpha", image: toWhiteRgb(ctx, image), pixel_decode: pixel, steps: alphaStepsFor(pixel), seed: 0,
+    });
+    if (pass.interrupted) return { interrupted: true };
+
+    const cut = decodeRgba(ctx, pass.image);
+    const source = decodeRgba(ctx, image);
+    for (let i = 3; i < cut.data.length; i += 4) cut.data[i] = Math.min(source.data[i], cut.data[i]);
+    const cutout = preserveHiddenRgb(ctx, image, ownAlpha(ctx, encodeRgba(ctx, cut), pass.used_alpha_tae));
+    return { cutout_b64: base64(ctx, cutout) };
+  },
+};
+
+// Restore needs the hidden colors even when the picture already has a cutout.
 export function cutoutLayers(ctx, image, cutout = null) {
   const raw = revealRawRgb(ctx, image, true);
-  const cut = cutout || preserveHiddenRgb(ctx, image, removeBgIfOpaque(ctx, raw));
+  const cut = cutout || image;
   const [width, height] = imageSize(ctx, cut);
   return { width, height, cutout_b64: base64(ctx, cut), raw_b64: base64(ctx, raw) };
 }

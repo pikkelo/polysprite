@@ -54,7 +54,7 @@ import {
 import { revealRawRgb } from "./shared-2d/generate2d.js";
 import { data2d } from "./shared-2d/defaults_2d.js";
 import { resolveRef } from "./shared-2d/palette.js";
-import { OUTLINE_ARGS, REDRAW_ARGS, styleSlidersAction } from "./shared-2d/pictures.js";
+import { OUTLINE_ARGS, REDRAW_ARGS, removeBackgroundAction, styleSlidersAction } from "./shared-2d/pictures.js";
 import { paletteChoicesAction, paletteMineActions, paletteResolveAction } from "./shared-2d/palette_library.js";
 
 function query(req, key) {
@@ -701,6 +701,7 @@ export const pluginDefinition = {
     "sprite.palette_choices": paletteChoicesAction({ title: "List palettes for sprites", http: "GET /palettes/choices" }),
     "sprite.palette_resolve": paletteResolveAction({ title: "Resolve palette for sprites", http: "POST /palettes/resolve" }),
     ...paletteMineActions("sprite.palette_mine_", "/palettes/mine/"),
+    "sprite.remove_background": removeBackgroundAction,
     "sprite.style_sliders": { http: "POST /style-sliders", ...styleSlidersAction(getState), agent: false },
     "sprite.apply_edits": {
       title: "Apply pending Cutout, Paint, Outline or pixel edits to a sprite",

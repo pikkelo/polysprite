@@ -233,7 +233,10 @@ async function runMvPaint(ctx, args) {
     }
     const adapter = animaPath(ctx, "alpha_adapter");
     if (!adapter) throw actionError("Anima Alpha adapter (`alpha.safetensors`) not found in models/anima/adapters/.");
+    const [alphaTae, pixelAlphaTae] = alphaDecoders(ctx, true, args.pixel_decode === true);
     const resp = await ctx.gpu.call("/anima/alpha", {
+      alpha_tae_path: alphaTae,
+      pixel_alpha_tae_path: pixelAlphaTae,
       models: await animaModels(ctx, args.unet_name ?? null),
       adapter_path: adapter,
       image_path: pngFile(args.image),
@@ -244,7 +247,10 @@ async function runMvPaint(ctx, args) {
     if (resp.interrupted === true) return { image: null, interrupted: true, seed };
     const image = outBlob(resp, "out_path");
     if (!image) throw actionError("The alpha pass returned no picture.", "internal", { status: 500 });
-    return { image, width: resp.width ?? null, height: resp.height ?? null, interrupted: false, seed };
+    return {
+      image, width: resp.width ?? null, height: resp.height ?? null, interrupted: false, seed,
+      used_alpha_tae: alphaTae !== null,
+    };
   }
 
   const adapter = animaPath(ctx, "mvpaint_adapter");
@@ -608,6 +614,7 @@ export const pluginDefinition = {
         additionalProperties: false,
         properties: {
           mode: { enum: ["mvpaint", "alpha"] },
+          pixel_decode: { type: "boolean" },
           unet_name: { type: ["string", "null"] },
           image: nullableBlob,
           ref_image: nullableBlob,

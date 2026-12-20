@@ -187,7 +187,7 @@ use `ctx.gpu.health()`, `ctx.gpu.vram()` and `ctx.llm` for those. Every call hol
 | Endpoint | What it does | Main body fields | Returns |
 |---|---|---|---|
 | `/anima/generate` | Anima image, with optional reference, init image, control image, alpha pass and pixel decode (`plugins/anima/plugin.js`) | `models` (`dit_path`, `text_path`, `vae_path`), `prompt`, `negative`, `width`, `height`, `steps`, `cfg`, `seed`, `sampler` and `scheduler` (sd.cpp's or ComfyUI's names; an unknown one is an error), `loras`, `init_image_path`, `denoise`, `ref_image_path`, `papify`, `out_path` | `width`, `height`, `channels` |
-| `/anima/alpha` | Cut a picture out with the alpha adapter | `models`, `adapter_path`, `image_path`, `steps`, `seed`, `out_path` | `width`, `height` |
+| `/anima/alpha` | Return a same-size RGBA cutout | `models`, `adapter_path`, `alpha_tae_path` (soft) or `pixel_alpha_tae_path` (1x sprite), `image_path`, `steps`, `seed`, `out_path` | `width`, `height` |
 | `/anima/mvpaint` | Paint the six model views at once from position and normal maps (`plugins/anima/plugin.js`) | `models`, `adapter_path`, `ref_adapter_path`, `prompt`, `res`, `steps`, `cfg`, `seed`, `ref_image_path`, `pos_paths`, `nrm_paths`, `out_paths` | `res`, `crop` |
 | `/paint/hunyuan` | The same views painted by Hunyuan paint (`plugins/hunyuan3d/plugin.js`) | `model_dir`, `res`, `steps`, `guidance_scale`, `seed`, `ref_image_path`, `normal_paths`, `position_paths`, `camera_info_gen`, `out_paths` | `n_views`, `res` |
 | `/rig/generate` | Skin weights and skeleton with SkinTokens (`plugins/skintokens/plugin.js`) | `model_dir`, `mesh_path`, `skeleton_path`, `out_path`, `humanoid`, `beams` | `ok` |

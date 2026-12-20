@@ -1157,9 +1157,9 @@ button.vt {
   border-width: 0 !important; border-image-source: none !important; background: none;
 }
 .xs-opts .inline-cutout-bar .xs-seg .hud-btn, .xs-opts .inline-cutout-bar > .hud-btn,
-.xs-opts .inline-cutout-bar .cutout-color-controls .hud-btn { height: 28px; padding: 0 6px; }
+.xs-opts .inline-cutout-bar .cutout-color-controls .hud-btn { height: 28px; padding: 0 4px; }
 .xs-opts .inline-cutout-bar .touchup-slider { display: inline-flex; align-items: center; gap: 6px; color: var(--ps-text-2); }
-.xs-opts .inline-cutout-bar input[type="range"] { width: 80px; margin: 0; }
+.xs-opts .inline-cutout-bar .tex-seg { flex: none; }
 .xs-opts .xs-caption { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px; }
 
 /* the tool rail right of the view (Concept, Portraits, Scenes), as in 3D */

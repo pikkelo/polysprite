@@ -1,4 +1,4 @@
-import { styleSlidersAction } from "../shared-2d/pictures.js";
+import { removeBackgroundAction, styleSlidersAction } from "../shared-2d/pictures.js";
 import { data2d, seedLockAction } from "../shared-2d/defaults_2d.js";
 import { actionError } from "../shared-2d/common.js";
 import { itemCfg } from "./item_cfg.js";
@@ -98,6 +98,7 @@ export function buildIdentityActions() {
       run: (ctx, args) => setIdentity(ctx, args, true),
     },
     "concept.seed_lock": seedLockAction("concept"),
+    "concept.remove_background": removeBackgroundAction,
     "concept.style_sliders": { http: "POST /concept/style-sliders", ...styleSlidersAction(state2d) },
     "pixel.config": {
       http: "POST /pixel-config",

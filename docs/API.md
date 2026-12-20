@@ -93,6 +93,13 @@ State and options, projects and versions, GPU memory, plugin management and auth
 (identity, outfits, concept, T-pose), the palette, mesh, props, texture, rig, animation, export and more.
 Names, descriptions and schemas are in `GET /api/lite/tools` and, for the rest, `find_tools`.
 
+## Character T-poses
+
+Change clothes in Concept. A full variant starts with the default outfit's concept and settings
+and a fresh seed. Pick a concept with `source_concept_id` and run `tpose.generate`.
+Garments use the base T-pose. An explicit `mode: "cloth_swap"` uses the base for one call
+with that call's clothing tags and a default reference strength of 1.
+
 ## Sprite outfit ZIPs
 
 `sprite.export`, Download and Download All put each outfit in `sprites/<group>/`. Start with

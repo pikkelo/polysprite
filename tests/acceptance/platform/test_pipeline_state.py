@@ -114,17 +114,19 @@ def test_source_choice_is_a_read_only_preview(plugin_host):
     assert not model(studio)[1]["mesh"]["lock"]
 
 
-def test_clothes_swap_requires_base_tpose_and_own_auto_source(plugin_host):
+def test_only_garments_require_the_base_tpose(plugin_host):
     studio = plugin_host()
     request(studio, "POST", f"{LITE}/variants/create", {"id": "cape"})
     stage(studio, "data/concept/concept.png", variant_names={"cape": "Cape"})
     request(studio, "POST", f"{LITE}/variants/select", {"id": "cape"})
     result, steps = model(studio)
     assert result["context"]["variant"] == "cape"
-    assert steps["tpose"]["lock"] == "needs the Default Outfit's T-pose first"
+    assert not steps["tpose"]["lock"]
     assert steps["mesh"]["lock"] == "needs Cape's T-pose"
     _, steps = model(studio, "?mesh_source=concept")
     assert not steps["mesh"]["lock"]
+    request(studio, "POST", "/api/plugins/lowpoly/variants/update", {"variant": "cape", "outfit_kind": "garment"})
+    assert model(studio)[1]["tpose"]["lock"] == "needs the Default Outfit's T-pose first"
 
 
 def test_prop_clean_view_is_optional_and_has_a_rig_step(plugin_host):

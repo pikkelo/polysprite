@@ -46,11 +46,6 @@ function syncGarmentModeUI() {
   }
   const isGarment = isActiveGarment();
   document.body.classList.toggle("outfit-garment", isGarment);
-  if ($("swap-prompt-fields")) {
-    const tposeMode = activeObj?.tpose_mode ?? "from_concept";
-    const isConceptMode = uiState.activeOutfit !== "default" && !isGarment && tposeMode === "from_concept";
-    $("swap-prompt-fields").hidden = isConceptMode || isGarment;
-  }
   updateExtensionPositions();
   syncGarmentInpaintBox();
 }
@@ -366,9 +361,7 @@ async function initOutfitStrip() {
     const el = document.querySelector("#outfit-deck-grid .outfit-card.active .outfit-card-name");
     if (el && nm) el.textContent = nm;
   });
-  document.querySelectorAll("#outfit-source-row [data-tpose-mode]").forEach((btn) => {
-    btn.onclick = () => updateOutfitSource(btn.dataset.tposeMode);
-  });
+  $("outfit-go-concept").onclick = () => ps.navigate("concept");
   if (typeof initGarmentInpaintStudio === "function") initGarmentInpaintStudio();
 
   const deck = $("outfit-deck-grid");
@@ -484,13 +477,11 @@ async function createNewOutfitQuick(kind = "full") {
     const st = await ps.call("outfits.create", {
       name,
       outfit_kind: isGarment ? "garment" : "full",
-      outfit_prompt: "",
-      outfit_negative: "",
     });
     await applySessionSnapshot(st);
     toast(isGarment
       ? `Created garment '${name}'. Paint its mask over the base T-pose and describe the item.`
-      : `Created variant '${name}'. Generate another T-pose or choose Base to change clothes.`);
+      : `Created variant '${name}'. Change clothes in Concept, then generate the T-pose.`);
   } catch (err) {
     toast(err.message, true);
   } finally {
@@ -512,7 +503,6 @@ async function saveActiveOutfitMeta(silent = true) {
       const st = await ps.call("outfits.update", {
         variant: targetVariant,
         name: name || undefined,
-        ...outfitClothesArgs(),
       });
       if (!_selectingOutfitId && uiState.activeOutfit === targetVariant) {
         await applySessionSnapshot(st);
@@ -638,14 +628,6 @@ async function deleteOutfit(targetId) {
   }
 }
 
-function outfitClothesArgs() {
-  if ($("swap-prompt-fields").hidden || $("cloth-swap-fields").hidden) return {};
-  return {
-    outfit_prompt: $("swap-outfit-prompt").value.trim(),
-    outfit_negative: $("swap-outfit-negative").value.trim(),
-  };
-}
-
 function renderOutfitConceptPicker(activeObj) {
   const picker = $("outfit-concept-picker");
   if (!picker) return;
@@ -687,22 +669,15 @@ function renderOutfitConceptPicker(activeObj) {
       });
       btn.appendChild(bar);
     }
-    btn.onclick = () => updateOutfitSource(null, c.id);
+    btn.onclick = () => updateOutfitConcept(c.id);
     picker.appendChild(btn);
   });
 }
 
-async function updateOutfitSource(mode, conceptId) {
+async function updateOutfitConcept(conceptId) {
   if (uiState.activeOutfit === "default" || uiState.busy) return;
-  const activeObj = getActiveOutfitObj();
-  const nextMode = mode || activeObj?.tpose_mode || "from_concept";
-  const body = { variant: uiState.activeOutfit, tpose_mode: nextMode };
-  if (conceptId !== undefined && conceptId !== null) body.source_concept_id = conceptId;
-  else if (nextMode === "from_concept" && activeObj && !activeObj.source_concept_id && uiState.mainConceptId) {
-    body.source_concept_id = uiState.mainConceptId;
-  }
   try {
-    const st = await ps.call("outfits.update", body);
+    const st = await ps.call("outfits.update", { variant: uiState.activeOutfit, source_concept_id: conceptId });
     await applySessionSnapshot(st);
   } catch (err) {
     toast(err.message, true);
@@ -713,28 +688,14 @@ function renderTPoseSection(preserveDraft = true) {
   const isNonDefault = uiState.activeOutfit !== "default";
   const activeObj = getActiveOutfitObj();
   const isGarment = isActiveGarment();
-  const tposeMode = activeObj?.tpose_mode ?? "from_concept";
-  const isSwap = isNonDefault && tposeMode === "cloth_swap";
-  const isConceptMode = isNonDefault && !isGarment && tposeMode === "from_concept";
-
-  $("swap-strength").hidden = !isSwap;
-  $("ref-strength").closest("label").hidden = isSwap;
-  $("tpose-build").hidden = isSwap || uiState.kind === "prop";
+  const isConceptMode = isNonDefault && !isGarment;
+  $("tpose-build").hidden = isGarment || uiState.kind === "prop";
   $("cloth-swap-fields").hidden = !isNonDefault;
-  if ($("outfit-source-row")) $("outfit-source-row").hidden = !isNonDefault || isGarment;
-  for (const [id, val] of [["outfit-source-swap", "cloth_swap"], ["outfit-source-concept", "from_concept"]]) {
-    const btn = $(id);
-    if (!btn) continue;
-    const active = tposeMode === val;
-    btn.classList.toggle("active", active);
-    btn.setAttribute("aria-pressed", String(active));
-  }
   if ($("outfit-concept-wrap")) $("outfit-concept-wrap").hidden = !isConceptMode;
-  if ($("swap-prompt-fields")) $("swap-prompt-fields").hidden = isConceptMode || isGarment;
   if (isConceptMode) renderOutfitConceptPicker(activeObj);
 
-  $("swap-advanced-wrap").hidden = !isSwap;
-  $("ref-source-row").hidden = isSwap;
+  $("swap-advanced-wrap").hidden = !isGarment;
+  $("ref-source-row").hidden = isGarment;
   $("btn-gen-tpose").title = isNonDefault ? "Generate this outfit's T-pose" : "Generate the T-pose";
   const editBtn = $("btn-edit-tpose");
   editBtn.hidden = !$("panel-3d").classList.contains("no-variants") || !activeObj?.has_tpose;
@@ -745,11 +706,7 @@ function renderTPoseSection(preserveDraft = true) {
   if (activeObj) {
     const focused = preserveDraft ? document.activeElement : null;
     const name = $("swap-outfit-name");
-    const prompt = $("swap-outfit-prompt");
-    const negative = $("swap-outfit-negative");
     if (name !== focused) name.value = activeObj.name || activeObj.id;
-    if (prompt !== focused) prompt.value = activeObj.outfit_prompt || "";
-    if (negative !== focused) negative.value = activeObj.outfit_negative || "";
   }
   syncGarmentModeUI();
   if (typeof xsSyncSeed === "function") xsSyncSeed("tpose");
@@ -823,13 +780,10 @@ function initTposeSizeControls() { tposeMpCtl()?.bind(); }
 async function generateTPose() {
   const activeObj = getActiveOutfitObj();
   const isNonDefault = uiState.activeOutfit !== "default";
-  const tposeMode = activeObj?.tpose_mode ?? "from_concept";
-  const isSwap = isNonDefault && tposeMode === "cloth_swap";
-  const sourceConceptId = !isSwap && isNonDefault
+  const sourceConceptId = !isActiveGarment() && isNonDefault
     ? ((activeObj && activeObj.source_concept_id) || uiState.mainConceptId || null)
     : null;
   const outfitName = ($("swap-outfit-name")?.value || "").trim();
-  const clothes = outfitClothesArgs();
 
   const isPropView = uiState.kind === "prop";
   uiState.liveTposePreview = { variantId: uiState.activeOutfit || "default", url: null };
@@ -840,8 +794,6 @@ async function generateTPose() {
         await ps.call("outfits.update", {
           variant: uiState.activeOutfit,
           name: outfitName || undefined,
-          ...clothes,
-          tpose_mode: tposeMode,
           source_concept_id: sourceConceptId || undefined,
         });
       }
@@ -854,9 +806,7 @@ async function generateTPose() {
       const resolution = tposeResolutionArgs();
       const out = await runEditorJob(uiState.busyLabel, "tpose.generate", {
         variant: uiState.activeOutfit,
-        mode: tposeMode,
         concept_id: sourceConceptId || undefined,
-        ...clothes,
         lock_base_seed: $("ref-lock-seed").checked,
         use_3d_lora_on_swap: useTposeLora,
         swap_lora_3d_strength: swapStrength,
@@ -872,7 +822,7 @@ async function generateTPose() {
         style_y: usePixelLora ? readPixelStyleAxis("ref-style-y") : undefined,
         extra_lora_file: extraLoraFile,
         extra_lora_strength: extraLoraStrength,
-        ref_strength: readRefStrength(),
+        ref_strength: parseFloat($("ref-strength").value || "1.0"),
         ref_end: 1.0,
         ref_megapixels: parseFloat($("ref-megapixels").value || "0.25"),
         remove_bg: true,

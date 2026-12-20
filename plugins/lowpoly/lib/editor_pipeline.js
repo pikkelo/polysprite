@@ -33,7 +33,7 @@ export async function editorReadiness(ctx, args) {
     const mesh = lowpoly || rig || files.exists("hp_mesh.glb");
     const name = outfit.name || variant;
     const { reference, tposeLock, sourceLock, paintLock, paintSource } = pipelineSources(ctx, args, {
-      prop: isProp, isDefault, name, conceptList, tpose,
+      prop: isProp, isDefault, name, outfit, conceptList, tpose,
     });
     const steps = [
       { id: "tpose", done: tpose, lock: tposeLock, optional: isProp },

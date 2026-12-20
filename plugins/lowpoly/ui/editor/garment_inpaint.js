@@ -193,16 +193,10 @@ function garmentEnsureWidgets() {
       denoise: garmentStudio.denoise,
       onPrompt(v) {
         garmentStudio.prompt = v;
-        if ($("swap-outfit-prompt") && $("swap-outfit-prompt").value !== v) {
-          $("swap-outfit-prompt").value = v;
-        }
         garmentSyncUi();
       },
       onNegative(v) {
         garmentStudio.negative = v;
-        if ($("swap-outfit-negative") && $("swap-outfit-negative").value !== v) {
-          $("swap-outfit-negative").value = v;
-        }
         garmentSyncUi();
       },
       onBasePrompt(v) {
@@ -652,8 +646,8 @@ async function openGarmentInpaintStudio(opts = {}) {
       garmentStudio.brush?.clear();
       garmentStudio.basePrompt = garmentDefaultBasePrompt();
     }
-    garmentStudio.prompt = ($("swap-outfit-prompt")?.value || "").trim();
-    garmentStudio.negative = ($("swap-outfit-negative")?.value || "").trim();
+    garmentStudio.prompt = getActiveOutfitObj()?.outfit_prompt || "";
+    garmentStudio.negative = getActiveOutfitObj()?.outfit_negative || "";
   }
   garmentStudio.baseUrl = baseUrl;
   garmentStudio.open = true;

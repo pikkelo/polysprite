@@ -55,15 +55,12 @@ export function character2dInitData(kind = "character") {
   };
 }
 
-export function tposeMode(kind, id, outfit, mode = outfit?.tpose_mode) {
-  if (kind === "prop" || id === "default") return "from_concept";
-  return outfit?.outfit_kind === "garment" || mode !== "from_concept" ? "cloth_swap" : "from_concept";
-}
-
-export function tposeClothes(args, outfit, swap) {
+export function tposeInput(outfit, args) {
+  const garment = outfit?.outfit_kind === "garment" ? outfit : null;
   return {
-    outfit_prompt: args.outfit_prompt ?? (swap ? outfit?.outfit_prompt : ""),
-    outfit_negative: args.outfit_negative ?? (swap ? outfit?.outfit_negative : ""),
+    swap: !!garment || args.mode === "cloth_swap",
+    outfit_prompt: args.outfit_prompt ?? garment?.outfit_prompt,
+    outfit_negative: args.outfit_negative ?? garment?.outfit_negative,
   };
 }
 

@@ -1,5 +1,5 @@
 import { hasMvLayouts } from "./common.js";
-import { data2d, tposeMode, tposeSettings } from "../shared-2d/defaults_2d.js";
+import { data2d, tposeSettings } from "../shared-2d/defaults_2d.js";
 import { cachedFileDims } from "../shared-2d/images_2d.js";
 import { listConceptsSafe } from "../shared-2d/concept_bridge.js";
 import { PROP_CATEGORIES, PROP_VIEWS } from "../shared-2d/presets.js";
@@ -7,17 +7,6 @@ import { skeletonSignature } from "./rig_files.js";
 
 export const LOWPOLY_API = "/api/plugins/lowpoly";
 export const CONCEPT_API = "/api/plugins/concept";
-
-const BASE_VARIANT_STRENGTH = 0.5;
-
-export function tposeStrength(data, id, swap, explicit) {
-  const outfit = data.variants[id] || {};
-  const start = swap && id !== "default" && outfit.outfit_kind !== "garment" ? BASE_VARIANT_STRENGTH : 1;
-  const saved = outfit.ref_strengths
-    ? outfit.ref_strengths[swap ? "cloth_swap" : "from_concept"]
-    : data.ref_meta.ref_strength;
-  return { ref_strength: explicit ?? saved ?? start, ref_strength_default: start };
-}
 
 export async function state2d(ctx) {
   const project = ctx.project.info();
@@ -59,7 +48,6 @@ export async function state2d(ctx) {
   const files = ctx.projectData;
   const active = ctx.project.activeVariant() || "default";
   const outfit = d.variants[active];
-  const swap = tposeMode(project.kind, active, outfit) === "cloth_swap";
   const defaultSig = skeletonSignature(ctx, d.variants.default.rig_info?.joint_positions);
   const variants = ctx.project.listVariants().map(id => {
     const row = d.variants?.[id] || {};
@@ -70,7 +58,7 @@ export async function state2d(ctx) {
       + encodeURIComponent(`${project.path}:${vfiles.stat("tpose.png")?.modified ?? ""}`) : null;
     return {
       outfit_kind: "full", double_sided: false, keep_size: false, skeleton_source: null, weight_method: "transfer",
-      ...row, id, tpose_mode: tposeMode(project.kind, id, row), base_skeleton_stale: baseSig != null && baseSig !== defaultSig, has_tpose: hasTpose,
+      ...row, id, base_skeleton_stale: baseSig != null && baseSig !== defaultSig, has_tpose: hasTpose,
       has_hp_mesh: vfiles.exists("hp_mesh.glb"),
       has_lp_mesh: vfiles.exists("uv_mesh.glb") || vfiles.exists("base_mesh.glb"),
       has_final_mesh: vfiles.exists("textured_mesh.glb"),
@@ -113,7 +101,7 @@ export async function state2d(ctx) {
     kind: project.kind,
     character: d.character,
     meta: d.meta,
-    ref_meta: { ...tposeSettings(d, active), ...tposeStrength(d, active, swap), lock_base_seed: outfit?.lock_base_seed !== false },
+    ref_meta: { ...tposeSettings(d, active), lock_base_seed: outfit?.lock_base_seed !== false },
     seed_locks: { ...d.seed_locks, tpose: d.variants[active]?.tpose_seed_lock ?? -1 },
     bake_cfg: d.bake_cfg,
     refine_cfg: d.refine_cfg,

@@ -150,13 +150,13 @@ async function renderEditorSnapshot(st, current, forceMeshReload) {
   if (typeof ppalNoteSnapshot === "function") ppalNoteSnapshot();
 
   renderOutfitSelectors();
-  renderTPoseSection(sameOutfit);
   if (typeof syncMeshOptionsUI === "function") syncMeshOptionsUI();
   if (typeof renderPaintLayerCount === "function") renderPaintLayerCount();
   // Fold before the refresh lays the cards out: a later fold would close a card opened meanwhile.
   if (forceMeshReload && !uiState.loadedMeshUrl) uiState.autoFoldKey = undefined;
   await psPipelineRefresh();
   if (!current()) return;
+  renderTPoseSection(sameOutfit);
   renderAnimPackUI();
   renderViewsGrid(); // TEXTURE-VIEWS
   await syncViewportAndMeshUI(st, forceMeshReload, current);
@@ -295,9 +295,7 @@ async function initializeEditor() {
       } catch (err) { toast(err.message, true); }
     };
   });
-  ["swap-outfit-name", "swap-outfit-prompt", "swap-outfit-negative"].forEach((id) => {
-    $(id).addEventListener("change", () => saveActiveOutfitMeta(true));
-  });
+  $("swap-outfit-name").addEventListener("change", () => saveActiveOutfitMeta(true));
 
   if ($("btn-remesh-solid")) $("btn-remesh-solid").onclick = remeshAsSolid;
 

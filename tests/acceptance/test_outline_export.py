@@ -54,17 +54,17 @@ def test_outfit_from_concept_and_source_concept_id(tpose_factory):
     red, green = ids
     assert row["main_concept_id"] == green
     created = api(studio, "POST", LOWPOLY + "/variants/create", {
-        "name": "Green Variant", "tpose_mode": "from_concept", "source_concept_id": green,
+        "name": "Green Variant", "source_concept_id": green,
     })
     variant = created["active_variant"]
     part = next(item for item in created["variants"] if item["id"] == variant)
-    assert part["tpose_mode"] == "from_concept" and part["source_concept_id"] == green
+    assert part["source_concept_id"] == green
     updated = api(studio, "POST", LOWPOLY + "/variants/update", {"variant": variant, "source_concept_id": red})
     part = next(item for item in updated["variants"] if item["id"] == variant)
     assert part["source_concept_id"] == red and updated["main_concept_id"] == green
 
     worker.queue("/anima/generate", image=sheet())
-    api(studio, "POST", TPOSE, {"variant": variant, "mode": "from_concept", "concept_id": red})
+    api(studio, "POST", TPOSE, {"variant": variant})
     inputs = worker.inputs("/anima/generate")[-1]
     with Image.open(io.BytesIO(inputs["ref_slots.0.image_path"])) as reference:
         pixel = np.asarray(reference.convert("RGB"))[32, 32]

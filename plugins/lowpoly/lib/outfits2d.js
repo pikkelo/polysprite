@@ -5,7 +5,7 @@ import { encodeRgba, imageSize, randHex } from "../shared-2d/generate2d.js";
 import { base64, decodeBase64, fit, imageReply, png, query, readBlob } from "../shared-2d/images_2d.js";
 import { PROP_CATEGORIES, PROP_VIEWS, defaultTexCfg, validateBakeCfg } from "../shared-2d/presets.js";
 import { offSheet, onSheet } from "../shared-2d/sheets.js";
-import { state2d, tposeStrength } from "./state_2d.js";
+import { state2d } from "./state_2d.js";
 import { INPAINT_ARGS, PICTURE_ARGS, RESTYLE_ARGS, cutoutLayers, editedPicture, styleSlidersAction } from "../shared-2d/pictures.js";
 
 const STATE_FIX = { tool: "get_state", args: {}, needs_user_ok: false };
@@ -15,9 +15,8 @@ const string = { type: "string" };
 const boolean = { type: "boolean" };
 
 const missing = id => actionError("Outfit '" + id + "' not found.", "not_found", { fix: STATE_FIX });
-const modes = { enum: ["auto", "cloth_swap", "from_concept"] };
 const outfitFields = {
-  name: string, outfit_prompt: string, outfit_negative: string, tpose_mode: modes,
+  name: string, outfit_prompt: string, outfit_negative: string,
   outfit_kind: { enum: ["full", "garment"] }, source_concept_id: string, double_sided: boolean, keep_size: boolean,
 };
 
@@ -54,7 +53,7 @@ function outfitPatch(args) {
   for (const k of ["outfit_prompt", "outfit_negative"]) {
     if (args[k] != null) patch[k] = args[k].trim();
   }
-  for (const k of ["outfit_kind", "double_sided", "keep_size", "tpose_mode"]) {
+  for (const k of ["outfit_kind", "double_sided", "keep_size"]) {
     if (args[k] != null) patch[k] = args[k];
   }
   if (args.source_concept_id != null) patch.source_concept_id = args.source_concept_id.trim() || null;
@@ -76,11 +75,11 @@ export function createOutfit(ctx, args) {
   const defaultRig = ctx.variantData("default").exists("rigged_mesh.glb");
   const data = data2d(ctx);
   const baseOutfit = data.variants.default;
+  const meta = baseOutfit.ref_meta ?? data.ref_meta;
   ctx.project.createVariant(id);
   updateVariant(ctx, id, {
-    outfit_prompt: "", outfit_negative: "", outfit_kind: "full", tpose_mode: garment ? "cloth_swap" : "from_concept",
-    ref_strengths: garment ? {} : { from_concept: tposeStrength(data, "default", false).ref_strength },
-    ref_meta: baseOutfit.ref_meta ?? data.ref_meta, tpose_build: garment ? null : baseOutfit.tpose_build ?? null,
+    outfit_prompt: "", outfit_negative: "", outfit_kind: "full",
+    ref_meta: garment ? { ...meta, ref_strength: 1 } : meta, tpose_build: garment ? null : baseOutfit.tpose_build ?? null,
     source_concept_id: baseOutfit.source_concept_id ?? null,
     double_sided: false, keep_size: false, tpose_seed: null, tpose_warning: null, tex_cfg: defaultTexCfg(),
     ...(defaultRig || garment ? { rig_mode: "base" } : {}), ...patch,
@@ -421,7 +420,7 @@ export function buildOutfitActions() {
             throw actionError("The default outfit must be a full outfit.", "bad_request", { field: "outfit_kind" });
           }
           if (!Object.keys(patch).length) {
-            throw actionError("Nothing to change: give name, outfit_prompt, outfit_negative, outfit_kind, tpose_mode, source_concept_id, double_sided or keep_size.");
+            throw actionError("Nothing to change: give name, outfit_prompt, outfit_negative, outfit_kind, source_concept_id, double_sided or keep_size.");
           }
           updateVariant(ctx, id, patch);
           return editorState(ctx);

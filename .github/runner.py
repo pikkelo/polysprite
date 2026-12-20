@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import tomllib
 import zipfile
 
@@ -84,9 +85,9 @@ def cef():
     sha = ("c81c34d048d87276f4a18f0b000206710a1709bb67dd658948b87100e1a538da" if WINDOWS else
            "e87e2c76304372dd28b899ceb6efa4b353f52700594ddc358a8237ec07ec6492")
     archive = download("https://cef-builds.spotifycdn.com/" + name.replace("+", "%2B"), sha)
-    folder = WORK / "cef"
-    folder.mkdir()
-    subprocess.run(["tar", "-xf", archive, "-C", folder, "--strip-components=1"], check=True)
+    with tarfile.open(archive) as bundle:  # tar hangs on bzip2 on windows-2022
+        bundle.extractall(WORK, filter="data")
+    folder = WORK / name.removesuffix(".tar.bz2")
     for part in ("Release", "Resources"):
         for path in (folder / part).iterdir():
             path.rename(folder / path.name)

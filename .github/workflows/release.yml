@@ -61,6 +61,8 @@ jobs:
         run: ./scripts/package_release.ps1
       - if: runner.os == 'Linux'
         run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet  # Chromium and the build need the space
+          df -h /
           sudo apt-get install -y libclang-dev libgtk-4-dev libssl-dev libx11-xcb1
           python .github/runner.py cef
       - if: runner.os == 'Linux'

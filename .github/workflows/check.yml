@@ -38,6 +38,9 @@ jobs:
       - run: cargo xtask test --app
       - uses: ./.github/actions/native
       - if: runner.os == 'Linux'
-        run: sudo apt-get install -y libclang-dev libgtk-4-dev libssl-dev libx11-xcb1
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet  # Chromium and the build need the space
+          df -h /
+          sudo apt-get install -y libclang-dev libgtk-4-dev libssl-dev libx11-xcb1
       - run: python .github/runner.py cef
       - run: cargo xtask test --rust-only

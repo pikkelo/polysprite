@@ -47,9 +47,15 @@ function isBlobHandle(v) {
   return v !== null && typeof v === "object" && typeof v.$blob === "string" && v.$blob.length > 0;
 }
 
+function saveErase(ctx, item, blob) {
+  item.erased_pixels = blob ? Number(ctx.nd.fromImage(blob).get(":, :, 3").gt(0).countNonzero()) : 0;
+  item.erase_path = item.erased_pixels ? `items/${item.id}/erase.png` : null;
+  if (item.erase_path) ctx.projectData.writeBlob(item.erase_path, blob);
+}
+
 function layerEntryFor(ctx, it) {
-  const add = readBlob(ctx.projectData, it.path);
-  const erase = it.erase_path ? readBlob(ctx.projectData, it.erase_path) : null;
+  const add = it.add || readBlob(ctx.projectData, it.path);
+  const erase = "erase" in it ? it.erase : it.erase_path ? readBlob(ctx.projectData, it.erase_path) : null;
   if (!add && !erase) return null;
   return erase ? { add, erase } : add;
 }
@@ -57,9 +63,25 @@ function layerEntryFor(ctx, it) {
 const layerEntries = (ctx, items) => items.map((it) => layerEntryFor(ctx, it)).filter(Boolean);
 
 // The character or prop wearing an outfit, as it is worn now.
-export function outfitPicture(ctx, group, base) {
-  const worn = compositeStack1x(ctx, base.blob, layerEntries(ctx, wornItems(group)), base.width, base.height);
-  return group.settings.outline ? outlinePicture(ctx, worn, group.settings.outline) : worn;
+export function outfitPicture(ctx, group, base, edits = [], outline = group.settings.outline) {
+  const pieces = wornItems(group).map((it) => ({ ...it }));
+  for (const { item_id, layer_b64, erase_b64 } of edits) {
+    const piece = item_id ? pieces.find((it) => it.id === item_id) : {};
+    if (!piece) continue;
+    if (!item_id) pieces.push(piece);
+    if (layer_b64) piece.add = decodeImageBase64(ctx, layer_b64, "layer_b64").blob;
+    if (erase_b64 !== undefined) piece.erase = erase_b64 ? decodeImageBase64(ctx, erase_b64, "erase_b64").blob : null;
+  }
+  const worn = compositeStack1x(ctx, base.blob, layerEntries(ctx, pieces), base.width, base.height);
+  return outline && outline.outline !== "none" ? outlinePicture(ctx, worn, outline) : worn;
+}
+
+export async function previewOutfit(ctx, { group_id, edits, outline }) {
+  const state = loadSpriteState(ctx);
+  const group = findGroup(state, group_id);
+  const base = await resolveGroupBase(ctx, state, group);
+  if (!base) throw actionError("No base image set for this layer group.", "not_found");
+  return { image_b64: blobToBase64(ctx, outfitPicture(ctx, group, base, edits, outline)) };
 }
 
 function hasTransparency(ctx, blob) {
@@ -603,11 +625,6 @@ export async function generateSprites(ctx, args) {
     const files = itemFiles(id, false);
     ctx.projectData.writeBlob(files.cutout_path, hooked);
     ctx.projectData.writeBlob(files.path, hooked);
-    let erasePath = null;
-    if (diff.eraseBlob) {
-      erasePath = `items/${id}/erase.png`;
-      ctx.projectData.writeBlob(erasePath, diff.eraseBlob);
-    }
     const label = String(args.label || promptText || (userNeg ? `Remove ${userNeg}` : "")).trim().slice(0, 48)
       || `Piece ${group.items.length + 1}`;
     const item = {
@@ -621,8 +638,6 @@ export async function generateSprites(ctx, args) {
       width: gridW,
       height: gridH,
       ...files,
-      erase_path: erasePath,
-      erased_pixels: diff.erasedPixels || 0,
       cutout_manual: false,
       source_concept_id: source.id,
       visible: true,
@@ -634,6 +649,7 @@ export async function generateSprites(ctx, args) {
       created_at: nowStamp(),
       updated_at: nowStamp(),
     };
+    saveErase(ctx, item, diff.eraseBlob);
     group.items.push(item);
     saveSpriteState(ctx, state);
     return { ok: true, interrupted: false, generated: [publicItem(group, item)], group_id: group.id };
@@ -811,7 +827,7 @@ async function runSpriteInpaintPass(ctx, args) {
       : (targetItem ? readBlob(ctx.projectData, targetItem.path) : null);
     const prevErase = args.base_erase_b64?.trim()
       ? decodeImageBase64(ctx, args.base_erase_b64, "base_erase_b64").blob
-      : (targetItem && targetItem.erase_path ? readBlob(ctx.projectData, targetItem.erase_path) : null);
+      : (args.base_erase_b64 === undefined && targetItem?.erase_path ? readBlob(ctx.projectData, targetItem.erase_path) : null);
 
     const visibleUnder = layerEntries(ctx, wornItems(group).filter((it) => it.id !== targetItem?.id));
     const activeEntry = prevLayer || prevErase
@@ -1015,7 +1031,7 @@ export async function restyleSpritePreview(ctx, args) {
   const { palette } = await resolvePaletteInfo(ctx, ownPalette ?? picturePalette(group, item) ?? source?.palette);
   const under = worn ? layerEntries(ctx, wornItems(group).filter((it) => it.id !== item.id)) : [];
   const erase = base_erase_b64 ? decodeImageBase64(ctx, base_erase_b64, "base_erase_b64").blob
-    : item.erase_path ? readBlob(ctx.projectData, item.erase_path) : null;
+    : base_erase_b64 === undefined && item.erase_path ? readBlob(ctx.projectData, item.erase_path) : null;
   const picture = worn ? compositeStack1x(ctx, source.blob, [...under, { add: own, erase }], width, height) : own;
   const area = mask_b64 ? decodeImageBase64(ctx, mask_b64, "mask").blob : null;
   const mask = worn ? drawnPixels(ctx, own, area) : area;
@@ -1107,12 +1123,7 @@ export async function inpaintSpriteApply(ctx, args) {
     if (targetItem) {
       ctx.projectData.writeBlob(targetItem.path, layerBlob);
       if (targetItem.cutout_path) ctx.projectData.writeBlob(targetItem.cutout_path, layerBlob);
-      if (eraseBlob) {
-        if (!targetItem.erase_path) targetItem.erase_path = `items/${targetItem.id}/erase.png`;
-        ctx.projectData.writeBlob(targetItem.erase_path, eraseBlob);
-      } else {
-        targetItem.erase_path = null;
-      }
+      saveErase(ctx, targetItem, eraseBlob);
       if (args.palette) targetItem.palette = await resolveRef(ctx, args.palette);
       if (promptText) targetItem.prompt = promptText;
       if (combinedNeg) targetItem.negative = combinedNeg;
@@ -1133,11 +1144,6 @@ export async function inpaintSpriteApply(ctx, args) {
     const files = itemFiles(id, false);
     ctx.projectData.writeBlob(files.cutout_path, layerBlob);
     ctx.projectData.writeBlob(files.path, layerBlob);
-    let erasePath = null;
-    if (eraseBlob) {
-      erasePath = `items/${id}/erase.png`;
-      ctx.projectData.writeBlob(erasePath, eraseBlob);
-    }
     const item = {
       id,
       group_id: group.id,
@@ -1149,8 +1155,6 @@ export async function inpaintSpriteApply(ctx, args) {
       width: base.width,
       height: base.height,
       ...files,
-      erase_path: erasePath,
-      erased_pixels: Number(args.erased_pixels) || 0,
       cutout_manual: false,
       source_concept_id: base.id,
       visible: true,
@@ -1162,6 +1166,7 @@ export async function inpaintSpriteApply(ctx, args) {
       created_at: nowStamp(),
       updated_at: nowStamp(),
     };
+    saveErase(ctx, item, eraseBlob);
     group.items.push(item);
     saveSpriteState(ctx, state);
     return { ok: true, interrupted: false, item: publicItem(group, item), group_id: group.id };
@@ -1225,16 +1230,11 @@ export async function inpaintSprite(ctx, args) {
   const pass = await runSpriteInpaintPass(ctx, args);
   if (pass.interrupted) return { ok: true, interrupted: true, group_id: pass.group?.id || args.group_id };
   if (pass.mode === "layers") {
-    const { state, group, base, targetItem, palInfo, promptText, userNeg, combinedNeg, seed, gridW, gridH, layerBlob, eraseBlob, changedPixels, erasedPixels } = pass;
+    const { state, group, base, targetItem, palInfo, promptText, userNeg, combinedNeg, seed, gridW, gridH, layerBlob, eraseBlob, changedPixels } = pass;
     if (targetItem) {
       ctx.projectData.writeBlob(targetItem.path, layerBlob);
       if (targetItem.cutout_path) ctx.projectData.writeBlob(targetItem.cutout_path, layerBlob);
-      if (eraseBlob) {
-        if (!targetItem.erase_path) targetItem.erase_path = `items/${targetItem.id}/erase.png`;
-        ctx.projectData.writeBlob(targetItem.erase_path, eraseBlob);
-      } else {
-        targetItem.erase_path = null;
-      }
+      saveErase(ctx, targetItem, eraseBlob);
       if (promptText) targetItem.prompt = promptText;
       targetItem.negative = combinedNeg;
       targetItem.seed = seed;
@@ -1247,11 +1247,6 @@ export async function inpaintSprite(ctx, args) {
     const files = itemFiles(id, false);
     ctx.projectData.writeBlob(files.cutout_path, layerBlob);
     ctx.projectData.writeBlob(files.path, layerBlob);
-    let erasePath = null;
-    if (eraseBlob) {
-      erasePath = `items/${id}/erase.png`;
-      ctx.projectData.writeBlob(erasePath, eraseBlob);
-    }
     const item = {
       id,
       group_id: group.id,
@@ -1264,8 +1259,6 @@ export async function inpaintSprite(ctx, args) {
       width: gridW,
       height: gridH,
       ...files,
-      erase_path: erasePath,
-      erased_pixels: erasedPixels,
       cutout_manual: false,
       source_concept_id: base.id,
       visible: true,
@@ -1277,6 +1270,7 @@ export async function inpaintSprite(ctx, args) {
       created_at: nowStamp(),
       updated_at: nowStamp(),
     };
+    saveErase(ctx, item, eraseBlob);
     group.items.push(item);
     saveSpriteState(ctx, state);
     return { ok: true, interrupted: false, item: publicItem(group, item), group_id: group.id };
@@ -1308,6 +1302,10 @@ export async function applySpriteEdits(ctx, args) {
     const cur = readBlob(ctx.projectData, item.path);
     if (!cur) throw actionError("Layer image is missing.", "not_found");
     const [lw, lh] = imageSize(ctx, cur);
+    if ("erase_b64" in args) {
+      const mask = args.erase_b64 ? decodeImageBase64(ctx, args.erase_b64, "erase_b64").blob : null;
+      saveErase(ctx, item, mask);
+    }
     let nextBlob = cur;
     if (args.paint_b64) {
       const painted = decodeImageBase64(ctx, args.paint_b64, "painted layer").blob;
@@ -1319,20 +1317,22 @@ export async function applySpriteEdits(ctx, args) {
       nextBlob = applyLayerCutout(ctx, nextBlob, edited);
       item.cutout_manual = true;
     }
-    const hooked = preserveHiddenRgb(ctx, cur, await runSpritePostHook(ctx, {
-      image: nextBlob,
-      raw: nextBlob,
-      cutout: nextBlob,
-      mode: "layers",
-      group_id: group.id,
-      item_id: item.id,
-      post_cfg: item.post_cfg,
-    }));
-    ctx.projectData.writeBlob(item.path, hooked);
-    if (item.cutout_path) ctx.projectData.writeBlob(item.cutout_path, hooked);
-    const [nw, nh] = imageSize(ctx, hooked);
-    item.width = nw;
-    item.height = nh;
+    if (nextBlob !== cur) {
+      const hooked = preserveHiddenRgb(ctx, cur, await runSpritePostHook(ctx, {
+        image: nextBlob,
+        raw: nextBlob,
+        cutout: nextBlob,
+        mode: "layers",
+        group_id: group.id,
+        item_id: item.id,
+        post_cfg: item.post_cfg,
+      }));
+      ctx.projectData.writeBlob(item.path, hooked);
+      if (item.cutout_path) ctx.projectData.writeBlob(item.cutout_path, hooked);
+      const [nw, nh] = imageSize(ctx, hooked);
+      item.width = nw;
+      item.height = nh;
+    }
     item.updated_at = nowStamp();
     saveSpriteState(ctx, state);
     return { ok: true, item: publicItem(group, item), group_id: group.id };
@@ -1512,13 +1512,23 @@ export async function collectExportFiles(ctx, groupId = null) {
       }
     } else if (g.mode === "layers") {
       const base = await resolveGroupBase(ctx, state, g);
+      const pieces = [];
       if (base?.blob) entries[`sprites/${gSlug}/00_base.png`] = base.blob;
       g.items.forEach((it, idx) => {
         const blob = readBlob(ctx.projectData, it.path);
         if (!blob) return;
         const num = String(idx + 1).padStart(2, "0");
-        entries[`sprites/${gSlug}/${num}_${slugify(it.label || it.id, "layer", 32)}.png`] = blob;
+        const file = `${num}_${slugify(it.label || it.id, "layer", 32)}.png`;
+        const erase = it.erase_path && readBlob(ctx.projectData, it.erase_path);
+        const mask = erase ? `masks/${file}` : null;
+        entries[`sprites/${gSlug}/${file}`] = blob;
+        if (mask) entries[`sprites/${gSlug}/${mask}`] = erase;
+        pieces.push({ file, visible: it.visible !== false, mask });
       });
+      if (pieces.length) {
+        const manifest = { pieces, outline: g.settings.outline || null };
+        entries[`sprites/${gSlug}/manifest.json`] = ctx.blobs.create(new TextEncoder().encode(JSON.stringify(manifest)));
+      }
       if (base?.blob && (wornItems(g).length || g.settings.outline)) entries[`sprites/${gSlug}/composite.png`] = outfitPicture(ctx, g, base);
     } else {
       const used = new Set();

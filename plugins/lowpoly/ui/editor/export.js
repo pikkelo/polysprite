@@ -194,7 +194,6 @@ async function exportSaveZipRun(ids, q) {
     }
     uiState.lastExport = res;
     renderLastExport();
-    document.dispatchEvent(new CustomEvent("ps:exported", { detail: { outfits: ids.length, file: res.file, folder: res.folder, path: res.path } })); // theme.js: "Boxed!"
     toast(`Saved ${res.file} in the exports folder.`);
   } catch (err) {
     if (isAbortError(err)) notifyStopped();

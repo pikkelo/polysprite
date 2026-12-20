@@ -334,16 +334,8 @@ async function rigActiveMesh() {
       uiState.rigPreviewHost = null;
       $("viewport")?.classList.remove("rig-preview");
       uiState.activeMeshStage = "rigged";
-      uiState.skeletonVisible = true;
       await applySessionSnapshot(await editorState(), true);
-      if ($("hud-skeleton")) {
-        $("hud-skeleton").checked = true;
-        $("hud-skeleton").classList.add("active");
-      }
-      LiteViewer.setSkeletonVisible?.(true);
-      if (typeof viewControls !== "undefined" && typeof viewControls.sync === "function") viewControls.sync();
-      if (preset !== "base") setActiveEditTool("joints");
-      else if (uiState.editTool !== "orbit") setActiveEditTool("orbit");
+      if (uiState.editTool !== "orbit") setActiveEditTool("orbit");
       renderRigType();
       toast("Rig applied.");
     });

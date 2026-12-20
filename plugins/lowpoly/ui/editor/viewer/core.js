@@ -801,6 +801,7 @@
         delete ent.geo.attributes.uv;
         delete ent.geo.attributes.skinIndex;
         delete ent.geo.attributes.skinWeight;
+        delete ent.geo.attributes._wiggle;
         if (typeof ent.geo.dispose === "function") ent.geo.dispose();
       }
       if (ent.mat) {
@@ -896,6 +897,7 @@
     geo.setIndex(new THREE.BufferAttribute(flipped, 1));
     if (srcGeo.attributes.uv) geo.setAttribute("uv", srcGeo.attributes.uv);
     if (srcGeo.attributes.skinIndex) geo.setAttribute("skinIndex", srcGeo.attributes.skinIndex);
+    if (srcGeo.attributes._wiggle) geo.setAttribute("_wiggle", srcGeo.attributes._wiggle);
     if (srcGeo.attributes.skinWeight) geo.setAttribute("skinWeight", srcGeo.attributes.skinWeight);
     return geo;
   }
@@ -978,6 +980,7 @@
         side: THREE.FrontSide,
         skinning: skinned,
       });
+      attachPs1WiggleShader(mat, _viewerWiggleRig.uniforms);
       const hull = skinned ? new THREE.SkinnedMesh(geo, mat) : new THREE.Mesh(geo, mat);
       if (skinned) {
         hull.bind(mesh.skeleton, mesh.bindMatrix);

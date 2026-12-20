@@ -103,6 +103,7 @@
       data = text;
     }
     if (!res.ok) throw psError(res.status, data, `The request failed (HTTP ${res.status}).`);
+    if (data?.exported === true) window.PolyspriteTheme.showBoxed({ file: data.file, path: data.path });
     return data;
   }
 

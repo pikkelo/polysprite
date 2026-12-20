@@ -1,4 +1,30 @@
+const buildRow = { id: "build", left: "Long legs", right: "Chibi", fixed: true, max: 1 };
+const tposeBuild = { list: [buildRow], values: {} };
+let buildControl;
+
+function restoreTposeBuild({ build = 0, build_sliders = [] } = {}) {
+  tposeBuild.list = [buildRow, ...build_sliders.map(({ left, right }) => ({
+    id: styleSliderId(left, right), left, right, max: 1,
+  }))];
+  tposeBuild.values = { build, ...styleValuesFromPayload(build_sliders) };
+  buildControl?.render();
+}
+
+function tposeBuildArgs() {
+  if ($("tpose-build").hidden) return {};
+  return {
+    build: styleValue(tposeBuild.values, buildRow),
+    build_sliders: tposeBuild.list.slice(1).map(s => ({
+      left: s.left, right: s.right, value: styleValue(tposeBuild.values, s),
+    })),
+  };
+}
+
 function initAutoTagsFields() {
+  buildControl = mountStyleSliders($("tpose-build"), tposeBuild, {
+    pixel: () => false, origin: () => 0, pairs: true, rowDefaults: { max: 1 },
+    onInput() { buildControl.render(); schedulePromptPreview(); },
+  });
   const box = document.createElement("div");
   box.className = "final-prompt";
   box.setAttribute("role", "note");
@@ -21,6 +47,7 @@ function schedulePromptPreview() {
   promptTimer = setTimeout(async () => {
     try {
       const args = {
+        ...tposeBuildArgs(),
         kind: "tpose", variant, prompt: $("ref-prompt").value, negative: $("ref-negative").value,
         mode: effectiveOutfitTposeMode(getActiveOutfitObj()),
         outfit_prompt: $("swap-outfit-prompt").value,

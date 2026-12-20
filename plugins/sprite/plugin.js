@@ -298,7 +298,7 @@ async function exportZipAction(ctx, args = {}) {
   const slug = slugify(ctx.project.info()?.title || ctx.project.info()?.name, "sprites", 36);
   const filename = `${slug}_sprites.zip`;
   const saved = ctx.exports.writeNewBlob(filename, blob);
-  return { ok: true, ...saved, files: names };
+  return { ok: true, ...saved, files: names, exported: true };
 }
 
 const blobSchema = { type: "object", properties: { $blob: { type: "string" } }, required: ["$blob"] };

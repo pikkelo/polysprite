@@ -95,9 +95,7 @@ document.getElementById("app").innerHTML = `
           ${xsShapeRow("ref-aspect", [])}
           ${xsMegapixelsRow("tpose-megapixels", "tpose-size")}
           ${xsSeedRow("tpose", "ref-seed")}
-
-
-
+          <div id="tpose-build" hidden></div>
 
           <details class="subbox">
             <summary><span class="char-only">T-Pose Prompt</span><span class="prop-only">Clean View Prompt</span></summary>

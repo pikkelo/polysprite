@@ -198,6 +198,7 @@ function applyBakeCfgToInputs(cfg) {
 }
 
 function applyRefMetaToInputs(rm) {
+  restoreTposeBuild(rm ?? {});
   // An outfit that saved no choice shows the default, not the previous outfit's.
   if ($("ref-lock-seed")) $("ref-lock-seed").checked = rm?.lock_base_seed !== false;
   const shape = $("ref-aspect");

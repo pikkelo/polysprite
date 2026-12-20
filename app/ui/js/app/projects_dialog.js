@@ -1009,7 +1009,11 @@ async function exportProject(path) {
   setBusy(true, "Exporting project…", "project_open");
   try {
     const out = await api("/projects/export/pick", { method: "POST", body: JSON.stringify({ project: path }) });
-    if (!out.cancelled) toast(`Saved ${String(out.path).split(/[\\/]/).pop()}`);
+    if (!out.cancelled) {
+      const name = String(out.path).split(/[\\/]/).pop();
+      toast(`Saved ${name}`);
+      window.PolyspriteTheme.showBoxed({ name });
+    }
   } catch (err) {
     toast(err.message, true);
   } finally {

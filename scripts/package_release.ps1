@@ -7,8 +7,6 @@ Builds the Polysprite release zip in dist\.
   and ort\ ONNX Runtime) + app\ (ui\, assets\) + plugins\ + LICENSES\ (with rust-crates.txt, built by crate_licenses.py)
   plus <zip>.sha256, <zip>.scan.json (machine-path / identity scan) and SHA256SUMS.txt.
 
-  -ModelsDir <path> (or -IncludeModels) adds weights under data\models\.
-
 <version> is "version" in src-tauri\tauri.conf.json. polysprite.exe (cargo xtask build) is built with
 --remap-path-prefix so no local paths are embedded. User and dev state (workspace, projects\, logs\,
 exports\, settings.json, dev.local) are excluded.
@@ -19,15 +17,10 @@ powershell -ExecutionPolicy Bypass -File scripts\package_release.ps1
 param(
     [switch]$IncludeDocs,
     [switch]$AllowUntracked,
-    [switch]$IncludeModels,
-    [string]$ModelsDir = "",
     [string]$OutDir = ""
 )
 
 $ErrorActionPreference = "Stop"
-if ($ModelsDir -and $ModelsDir.Trim()) {
-    $IncludeModels = $true
-}
 
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -40,27 +33,6 @@ $conf = Get-Content -Raw -Encoding UTF8 (Join-Path $Root "src-tauri\tauri.conf.j
 $Version = [string]$conf.version
 if (-not $Version) { throw "No version in src-tauri\tauri.conf.json" }
 Write-Host "[package] Polysprite $Version -> $OutDir" -ForegroundColor Cyan
-
-function Resolve-ModelsDir([string]$RawPath) {
-    if (-not (Test-Path -LiteralPath $RawPath -PathType Container)) {
-        throw "[package] models folder not found: $RawPath"
-    }
-    $resolved = (Resolve-Path -LiteralPath $RawPath).Path.TrimEnd('\', '/')
-    $leaf = Split-Path -Leaf $resolved
-    $hasAnima = Test-Path -LiteralPath (Join-Path $resolved "anima") -PathType Container
-    $hasNestedAnima = Test-Path -LiteralPath (Join-Path $resolved "models\anima") -PathType Container
-    if ($leaf.Equals("models", [System.StringComparison]::OrdinalIgnoreCase)) {
-        return $resolved
-    }
-    if ($hasAnima -and -not $hasNestedAnima) {
-        return $resolved
-    }
-    $sub = Join-Path $resolved "models"
-    if (Test-Path -LiteralPath $sub -PathType Container) {
-        return $sub
-    }
-    throw "[package] '$resolved' does not contain a 'models\' or 'anima\' folder"
-}
 
 $HelperPython = $env:POLYSPRITE_TEST_PYTHON
 if (-not $HelperPython) {
@@ -123,7 +95,6 @@ if ($IncludeDocs) { $ShippedDocs += @("docs/PLUGINS.md", "docs/SETUP.md") }
 $ExclDirs = [System.Collections.Generic.HashSet[string]]::new([string[]]@("__pycache__", "node_modules", ".git", "build", "dist"), [System.StringComparer]::OrdinalIgnoreCase)
 $ExclNames = [System.Collections.Generic.HashSet[string]]::new([string[]]@("thumbs.db", ".ds_store", "desktop.ini", "requirements-tests.lock", "requirements-ort.lock"), [System.StringComparer]::OrdinalIgnoreCase)
 $ExclSuffixes = @(".pyc", ".pyo", ".tmp", ".part", ".pdb", ".gpu-check.json")
-$WeightSuffixes = @(".safetensors", ".gguf", ".onnx", ".bin", ".ckpt", ".pt", ".pth")
 $StoreSuffixes = @(".safetensors", ".gguf", ".onnx", ".bin", ".ckpt", ".pt", ".pth", ".png", ".jpg", ".jpeg", ".webp", ".gz", ".zip", ".7z", ".mp4", ".glb", ".ico")
 
 function Test-ExcludedFile([string]$Name) {
@@ -199,79 +170,6 @@ $Entries.Add([PSCustomObject]@{ Arc = "LICENSES/rust-crates.txt"; Src = $CrateLi
 Add-DirTree "plugins" $true
 foreach ($df in $ShippedDocs) { Add-RelFile $df $true }
 
-# The only LoRAs and adapters a models package may carry: our own, plus the reference adapter the app
-# requires (credited in THIRD_PARTY_NOTICES.md). Anything else under anima\loras\ or anima\adapters\ stays out.
-$BundledLoras = [System.Collections.Generic.HashSet[string]]::new([string[]]@(
-    "anima/adapters/front_tpose.safetensors",
-    "anima/adapters/alpha.safetensors",
-    "anima/adapters/mvpaint.safetensors",
-    "anima/adapters/anima_ref_adapter_v2_r64.safetensors",
-    "anima/loras/pixel_art.safetensors",
-    "anima/loras/gamecg.safetensors",
-    "anima/loras/pixel_painterly.safetensors",
-    "anima/loras/pixel_retro.safetensors"
-), [System.StringComparer]::OrdinalIgnoreCase)
-
-$ModelFileCount = 0
-if ($IncludeModels) {
-    $modelsSrcRaw = if ($ModelsDir -and $ModelsDir.Trim()) {
-        $ModelsDir.Trim()
-    } elseif ($env:POLYSPRITE_MODELS_ROOT -and $env:POLYSPRITE_MODELS_ROOT.Trim()) {
-        $env:POLYSPRITE_MODELS_ROOT.Trim()
-    } else {
-        Join-Path $Root "data"
-    }
-    $ResolvedModels = Resolve-ModelsDir $modelsSrcRaw
-    $ModelExclDirs = [System.Collections.Generic.HashSet[string]]::new([string[]]@(".cache", ".locks", "__pycache__", ".git"), [System.StringComparer]::OrdinalIgnoreCase)
-    $ModelExclNames = [System.Collections.Generic.HashSet[string]]::new([string[]]@("thumbs.db", ".ds_store", "desktop.ini", "cachedir.tag"), [System.StringComparer]::OrdinalIgnoreCase)
-    $ModelExclSuffixes = @(".tmp", ".part", ".metadata")
-    $ModelBytes = [int64]0
-    $ModelWeightCount = 0
-    $modelCollected = [System.Collections.Generic.List[object]]::new()
-    $mStack = [System.Collections.Generic.Stack[string]]::new()
-    $mStack.Push($ResolvedModels)
-    while ($mStack.Count -gt 0) {
-        $cur = $mStack.Pop()
-        foreach ($d in (Get-ChildItem -LiteralPath $cur -Directory -Force)) {
-            if ($d.Name.Equals(".polysprite_downloading", [System.StringComparison]::OrdinalIgnoreCase)) {
-                throw "[package] Unfinished model download detected: $($d.FullName)"
-            }
-            if ($ModelExclDirs.Contains($d.Name) -or $d.Name.StartsWith(".git")) { continue }
-            $mStack.Push($d.FullName)
-        }
-        foreach ($f in (Get-ChildItem -LiteralPath $cur -File -Force)) {
-            if ($f.Name.Equals(".polysprite_downloading", [System.StringComparison]::OrdinalIgnoreCase)) {
-                throw "[package] Unfinished model download detected: $($f.FullName)"
-            }
-            $fLow = $f.Name.ToLowerInvariant()
-            if ($ModelExclNames.Contains($fLow) -or $fLow.StartsWith(".git")) { continue }
-            $skipModelFile = $false
-            foreach ($ms in $ModelExclSuffixes) {
-                if ($fLow.EndsWith($ms)) { $skipModelFile = $true; break }
-            }
-            if ($skipModelFile) { continue }
-            $relSub = $f.FullName.Substring($ResolvedModels.Length).TrimStart('\', '/') -replace '\\', '/'
-            if (($relSub -like "anima/loras/*" -or $relSub -like "anima/adapters/*") -and -not $BundledLoras.Contains($relSub)) {
-                Write-Host "[package] Leaving out $relSub (not on the bundled LoRA list)" -ForegroundColor Yellow
-                continue
-            }
-            $modelCollected.Add([PSCustomObject]@{ Arc = "data/models/$relSub"; Src = $f.FullName; Len = $f.Length; Low = $fLow })
-        }
-    }
-    foreach ($m in ($modelCollected | Sort-Object { $_.Arc.ToLowerInvariant() })) {
-        $Entries.Add([PSCustomObject]@{ Arc = $m.Arc; Src = $m.Src })
-        $ModelFileCount++
-        $ModelBytes += $m.Len
-        foreach ($ws in $WeightSuffixes) {
-            if ($m.Low.EndsWith($ws)) { $ModelWeightCount++; break }
-        }
-    }
-    if ($ModelWeightCount -eq 0) {
-        throw "[package] no model weight files found under $ResolvedModels"
-    }
-    Write-Host ("[package] Bundling {0} model files ({1:N2} GB) from {2}" -f $ModelFileCount, ($ModelBytes / 1GB), $ResolvedModels) -ForegroundColor Cyan
-}
-
 if ($Untracked.Count -gt 0 -and -not $AllowUntracked) {
     throw ("[package] $($Untracked.Count) file(s) in shipped folders are not tracked by git (commit them or pass -AllowUntracked):`n  " + ($Untracked -join "`n  "))
 }
@@ -294,7 +192,7 @@ foreach ($e in $Entries) {
 
 # Write a temporary ZIP, then inspect the actual filenames and decompressed contents.
 New-Item -ItemType Directory -Force $OutDir | Out-Null
-$ZipName = if ($IncludeModels) { "Polysprite-$Version-win64-models.zip" } else { "Polysprite-$Version-win64.zip" }
+$ZipName = "Polysprite-$Version-win64.zip"
 $ZipPath = Join-Path $OutDir $ZipName
 $TmpZip = "$ZipPath.partial"
 if (Test-Path -LiteralPath $TmpZip) { Remove-Item -LiteralPath $TmpZip -Force }
@@ -368,8 +266,6 @@ $ZippedBytes = (Get-Item -LiteralPath $ZipPath).Length
 $Report = [ordered]@{
     zip            = $ZipLeaf
     files          = $Sorted.Count
-    model_files    = $ModelFileCount
-    include_models = [bool]$IncludeModels
     unzipped_bytes = $TotalBytes
     zipped_bytes   = $ZippedBytes
     sha256         = $Sha

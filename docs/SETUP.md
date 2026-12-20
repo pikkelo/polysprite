@@ -107,9 +107,8 @@ powershell -ExecutionPolicy Bypass -File scripts\package_release.ps1
 Builds `polysprite.exe`, stages MSVC CRT/OpenMP DLLs + `runtime.manifest` + `runtime\ort\`, and
 writes `Polysprite-<version>-win64.zip` (`polysprite.exe`, `runtime\`, `app\`, `plugins\`, licences, README,
 INSTALL.txt, `docs\API.md`), checksums, and a privacy and path scan into `dist\`. Packaging fails if a
-shipped file is untracked, a Git LFS pointer, an unfinished download, or contains this machine's paths or
-the git identity. `-IncludeDocs` adds the plugin and setup guides, `-OutDir` picks the output folder,
-`-ModelsDir` includes weights.
+shipped file is untracked, a Git LFS pointer, or contains this machine's paths or
+the git identity. `-IncludeDocs` adds the plugin and setup guides, `-OutDir` picks the output folder.
 
 ## Engine log
 

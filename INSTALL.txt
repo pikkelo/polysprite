@@ -11,7 +11,7 @@ low-poly game characters. Everything runs locally on your graphics card.
 - Windows 10 or 11, 64-bit.
 - A graphics card with an up-to-date driver that supports Vulkan (get the latest
   driver from the card maker's website).
-- Disk space: about 220 MB for the app (unzipped) plus ~7.7 GB for the models.
+- Disk space: about 220 MB for the app (unzipped) plus ~8.3 GB for the default models.
   Use an SSD if you can.
 - GPU memory (VRAM):
     8 GB      minimum. Full pipeline (concept, T-pose, 3D mesh, multi-view texture

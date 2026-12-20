@@ -121,7 +121,7 @@ export function invalidateArtifacts(ctx, ids, vid) {
 }
 
 /** Write an artifact's files (`{name: blob}`, relative to `lowpoly/` for this plugin's artifacts) and data
- * keys through the kernel (CONTRACTS §28): everything downstream of it is invalidated, the artifact's
+ * keys through the kernel: everything downstream of it is invalidated, the artifact's
  * other files stay. */
 export function writeArtifact(ctx, id, { files = {}, data = {} } = {}, vid = null) {
   const named = {};
@@ -223,39 +223,10 @@ export function readBestMeshBlob(ctx, vid, preference = ["rigged", "textured", "
   return { ...hit, blob: vdata.readBlob(hit.file) };
 }
 
-export function stageLabel(stage) {
-  const map = {
-    rigged: "Rigged",
-    textured: "Textured",
-    baked: "Baked",
-    uv: "UV Unwrapped",
-    base: "Mesh",
-    tpose: "T-Pose",
-    concept: "Concept",
-  };
-  return map[stage] || "Empty";
-}
-
 export function modelToken(ctx, modelId, relFile = "") {
   const info = ctx.me.modelPath(modelId);
   if (!info || !info.token) return null;
   const base = info.token.replace(/\/+$/, "");
-  return relFile ? `${base}/${relFile.replace(/^\/+/, "")}` : base;
-}
-
-export function resolveModelFile(ctx, modelId, relFile, { required = false, label = modelId } = {}) {
-  const info = ctx.me.modelPath(modelId);
-  if (!info || !info.installed) {
-    if (required) {
-      throw actionError(
-        `${label} is not installed. Download '${modelId}' in Setup first.`,
-        "unavailable",
-        { status: 400 },
-      );
-    }
-    return null;
-  }
-  const base = String(info.token || "").replace(/\/+$/, "");
   return relFile ? `${base}/${relFile.replace(/^\/+/, "")}` : base;
 }
 
@@ -286,12 +257,12 @@ export const QUALITY_PRESETS = {
   standard: {
     mesh: { octree: 256, octree_fine: 384, steps: 5 },
     texture: { paint_steps: 8, mv_steps: 5, mv_scheduler: "beta", mv_bg_ring: 1,
-      mv_cfg: 1.0, mv_cfg_steps: 0, mv_tone_match: false },
+      mv_cfg: 1.0, mv_cfg_steps: 0 },
   },
   fast: {
     mesh: { octree: 192, octree_fine: 256, steps: 3 },
     texture: { paint_steps: 4, mv_steps: 4, mv_scheduler: "flow", mv_bg_ring: 1,
-      mv_cfg: 1.0, mv_cfg_steps: 0, mv_tone_match: false },
+      mv_cfg: 1.0, mv_cfg_steps: 0 },
   },
 };
 

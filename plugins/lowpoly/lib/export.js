@@ -388,7 +388,7 @@ export async function runUnifiedExport(ctx, args) {
     const file = stem + (n === 1 ? "" : "_" + n) + ".zip";
     try {
       const saved = ctx.exports.writeNewBlob(file, built.blob);
-      return { ...saved, files: built.files };
+      return { ...saved, files: built.files, exported: true };
     } catch (e) {
       if (e.code !== "conflict") throw e;
     }

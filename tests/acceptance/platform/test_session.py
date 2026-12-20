@@ -91,4 +91,4 @@ def test_new_project_starts_fresh_and_drops_the_previous_undo(plugin_host):
     assert (prop_default["name"], prop_default["max_faces"]) == ("Default Variant", 1500)
     assert character_default["max_faces"] == 3000
     if status == 200:
-        raise ExpectedRegression("F2-017: the pinned host still creates an unregistered project kind.")
+        raise ExpectedRegression("The host creates an unregistered project kind.")

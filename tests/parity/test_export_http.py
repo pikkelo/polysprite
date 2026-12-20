@@ -18,14 +18,14 @@ from test_rig_http import write_project  # noqa: E402
 
 
 class ExportHttpTest(unittest.TestCase):
-    py: StudioServer
+    server: StudioServer
 
     @classmethod
     def setUpClass(cls):
-        cls.py = StudioServer()
+        cls.server = StudioServer()
     @classmethod
     def tearDownClass(cls):
-        cls.py.close()
+        cls.server.close()
 
     # -- helpers ---------------------------------------------------------------------------------------
 
@@ -36,7 +36,7 @@ class ExportHttpTest(unittest.TestCase):
 
     def stage(self, srv, name, kind, fixture, outfits=("default",)):
         """A project with every mesh of each outfit set to the fixture, loaded."""
-        glb = (self.py.fixtures_dir / fixture).read_bytes()
+        glb = (self.server.fixtures_dir / fixture).read_bytes()
         pdir = srv.projects_dir / name
         data = {"variants": {}, "character": {"character_name": "Kat Hero", "category": "vehicle"}}
         for oid in outfits:
@@ -56,13 +56,13 @@ class ExportHttpTest(unittest.TestCase):
             return {"name": hdrs.get("content-disposition"), "files": {n: zf.read(n) for n in zf.namelist()}}
 
     def export_bundle(self, setup, query):
-        setup(self.py)
-        return self.bundle(self.py, query)["files"]
+        setup(self.server)
+        return self.bundle(self.server, query)["files"]
 
     # -- the Export card --------------------------------------------------------------------------------
 
     def test_export_card_call_writes_into_the_exports_folder(self):
-        srv = self.py
+        srv = self.server
         srv.reset_workspace("character")
         self.stage(srv, "card_exp", "character", "humanoid.glb")
         meta_before = (srv.projects_dir / srv.project()["path"] / "project.json").read_bytes()
@@ -90,7 +90,7 @@ class ExportHttpTest(unittest.TestCase):
 
     def test_character_zips_have_expected_files(self):
         def untextured(srv):
-            glb = (self.py.fixtures_dir / "humanoid.glb").read_bytes()
+            glb = (self.server.fixtures_dir / "humanoid.glb").read_bytes()
             pdir = srv.projects_dir / "untex_c"
             odir = pdir / "variants" / "default" / "lowpoly"
             odir.mkdir(parents=True, exist_ok=True)
@@ -122,7 +122,7 @@ class ExportHttpTest(unittest.TestCase):
         self.assertEqual(list(files), ["kat_hero.glb", "PARTS.txt", "kat_hero_atlas.png", "CONTENTS.txt"])
         self.assertIn(b"- kat_hero.glb: textured \xc2\xb7 skinned", files["CONTENTS.txt"])
 
-        err = self.call(self.py, "POST", "/export/save?rig=bones", want=400)
+        err = self.call(self.server, "POST", "/export/save?rig=bones", want=400)
         self.assertEqual(err.get("field"), "rig")
 
 

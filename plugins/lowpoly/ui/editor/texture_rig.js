@@ -334,16 +334,8 @@ async function rigActiveMesh() {
       uiState.rigPreviewHost = null;
       $("viewport")?.classList.remove("rig-preview");
       uiState.activeMeshStage = "rigged";
-      uiState.skeletonVisible = true;
       await applySessionSnapshot(await editorState(), true);
-      if ($("hud-skeleton")) {
-        $("hud-skeleton").checked = true;
-        $("hud-skeleton").classList.add("active");
-      }
-      LiteViewer.setSkeletonVisible?.(true);
-      if (typeof viewControls !== "undefined" && typeof viewControls.sync === "function") viewControls.sync();
-      if (preset !== "base") setActiveEditTool("joints");
-      else if (uiState.editTool !== "orbit") setActiveEditTool("orbit");
+      if (uiState.editTool !== "orbit") setActiveEditTool("orbit");
       renderRigType();
       toast("Rig applied.");
     });
@@ -398,7 +390,7 @@ async function uploadAnimFile(file) {
 }
 
 async function autoSeedWiggle() {
-  // ==== SAFE-OPS-UI (H4): the seed overwrites saved (hand-painted) wiggle on every mesh ====
+  // ==== the seed overwrites saved (hand-painted) wiggle on every mesh ====
   const wo = getActiveOutfitObj();
   if (wo && wo.rig_info && wo.rig_info.has_wiggle) {
     const pick = await askChoice({
@@ -411,7 +403,6 @@ async function autoSeedWiggle() {
     });
     if (!pick) return;
   }
-  // ==== /SAFE-OPS-UI ====
   if (!(await confirmMeshReplace("Auto-Seed Wiggle"))) return;
   setBusy(true, "Setting jiggle weights…");
   try {

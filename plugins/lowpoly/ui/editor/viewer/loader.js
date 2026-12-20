@@ -536,7 +536,7 @@
         (gltf) => {
           if (token !== modelLoadToken) {
             disposeObject3D(gltf.scene, originalMaterials);
-            resolve({ superseded: true }); // BUGBASH-F2: settle, so awaiting callers (and busy) never hang
+            resolve({ superseded: true }); // settle, so awaiting callers (and busy) never hang
             return;
           }
 
@@ -632,7 +632,7 @@
         },
         undefined,
         (err) => {
-          if (token !== modelLoadToken) return resolve({ superseded: true }); // BUGBASH-F2
+          if (token !== modelLoadToken) return resolve({ superseded: true });
           reject(err);
         }
       );

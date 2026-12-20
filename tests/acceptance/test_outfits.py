@@ -78,15 +78,3 @@ def png(image):
     stream = io.BytesIO()
     Image.fromarray(image).save(stream, format="PNG")
     return stream.getvalue()
-
-
-def upload_reference(studio, fields, content_type=None):
-    boundary = "XyZbound"
-    parts = []
-    for name, (filename, data) in fields.items():
-        parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'
-                      'Content-Type: application/octet-stream\r\n\r\n').encode() + data + b"\r\n")
-    parts.append(f"--{boundary}--\r\n".encode())
-    status, _, data = studio.raw("POST", LOWPOLY + "/tpose/upload-ref", b"".join(parts),
-                                 {"Content-Type": content_type or f"multipart/form-data; boundary={boundary}"})
-    return status, json.loads(data)

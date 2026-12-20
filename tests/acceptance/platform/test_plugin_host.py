@@ -5,8 +5,6 @@ import time
 import pytest
 
 from regressions import ExpectedRegression
-from test_agent_confirm import event
-from test_plugin_authoring import Client
 from test_plugin_ctx_gpu import request
 
 LITE = "/api/lite"
@@ -81,29 +79,6 @@ definePlugin({
 });
 """
 
-SCHEDULING = """
-const pending = [];
-const seen = [];
-definePlugin({
-  artifacts: {"host_probe.mark": {label: "Mark", async present(ctx) {
-    const {n = 0, ready = false, stall = false, fail = false} = ctx.project.ext();
-    seen.push(n);
-    if (stall) await new Promise(resolve => pending.push(resolve));
-    if (fail) throw new ActionError("Predicate exceeded its time limit.", {code: "too_long"});
-    return ready;
-  }}},
-  actions: {
-    "host_probe.change": {effect: "project", undo: "snapshot", http: "POST /change",
-      run(ctx, args) { return ctx.project.setExt(args); }},
-    "host_probe.seen": {effect: "read", http: "GET /seen", run() { return {seen: seen.slice(), busy: pending.length}; }},
-    "host_probe.release": {effect: "global", http: "POST /release", run() {
-      pending.splice(0).forEach(resolve => resolve()); return {};
-    }},
-  },
-});
-"""
-
-
 def test_nested_calls_into_mutating_actions_dont_deadlock(probe):
     start = time.monotonic()
     assert request(probe, "POST", f"{HOST}/outer", {"ready": True}) == {
@@ -165,33 +140,3 @@ def test_artifact_predicate_changes_readiness_at_the_next_project_version(probe)
         raise ExpectedRegression("The exported presence predicate is ignored by the native project and step reads.")
     assert changed[1:4] == (True, True, True)
     assert undone[1:4] == (False, False, False)
-
-
-@pytest.fixture
-def schedule_probe(plugin_host):
-    return plugin_host(("host-probe", SCHEDULING, {"permissions": ["projects"]}))
-
-
-def present(probe):
-    state = request(probe, "GET", f"{LITE}/state")
-    return state["artifacts"]["artifacts"][ARTIFACT]["present"]
-
-
-def seen(probe):
-    return request(probe, "GET", f"{HOST}/seen")
-
-
-def stage_predicate(probe, **args):
-    request(probe, "POST", f"{HOST}/change", args)
-
-
-def wait_predicate(probe, n):
-    deadline = time.monotonic() + 1.5
-    current = seen(probe)
-    while n not in current["seen"] and time.monotonic() < deadline:
-        time.sleep(0.02)
-        current = seen(probe)
-    if current == {"seen": [], "busy": 0}:
-        raise ExpectedRegression("A native artifact state read never schedules the registered presence callback.")
-    assert n in current["seen"], current
-    return current

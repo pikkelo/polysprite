@@ -1,7 +1,7 @@
 // Polysprite look (Sprite Workshop): art-pixel snapping for crisp nine-slice
 // frames at 125 % / 150 % Windows scaling, viewport backdrop presets, job start/finish feedback,
 // the "Boxed!" celebration and the first-run / guide extras. Loaded after app.js; it only listens
-// to DOM state and two events app.js dispatches ("ps:busy", "ps:exported"), so it never blocks the app.
+// to DOM state and the busy event, so it never blocks the app.
 (function () {
   "use strict";
   const root = document.documentElement;
@@ -124,13 +124,11 @@
     }
   }
 
-  // BOXED-ON-EXPORT: the celebration comes with the export (not when the rig finishes), with the file + folder
-  document.addEventListener("ps:exported", (e) => showBoxed((e && e.detail) || {}));
-
   // ---- 4. Boxed! card + palette confetti
   let boxedEl = null;
   function closeBoxed() {
     if (boxedEl) boxedEl.remove();
+    document.querySelector(".ps-confetti")?.remove();
     boxedEl = null;
     document.removeEventListener("keydown", onBoxedKey, true);
   }
@@ -140,12 +138,6 @@
       e.stopPropagation();
       closeBoxed();
     }
-  }
-
-  function statusText(key) {
-    const el = $(`step-status-${key}`);
-    if (!el || !el.classList.contains("done")) return "";
-    return el.textContent.replace(/^\s*✓\s*Done\s*·?\s*/, "").trim();
   }
 
   function button(label, cls, onClick) {
@@ -178,23 +170,17 @@
     sub.textContent = `${name} is packed and on its way`;
     titles.append(t, sub);
     head.append(mark, titles);
-    const stats = document.createElement("div");
-    stats.className = "boxed-stats";
-    const lines = [statusText("mesh"), statusText("texture"), statusText("rig")].filter(Boolean);
-    stats.textContent = lines.length ? lines.join("\n") : "Mesh, texture and rig are done.";
-    stats.style.whiteSpace = "pre-line";
-    // POLISH-B (B33): name the exported file and where it went
     let fileLine = null;
     if (info.file) {
       fileLine = document.createElement("div");
       fileLine.className = "boxed-file";
-      fileLine.textContent = `Saved ${info.file} in ${info.folder || "the exports folder"}`;
+      fileLine.textContent = `Saved ${info.file} in the exports folder`;
       fileLine.title = info.path || "";
     }
     const actions = document.createElement("div");
     actions.className = "boxed-actions";
     if (info.file && typeof window.openAppFolder === "function") {
-      actions.appendChild(button("Show in Folder", "small primary", () => window.openAppFolder("exports", info.file))); // POLISH-B (B33)
+      actions.appendChild(button("Show in Folder", "small primary", () => window.openAppFolder("exports", info.file)));
     }
     actions.appendChild(button("Close", "small", closeBoxed));
     const opt = document.createElement("label");
@@ -208,7 +194,7 @@
     };
     opt.append(cb, document.createTextNode("Don't celebrate"));
     actions.appendChild(opt);
-    card.append(head, stats, ...(fileLine ? [fileLine] : []), actions);
+    card.append(head, ...(fileLine ? [fileLine] : []), actions);
     document.body.appendChild(card);
     boxedEl = card;
     document.addEventListener("keydown", onBoxedKey, true);
@@ -248,6 +234,7 @@
     const t0 = performance.now();
     let lastStep = -1;
     const frame = (now) => {
+      if (!cv.isConnected) return;
       const t = now - t0;
       const step = Math.floor(t / 33); // ~30 fps, whole art-pixel moves
       if (step !== lastStep) {

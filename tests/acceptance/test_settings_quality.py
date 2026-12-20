@@ -25,7 +25,7 @@ PRESETS = {
         "mesh": {"octree": 256, "octree_fine": 384, "steps": 5},
         "texture": {
             "paint_steps": 8, "mv_steps": 5, "mv_scheduler": "beta",
-            "mv_bg_ring": 1, "mv_cfg": 1.0, "mv_cfg_steps": 0, "mv_tone_match": False,
+            "mv_bg_ring": 1, "mv_cfg": 1.0, "mv_cfg_steps": 0,
         },
     },
     "fast": {
@@ -34,7 +34,7 @@ PRESETS = {
         "mesh": {"octree": 192, "octree_fine": 256, "steps": 3},
         "texture": {
             "paint_steps": 4, "mv_steps": 4, "mv_scheduler": "flow",
-            "mv_bg_ring": 1, "mv_cfg": 1.0, "mv_cfg_steps": 0, "mv_tone_match": False,
+            "mv_bg_ring": 1, "mv_cfg": 1.0, "mv_cfg_steps": 0,
         },
     },
 }

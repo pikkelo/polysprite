@@ -133,7 +133,6 @@ class GoldenVramTests(unittest.TestCase):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(add_help=False)
     parser.add_argument("--rust-exe", type=Path)
-    parser.add_argument("--synthetic", action="store_true", help=argparse.SUPPRESS)
     args, unittest_args = parser.parse_known_args()
     if args.rust_exe:
         GoldenReplayTests.rust_exe = str(args.rust_exe.resolve(strict=True))

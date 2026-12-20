@@ -237,7 +237,7 @@ class ConceptControls(E2ETest):
         self.page.locator("#mode-tab-concept").click()
         self.concept.click('[data-xs-seg="concept-aspect"] button[data-v="3:4"]')
         self.assertEqual(self.concept.evaluate("conceptImageSize()"), {"width": 640, "height": 832})
-        self.assertEqual(tpose_aspect.input_value(), "1:1")
+        self.assertEqual(tpose_aspect.input_value(), "4:3")
         size = self.concept.evaluate("conceptImageSize()")
         tpose_aspect.evaluate("el => { el.value = '2:3'; el.dispatchEvent(new Event('change')); }")
         self.assertEqual(self.concept.evaluate("conceptImageSize()"), size)

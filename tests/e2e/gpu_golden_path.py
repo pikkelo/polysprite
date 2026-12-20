@@ -563,7 +563,6 @@ def main(argv=None):
     ap.add_argument("--ui", action="store_true")
     ap.add_argument("--cpu", action="store_true", help="run the generation pipeline with a synthetic CPU worker")
     ap.add_argument("--gpu-lock", default=os.environ.get("POLYSPRITE_GPU_LOCK", ""))
-    ap.add_argument("--rust", action="store_true", help=argparse.SUPPRESS)  # always on now
     ap.add_argument("--rust-exe", default=None, help="explicit path to polysprite.exe")
     ap.add_argument("--vram", choices=("auto", "8", "12", "16", "24"), default="auto",
                     help="app memory mode in GB; auto: the largest that fits in the VRAM free now")

@@ -10,7 +10,7 @@ const uiState = {
 };
 
 let TPOSE_ASPECTS = [];
-let DEFAULT_TPOSE_ASPECT = "1:1";
+let DEFAULT_TPOSE_ASPECT;
 
 function tposeAspectById(id) {
   return TPOSE_ASPECTS.find(a => a.id === id) || TPOSE_ASPECTS.find(a => a.id === DEFAULT_TPOSE_ASPECT);

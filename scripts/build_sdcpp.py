@@ -83,8 +83,8 @@ def check_ninja_deps(build, env):
     """Ninja finds header dependencies by matching cl's "Note: including file:" lines against the prefix
     CMake stored at configure time. On a non-English Windows that line is translated, and a configure run
     under another console code page stores it with different bytes: then no header dependency is recorded
-    and a changed header leaves stale objects behind (2026-11-25: a struct with two layouts in one library
-    crashed every T-pose). When the stored prefix isn't what cl prints now, configure afresh once (cl runs in
+    and a changed header leaves stale objects behind. When the stored prefix differs from what cl
+    prints now, configure afresh once (cl runs in
     a console of its own, OWN_CONSOLE, so that is only after a change of the system's code page)."""
     rules = build / "CMakeFiles" / "rules.ninja"
     if not rules.is_file():

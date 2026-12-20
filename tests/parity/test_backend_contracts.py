@@ -166,7 +166,6 @@ class StudioServer:
             env["POLYSPRITE_SKIP_WS_PRUNE"] = "1"
         else:
             env.pop("POLYSPRITE_SKIP_WS_PRUNE", None)
-            env.pop("CHARGEN_SKIP_WS_PRUNE", None)
         env["CUDA_VISIBLE_DEVICES"] = "-1"
         for key, value in checkout_env.NO_GPU_MACHINE.items():
             env.setdefault(key, value)  # a test that sets one keeps it
@@ -698,7 +697,7 @@ class SecurityAndOriginGuardTests(ContractTestBase):
         return outside, keep_txt
 
     def test_crafted_project_load_blocks_file_traversal_and_unsafe_ids(self):
-        """BUGBASH-S2/S7: hostile image paths in a crafted project.json (a `..` path, an absolute path)
+        """hostile image paths in a crafted project.json (a `..` path, an absolute path)
         never read a file outside the project: the slot is left empty and the project still opens."""
         outside, keep_txt = self._stage_crafted_project()
         code, _, res = self.srv.json("POST", "/api/lite/projects/open", {"path": "crafted"})
@@ -721,7 +720,7 @@ class SecurityAndOriginGuardTests(ContractTestBase):
         self.assertTrue(keep_txt.is_file(), "victim folder was modified!")
 
     def test_crafted_project_with_unsafe_ids_or_bad_fields_fails_to_open(self):
-        """BUGBASH-S2/S7: a project.json with bad envelope/schema fields doesn't open (a plain 400),
+        """a project.json with bad envelope/schema fields doesn't open (a plain 400),
         and nothing outside the project is written."""
         _, keep_txt = self._stage_crafted_project()
         meta_file = self.srv.projects_dir / "crafted" / "project.json"
@@ -749,7 +748,7 @@ class SecurityAndOriginGuardTests(ContractTestBase):
         self.assertEqual(keep_txt.read_text(encoding="utf-8"), "keep")
 
     def test_crafted_project_load_sanitizes_meta_fields_and_types(self):
-        """BUGBASH-S1: hydrateConceptData strips unknown pixel keys & invalid palettes; sprite filters invalid entries."""
+        """hydrateConceptData strips unknown pixel keys & invalid palettes; sprite filters invalid entries."""
         self._stage_crafted_project()
         code, _, res = self.srv.json("POST", "/api/lite/projects/open", {"path": "crafted"})
         self.assertEqual(code, 200, res)
@@ -1076,7 +1075,7 @@ class AgentJobsAndToolGuardsTests(ContractTestBase):
             self.assertIn(c_bad, (400, 404), f"job file traversal not blocked: {bad} -> {c_bad}")
 
     def test_agent_path_guards_and_cpu_render_preview(self):
-        # BUGBASH-S6: UNC/network/device paths must be refused for agent input & export tools
+        # UNC/network/device paths must be refused for agent input & export tools
         for bad_in in (r"\\server\share\evil.glb", "//server/share/evil.glb", r"\\?\C:\evil.glb", r"\\.\pipe\x"):
             c_unc, _, r_unc = self.srv.json(
                 "POST", "/api/lite/tools/import_mesh?wait=10", {"path": bad_in}
@@ -1261,7 +1260,7 @@ class DomainContractsTests(ContractTestBase):
         return int(((a[..., 0] > 240) & (a[..., 1] < 15) & (a[..., 2] > 240)).sum())
 
     def test_concept_colours_reach_the_texture(self):
-        """RB-16: with the project palette taken from the concept, the 3D texture is drawn with its colours."""
+        """with the project palette taken from the concept, the 3D texture is drawn with its colours."""
         self._stage_baked_project("sync_tex", "character", "humanoid.glb")
         self.upload_concept()
         c, _, d = self.srv.json("POST", "/api/plugins/lowpoly/texture/cfg", {"tex_cfg": {}}, timeout=90.0)
@@ -1276,7 +1275,7 @@ class DomainContractsTests(ContractTestBase):
         self.assertLessEqual(after, 8)
 
     def test_a_rig_that_cant_follow_an_edit_waits_instead_of_going_stale(self):
-        """RB-26: when Save Edits can't re-rig, the old rig is dropped, not exported on the new mesh."""
+        """when Save Edits can't re-rig, the old rig is dropped, not exported on the new mesh."""
         self._stage_baked_project("rig_wait", "character", "humanoid.glb")
         pdir = self.srv.projects_dir / "rig_wait"
         odir = pdir / "variants" / "default" / "lowpoly"
@@ -1300,7 +1299,7 @@ class DomainContractsTests(ContractTestBase):
         self.assertTrue(o["rerig_pending"])
 
     def test_touch_ups_that_cant_go_back_are_reported(self):
-        """RB-27: a texture run that can't put the touch-ups back says so on the outfit."""
+        """a texture run that can't put the touch-ups back says so on the outfit."""
         self._stage_baked_project("tex_warn", "character", "humanoid.glb")
         c, _, d = self.srv.json("POST", "/api/plugins/lowpoly/texture/cfg", {"tex_cfg": {}}, timeout=90.0)
         self.assertEqual(c, 200, d)
@@ -1315,7 +1314,7 @@ class DomainContractsTests(ContractTestBase):
         self.assertTrue(self.state()["variants"][0].get("texture_warning"), self.state()["variants"][0])
 
     def test_a_failed_import_leaves_the_mesh_as_it_was(self):
-        """RB-34: an import that fails while building the low-poly mesh keeps the old hp/lp."""
+        """an import that fails while building the low-poly mesh keeps the old hp/lp."""
         self.upload_mesh("humanoid.glb")
         hp = next(self.srv.projects_dir.glob("*/variants/default/lowpoly/hp_mesh.glb"))
         before = hp.read_bytes()
@@ -1333,7 +1332,7 @@ class DomainContractsTests(ContractTestBase):
         self.assertFalse(list(hp.parent.glob("*.import.glb")), "staging files left behind")
 
     def test_static_prop_export_ships_the_mesh_as_it_is(self):
-        """RB-22: a static prop export is the textured mesh, without PARTS.txt or a parts rewrite."""
+        """a static prop export is the textured mesh, without PARTS.txt or a parts rewrite."""
         self.srv.reset_workspace("prop")
         self._stage_baked_project("static_exp", "prop", "prop.glb")
         final = (self.srv.fixtures_dir / "prop.glb").read_bytes()
@@ -1349,7 +1348,7 @@ class DomainContractsTests(ContractTestBase):
         self.assertEqual(parts, [], "a static export wrote a parts list")
 
     def test_prop_turn_moves_the_touch_ups_with_the_mesh(self):
-        """RB-9: Front & Size moves the paint layer with the mesh, so a texture re-run keeps it."""
+        """Front & Size moves the paint layer with the mesh, so a texture re-run keeps it."""
         self.srv.reset_workspace("prop")
         self._stage_baked_project("turn_touch", "prop", "prop.glb")
         c_tp, _, d_tp = self.srv.json("POST", "/api/plugins/lowpoly/texture/cfg", {"tex_cfg": {}}, timeout=90.0)
@@ -1393,7 +1392,7 @@ class DomainContractsTests(ContractTestBase):
         self.srv.json("POST", "/api/lite/settings/heuristics", {"id": "decimate_planar_character", "value": None})
 
     def test_cloth_swap_without_a_base_tpose_is_refused(self):
-        """RB-31: a swap needs the Default Outfit's T-pose; it must not quietly redraw the concept."""
+        """a swap needs the Default Outfit's T-pose; it must not quietly redraw the concept."""
         self.upload_concept()
         c_new, _, d_new = self.srv.json("POST", "/api/plugins/lowpoly/variants/create", {"name": "Armour"})
         self.assertEqual(c_new, 200, d_new)
@@ -1403,7 +1402,7 @@ class DomainContractsTests(ContractTestBase):
         self.assertIn("Default Outfit's T-pose", json.dumps(d_tp))
 
     def test_texture_rerun_keeps_the_outfits_rig(self):
-        """RB-7: a texture re-run re-rigs with the outfit's own rig, not a default humanoid one."""
+        """a texture re-run re-rigs with the outfit's own rig, not a default humanoid one."""
         # A character rigged with no clips (bind pose only) keeps no clips
         self._stage_baked_project("rerig_char", "character", "humanoid.glb")
         c_rig, _, d_rig = self.srv.json(

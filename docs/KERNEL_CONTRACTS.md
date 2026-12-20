@@ -14,7 +14,7 @@ This document defines the wire, Rust, Studio Kernel, Plugin API, and UI contract
 ## 1. GPU Worker & Dedicated-VRAM Contract
 
 ### 1.1 `GET /health` Response (Generic Engine Map + Live Dedicated VRAM)
-Replaces hardcoded `ResidencyMap { anima, shape_3d, paint }` assumptions across `worker.rs` and `vram.rs`.
+The `loaded` map is keyed by engine name and reports each resident engine’s VRAM use.
 
 ```json
 {
@@ -84,7 +84,8 @@ Replaces hardcoded `ResidencyMap { anima, shape_3d, paint }` assumptions across 
   sent pictures, and a server that then refuses one shows its own error.
 
 ### 1.2b Worker Routes (`worker.rs`)
-All answers are JSON; failures are `{ok:false, error}` with a 5xx status.
+All answers are JSON; failures are `{ok:false, error}` with 400 for invalid configuration,
+404 for unknown routes and 5xx for worker failures.
 - `GET /health`: devices, dedicated VRAM and the `loaded` engine map (1.1).
 - `POST /config`: `{tier_gb?, models_root?}` sets the memory tier and models folder live.
 - `GET /progress`, `GET /progress/preview`: the running job's stage, fraction and latest step preview. The preview's
@@ -157,9 +158,8 @@ Plugins reach only the inference routes in `PLUGIN_GPU_ENDPOINTS` (`src/studio/k
 - Every exported entry point takes pure byte slices / typed arrays / resolved RGB palettes and returns `Result<T, KernelError>` (domain error kinds, never HTTP status integers and never direct workspace disk I/O).
 - Required kernel helpers:
   1. `preview3d`: supports `pitch_deg`, `focus_box`, `ray_pick(x, y)`, and `overlay_unseen(mask)`.
-  2. `tone_match`: view brightness/color harmonization over RGBA buffers.
-  3. `outline_hull`: inverted-hull outline mesh generation over GLB bytes.
-  4. `pixel` / `glb_io`: `to_white_rgb`, `composite_rgba`, `contact_sheet`, and `save_glb(..., include_normals: bool)`.
+  2. `outline_hull`: inverted-hull outline mesh generation over GLB bytes.
+  3. `pixel` / `glb_io`: `to_white_rgb`, `composite_rgba`, `contact_sheet`, and `save_glb(..., include_normals: bool)`.
 
 ### 2.2 `crates/plugin-engine`
 - `CallRec.host_left` scales with `budget_ms` (not hardcoded `self.limit`).

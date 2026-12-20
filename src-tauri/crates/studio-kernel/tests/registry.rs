@@ -24,7 +24,7 @@ struct RuntimeFixture {
 impl RuntimeFixture {
     async fn start(case: &str, extra: Option<&str>) -> Self {
         let sandbox =
-            std::env::temp_dir().join(format!("f2b-registry-{}-{case}", std::process::id()));
+            std::env::temp_dir().join(format!("ps-registry-{}-{case}", std::process::id()));
         let mut settings = KernelRuntimeConfig::from_root(sandbox.clone());
         // Read when the test runs: test binaries are shared between checkouts, so a compile-time path
         // can name another checkout, or one that no longer exists.
@@ -159,7 +159,7 @@ definePlugin({hooks: [{stage: "outfit.warnings", async run(ctx, payload) {
 }
 
 #[tokio::test]
-#[should_panic(expected = "F2B-029")]
+#[should_panic(expected = "T-pose has no dependency path")]
 async fn test_artifact_graph_gives_what_goes_stale() {
     let fixture = RuntimeFixture::start("artifacts", None).await;
     let registry = fixture.runtime.state.registry.read().unwrap();
@@ -188,7 +188,7 @@ async fn test_artifact_graph_gives_what_goes_stale() {
     );
     let downstream = affected(registry.downstream(&["tpose"]));
     if downstream.is_empty() {
-        panic!("F2B-029: T-pose has no dependency path to mesh, texture or rig");
+        panic!("T-pose has no dependency path to mesh, texture or rig");
     }
     assert_eq!(downstream, expected);
 }

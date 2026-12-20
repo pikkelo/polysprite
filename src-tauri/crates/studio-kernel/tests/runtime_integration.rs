@@ -928,8 +928,8 @@ definePlugin({actions: {
 }
 
 // -------------------------------------------------------------------------------------------------
-// 4. Contract Fixes Integration: A1 (?project=), A2 (direct $blob), A5 (ctx.runHooks + blobs),
-//    A7 (pages[].kinds & plugins[].kinds), Jobs API (POST /jobs + call_action + /files/),
+// 4. Integration: ?project=, direct $blob, ctx.runHooks + blobs,
+//    pages[].kinds & plugins[].kinds, Jobs API (POST /jobs + call_action + /files/),
 //    Folders/Unload/SetupInfo, $b64 <-> $buf Binary Bridge, Frame worker-src blob: CSP.
 
 #[tokio::test]
@@ -1178,7 +1178,7 @@ definePlugin({
     let (base, server_handle) = spawn_router(rt.router()).await;
     let client = reqwest::Client::new();
 
-    // A7: Manifest pages[].kinds AND GET /api/lite/plugins[].kinds
+    // Manifest pages[].kinds AND GET /api/lite/plugins[].kinds
     let manifest: Value = client
         .get(format!("{base}/api/lite/ui/manifest"))
         .send()
@@ -1250,7 +1250,7 @@ definePlugin({
         .iter()
         .any(|f| f == "EmptyGroup"));
 
-    // Create a project and write a data asset to test A1 (?project=) and A2 (direct $blob)
+    // Create a project and write a data asset to test ?project= and direct $blob
     let created: Value = client
         .post(format!("{base}/api/lite/projects/create"))
         .json(&json!({ "kind": "alpha_kind", "title": "AssetProj" }))
@@ -1265,7 +1265,7 @@ definePlugin({
     fs::create_dir_all(proj_dir.join("data").join("alpha-kit")).unwrap();
     fs::write(proj_dir.join("data/alpha-kit/note.txt"), b"HELLO-LIB").unwrap();
 
-    // A1: library/info?project=... and library/asset?project=...&id=...
+    // library/info?project=... and library/asset?project=...&id=...
     let lib_info: Value = client
         .get(format!("{base}/api/lite/library/info?project=AssetProj"))
         .send()
@@ -1286,7 +1286,7 @@ definePlugin({
     assert_eq!(asset_resp.status(), StatusCode::OK);
     assert_eq!(asset_resp.bytes().await.unwrap().as_ref(), b"HELLO-LIB");
 
-    // A2: ctx.library.readAssetBlob returns direct {"$blob": id}
+    // ctx.library.readAssetBlob returns direct {"$blob": id}
     let lib_blob_res: Value = client
         .post(format!("{base}/api/plugins/alpha-kit/read-lib-blob"))
         .json(&json!({
@@ -1303,7 +1303,7 @@ definePlugin({
     assert_eq!(lib_blob_res["size"], 9);
     assert_eq!(lib_blob_res["text"], "HELLO-LIB");
 
-    // A5: Cross-plugin ctx.runHooks with topological order + zero-copy $blob transfer
+    // Cross-plugin ctx.runHooks with topological order + zero-copy $blob transfer
     let hook_res: Value = client
         .post(format!("{base}/api/plugins/alpha-kit/run-hooks"))
         .send()
@@ -1316,7 +1316,7 @@ definePlugin({
     assert_eq!(hook_res["blob_text"], "RAW+FIRST+SECOND");
     assert_eq!(hook_res["orig_size"], 3);
 
-    // A5: Recursive hook chain hits MAX_CALL_DEPTH guard cleanly.
+    // Recursive hook chain hits MAX_CALL_DEPTH guard cleanly.
     let loop_resp = client
         .post(format!("{base}/api/plugins/alpha-kit/run-hook-loop"))
         .send()

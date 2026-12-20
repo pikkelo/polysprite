@@ -65,7 +65,7 @@ function renderCharacterIdentity(c, previous) {
   if (typeof autoGrowAllTextareas === "function") autoGrowAllTextareas();
 }
 
-/* ==== UX-B: Character Identity drives the Concept and T-pose prompts ==== */
+/* ==== Character Identity drives the Concept and T-pose prompts ==== */
 function identityFormValues() {
   return {
     character_name: $("char-name").value.trim(),
@@ -192,13 +192,6 @@ function conceptGenPaletteScope() {
       renderConceptPaletteButtons();
     },
   };
-}
-
-function exitCanvasToolsForTune() {
-  const activeTool = typeof xsStates !== "undefined" ? xsStates.get("concept")?.tool : null;
-  if (activeTool === "cut" || activeTool === "paint") {
-    xsTool("concept", null);
-  }
 }
 
 // The Palette tool (A): the panel on the selected concept, with the shared restyle preview.

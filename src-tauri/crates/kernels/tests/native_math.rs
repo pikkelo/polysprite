@@ -786,7 +786,7 @@ fn test_rasterize_texels_matches_the_numpy_raster_on_random_meshes() {
     }
     // The 40 draws from NumPy default_rng(7), including NaNs and out-of-range/degenerate faces.
     let fixtures =
-        include_str!("../../../../tests/fixtures/kernels_texture/f2b_raster_inputs.json");
+        include_str!("../../../../tests/fixtures/kernels_texture/raster_inputs.json");
     let cases: Vec<Case> = serde_json::from_str(fixtures).unwrap();
     assert_eq!(cases.len(), 40);
     for Case {
@@ -845,7 +845,7 @@ fn test_atomic_write_creates_the_folder_and_cleans_up_on_failure() {
     use polysprite_kernels::fsio::{atomic_write_bytes, atomic_write_json};
     use std::fs::{self, OpenOptions};
     use std::os::windows::fs::OpenOptionsExt;
-    let root = std::env::temp_dir().join(format!("ps-f2b-palette-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("ps-palette-{}", std::process::id()));
     let target = root.join("a/b/x.json");
     atomic_write_json(&target, &json!({"ü": 1})).unwrap();
     assert_eq!(

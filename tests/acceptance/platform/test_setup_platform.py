@@ -547,7 +547,7 @@ def test_model_files_are_only_formats_the_worker_loads(anima_probe):
 
 def test_language_model_stays_optional_while_used(studio):
     install_language(studio)
-    # Owner decision 2026-12-13: the language model stays optional even while a task uses it.
+    # The language model stays optional even while a task uses it.
     settings = "/api/lite/settings/llm"
     selected = request(studio, "POST", settings, {"default": "e:qwen"})
     assert selected["default"] == "e:qwen"

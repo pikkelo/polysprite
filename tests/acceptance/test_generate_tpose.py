@@ -89,6 +89,8 @@ def test_tpose_regeneration_undo_preserves_concept_history(tpose_factory, kind):
     concept = project / "data/concept/concept.png"
     worker.queue("/anima/generate", image=sheet())
     api(studio, "POST", TPOSE, {})
+    body = worker.requests("/anima/generate")[-1]
+    assert (body["width"], body["height"]) == ((704, 704) if kind == "prop" else (768, 576))
     first = picture.read_bytes()
     worker.queue("/anima/generate", image=pixel_sprite())
     api(studio, "POST", TPOSE, {})
@@ -167,10 +169,13 @@ def test_tpose_pixel_only_drops_3d_clay_tags(tpose):
 def test_tpose_cloth_swap_stacks_pixel_and_extra_loras(tpose):
     studio, worker = tpose
     (studio.models_dir / "anima" / SOFT_ANIME).write_bytes(b"stand-in")
-    worker.queue("/anima/generate", image=sheet())
-    api(studio, "POST", TPOSE, {"seed": 20})
+    base = sheet(size=576)
+    worker.queue("/anima/generate", image=base)
+    api(studio, "POST", TPOSE, {"seed": 20, "aspect": "1:1", "use_pixel_lora": True})
     api(studio, "POST", LOWPOLY + "/variants/create", {"name": "knight"})
-    worker.queue("/anima/generate", image=sheet())
+    wide = Image.new("RGBA", (768, 576))
+    wide.paste(base, ((wide.width - base.width) // 2, 0))
+    worker.queue("/anima/generate", image=wide)
     api(studio, "POST", TPOSE, {
         "variant": "knight", "mode": "cloth_swap", "outfit_prompt": "plate armor",
         "use_tpose_lora": True, "swap_lora_3d_strength": 0.9, "use_pixel_lora": True,
@@ -183,6 +188,9 @@ def test_tpose_cloth_swap_stacks_pixel_and_extra_loras(tpose):
         {"path": "models/anima/loras/soft_anime.safetensors", "strength": pytest.approx(0.4)},
     ]
     assert "pixel art" in body["prompt"] and "plate armor" in body["prompt"]
+    assert (body["width"], body["height"]) == wide.size
+    with Image.open(open_path(studio) / "variants/knight/lowpoly/tpose.png") as outfit:
+        np.testing.assert_array_equal(np.asarray(outfit.getchannel("A")), stored_image(studio, "tpose.png")[..., 3])
 
 
 def test_tpose_pixel_style_axes(tpose):

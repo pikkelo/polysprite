@@ -94,12 +94,12 @@ index 0000000..a1ab7cf
 +    bool append_kv,
 +    const float* step_embed_2048);
 +
-+// Configure MV-Paint V7b (`anima_mv_paint_v7b_r64.safetensors`).
++// Configure MV-Paint (`anima_mv_paint_v7b_r64.safetensors`).
 +// Preserves the 28-block `ref_kv` (`k0, v0`) captured by Pass 0 (`polysprite_anima_set_ref_t(..., 6)`).
 +// pos_6x3hw, nrm_6x3hw, msk_6x1hw: 2x nearest-downsampled geometry at `geom_w = geom_h = res / 2`.
 +// geom_r8_6x47hw: sub-cell 47-channel geometry features `[6, 47, hl, wl]` (`hl = wl = res / 8`).
-+// guide_lat_6x16hw: DiT-space VAE latents of the 6 V7b RGB guides `[6, 16, hl, wl]`.
-+SD_API bool polysprite_anima_set_mvpaint_v7b(
++// guide_lat_6x16hw: DiT-space VAE latents of the 6 RGB guides `[6, 16, hl, wl]`.
++SD_API bool polysprite_anima_set_mvpaint(
 +    const char* adapter_safetensors_path,
 +    int geom_w,
 +    int geom_h,
@@ -157,7 +157,7 @@ index 0000000..a1ab7cf
 +    int wl,
 +    float* out_chw_3x2h2w);
 +
-+// Decode a raw Clean-T=0 Alpha v2 latent [1, 16, hl, wl] (NCHW float32) guided by
++// Decode a raw Clean-T=0 alpha latent [1, 16, hl, wl] (NCHW float32) guided by
 +// the decoded 1x pixel-art RGB [3, 2*hl, 2*wl] (CHW float32 in [0, 1]) using
 +// PixelAlphaTAE-2x-Guided (`anima_pixel_alpha_tae_2x_guided_fp16.safetensors`).
 +// Outputs crisp binary-trained alpha [1, 2*hl, 2*wl] float32 in [0, 1] (threshold at 0.5).
@@ -169,9 +169,9 @@ index 0000000..a1ab7cf
 +    int wl,
 +    float* out_alpha_2h2w);
 +
-+// Decode a raw Clean-T=0 Alpha v2 latent [1, 16, hl, wl] (NCHW float32) guided by
++// Decode a raw Clean-T=0 alpha latent [1, 16, hl, wl] (NCHW float32) guided by
 +// the decoded RGB image [3, 8*hl, 8*wl] (CHW float32 in [0, 1]) using
-+// AlphaTAE-8x-Guided v5b (`anima_alpha_tae_8x_guided_v5b_fp16.safetensors`).
++// alpha decoder (`anima_alpha_tae_8x_guided_v5b_fp16.safetensors`).
 +// Outputs anti-aliased alpha [1, 8*hl, 8*wl] and rim-decontaminated RGB [3, 8*hl, 8*wl] in [0, 1]
 +// with opaque interiors (alpha >= 0.99) bit-for-bit identical to rgb_chw.
 +SD_API bool polysprite_alpha_tae_decode(
@@ -618,7 +618,7 @@ index 2bac51b..af556f3 100644
 +                    pipeline.full_subgroups         = d.info.full_subgroups;
 +                }
 +                // Panels of 4 weight-column tiles: on the Steam Deck (1 MB L2, power-bound) this cuts DRAM
-+                // re-reads of the weights; 1 and 2 were slower, all columns (the old order) about 1% slower.
++                // re-reads by reusing cached weights across tiles.
 +                static const uint32_t group = [] {
 +                    const char* v = getenv("SD_VK_I8_GROUP");
 +                    return v ? uint32_t(atoi(v)) : 4u;
@@ -1587,7 +1587,7 @@ index 201a82f..e44f830 100644
 +                }
 +                encoder_hidden_states = to_512(adapted_context);
 +            }
-+            // NegPiP (comfyui-ppm anima_negpip.py): t5_weights holds abs(w) so K stays positive;
++            // NegPiP: t5_weights holds abs(w) so K stays positive;
 +            // negpip_mask flips the sign of V-only context tokens where the original weight was < 0.
 +            ggml_tensor* encoder_hidden_states_v = encoder_hidden_states;
 +            if (negpip_mask != nullptr && !skip_ca) {
@@ -1686,16 +1686,16 @@ index 201a82f..e44f830 100644
 +            return x;
 +        }
 +
-+        // MV-Paint V7b `GraftedHintBlock` (`61_train_mv_paint_v7.py`):
++        // MV-Paint `GraftedHintBlock`:
 +        // Computes per-channel p95-clamped RMS over all 6*s view tokens once after the block's v3 coarse hint,
-+        // then adds `(0.15 * tanh(h4) + gate_max * tanh(h7)) * rms_c`.
++        // then adds `(0.15 * tanh(r8_hint) + gate_max * tanh(subpixel_hint)) * rms_c`.
 +        ggml_tensor* add_grafted_hints_6(GGMLRunnerContext* ctx,
 +                                         ggml_tensor* seq,
-+                                         ggml_tensor* h4,
-+                                         ggml_tensor* h7,
++                                         ggml_tensor* r8_hint,
++                                         ggml_tensor* subpixel_hint,
 +                                         float gate_max,
 +                                         int64_t s) {
-+            if (h4 == nullptr && h7 == nullptr) {
++            if (r8_hint == nullptr && subpixel_hint == nullptr) {
 +                return seq;
 +            }
 +            auto* c          = ctx->ggml_ctx;
@@ -1721,25 +1721,25 @@ index 201a82f..e44f830 100644
 +            auto rms_c    = ggml_reshape_2d(c, ggml_cont(c, ggml_sub(c, rms, ggml_relu(c, ggml_sub(c, rms, p95)))), D, 1);
 +
 +            ggml_tensor* eff = nullptr;
-+            if (h4 != nullptr) {
-+                eff = ggml_scale(c, ggml_tanh(c, h4), 0.15f);
++            if (r8_hint != nullptr) {
++                eff = ggml_scale(c, ggml_tanh(c, r8_hint), 0.15f);
 +            }
-+            if (h7 != nullptr) {
-+                auto eff7 = ggml_scale(c, ggml_tanh(c, h7), gate_max);
-+                eff       = (eff == nullptr) ? eff7 : ggml_add(c, eff, eff7);
++            if (subpixel_hint != nullptr) {
++                auto subpixel_effect = ggml_scale(c, ggml_tanh(c, subpixel_hint), gate_max);
++                eff       = (eff == nullptr) ? subpixel_effect : ggml_add(c, eff, subpixel_effect);
 +            }
 +            return ggml_add(c, seq, ggml_mul(c, eff, rms_c));
 +        }
 +
-+        // MV-Paint V7b forward: pure 6-view sequence [W, 6*H, 16, 1] (`t = 0..5`) with optional RefAdapter v2 K/V prefix.
++        // MV-Paint forward: pure 6-view sequence [W, 6*H, 16, 1] (`t = 0..5`) with optional RefAdapter v2 K/V prefix.
 +        ggml_tensor* forward_mvpaint(GGMLRunnerContext* ctx,
 +                                     ggml_tensor* x_6h,
 +                                     ggml_tensor* timesteps_6,
 +                                     ggml_tensor* view_embed_6,
 +                                     const std::vector<ggml_tensor*>& hints,
 +                                     const std::vector<ggml_tensor*>& hints_r8,
-+                                     ggml_tensor* in_v7,
-+                                     const std::vector<ggml_tensor*>& hints_v7,
++                                     ggml_tensor* in_subpixel,
++                                     const std::vector<ggml_tensor*>& hints_subpixel,
 +                                     float gate_max,
 +                                     ggml_tensor* encoder_hidden_states,
 +                                     ggml_tensor* image_pe_6,
@@ -1789,14 +1789,14 @@ index 201a82f..e44f830 100644
 +                auto t2 = ggml_reshape_2d(ctx->ggml_ctx, ggml_is_contiguous(t) ? t : ggml_cont(ctx->ggml_ctx, t), t->ne[0], ggml_nelements(t) / t->ne[0]);
 +                return ggml_reshape_3d(ctx->ggml_ctx, ggml_get_rows(ctx->ggml_ctx, t2, keep_idx), t->ne[0], keep_idx->ne[0], 1);
 +            };
-+            std::vector<ggml_tensor*> hints_k, hints_r8_k, hints_v7_k;
++            std::vector<ggml_tensor*> hints_k, hints_r8_k, hints_subpixel_k;
 +            for (auto* t : hints)
 +                hints_k.push_back(gather(t));
 +            for (auto* t : hints_r8)
 +                hints_r8_k.push_back(gather(t));
-+            for (auto* t : hints_v7)
-+                hints_v7_k.push_back(gather(t));
-+            in_v7 = gather(in_v7);
++            for (auto* t : hints_subpixel)
++                hints_subpixel_k.push_back(gather(t));
++            in_subpixel = gather(in_subpixel);
 +            if (keep_idx != nullptr) {
 +                auto pe2   = ggml_reshape_2d(ctx->ggml_ctx, image_pe_6, image_pe_6->ne[0] * image_pe_6->ne[1] * image_pe_6->ne[2], image_pe_6->ne[3]);
 +                image_pe_6 = ggml_reshape_4d(ctx->ggml_ctx, ggml_get_rows(ctx->ggml_ctx, pe2, keep_idx),
@@ -1807,8 +1807,8 @@ index 201a82f..e44f830 100644
 +
 +            x_tokens = x_embedder->forward(ctx, x_tokens);  // [2048, 6*s, 1]
 +            x_tokens = ggml_add(ctx->ggml_ctx, x_tokens, hints_k[0]);
-+            if (in_v7 != nullptr) {
-+                x_tokens = ggml_add(ctx->ggml_ctx, x_tokens, in_v7);
++            if (in_subpixel != nullptr) {
++                x_tokens = ggml_add(ctx->ggml_ctx, x_tokens, in_subpixel);
 +            }
 +
 +            auto timestep_proj = ggml_ext_timestep_embedding(ctx, timesteps_6, static_cast<int>(config.hidden_size));
@@ -1862,22 +1862,22 @@ index 201a82f..e44f830 100644
 +                if (i == 14) x_tokens = ggml_add(ctx->ggml_ctx, x_tokens, hints_k[3]);
 +                if (i == 21) x_tokens = ggml_add(ctx->ggml_ctx, x_tokens, hints_k[4]);
 +
-+                ggml_tensor* h4 = nullptr;
++                ggml_tensor* r8_hint = nullptr;
 +                if (hints_r8_k.size() == 3) {
-+                    if (i == 0)  h4 = hints_r8_k[0];
-+                    if (i == 7)  h4 = hints_r8_k[1];
-+                    if (i == 14) h4 = hints_r8_k[2];
++                    if (i == 0)  r8_hint = hints_r8_k[0];
++                    if (i == 7)  r8_hint = hints_r8_k[1];
++                    if (i == 14) r8_hint = hints_r8_k[2];
 +                }
-+                ggml_tensor* h7 = nullptr;
-+                if (hints_v7_k.size() == 8) {
++                ggml_tensor* subpixel_hint = nullptr;
++                if (hints_subpixel_k.size() == 8) {
 +                    for (int gi = 0; gi < 8; gi++) {
 +                        if (kGraftBlocks[gi] == i) {
-+                            h7 = hints_v7_k[gi];
++                            subpixel_hint = hints_subpixel_k[gi];
 +                            break;
 +                        }
 +                    }
 +                }
-+                x_tokens = add_grafted_hints_6(ctx, x_tokens, h4, h7, gate_max, s);
++                x_tokens = add_grafted_hints_6(ctx, x_tokens, r8_hint, subpixel_hint, gate_max, s);
  
 -            x = final_layer->forward(ctx, x, embedded_timestep, temb);  // [N, h*w, ph*pw*C]
 +                ggml_tensor* kp = (inject_k && i < static_cast<int>(inject_k->size())) ? (*inject_k)[i] : nullptr;
@@ -2412,8 +2412,8 @@ index 201a82f..e44f830 100644
 +            return gf;
 +        }
 +
-+        // Fuses `FineGeomHeadV7` (`61_train_mv_paint_v7.py`: `[pred_6, x_t_6, feat64, sigma] -> dh_6`) directly onto `pred_6h`.
-+        ggml_tensor* apply_fine_head_v7(GGMLRunnerContext* runner_ctx,
++        // Fuses `FineGeomHead` (`[pred_6, x_t_6, feat64, sigma] -> dh_6`) directly onto `pred_6h`.
++        ggml_tensor* apply_fine_head(GGMLRunnerContext* runner_ctx,
 +                                        ggml_tensor* pred_6h,
 +                                        ggml_tensor* x_6h,
 +                                        float sigma_raw) {
@@ -2457,17 +2457,17 @@ index 201a82f..e44f830 100644
 +                ggml_tensor* b = get_fh_param(base + ".bias");
 +                return ggml_add(c, ggml_mul_mat(c, w, in), b);
 +            };
-+            auto to_v6 = [&](ggml_tensor* t6h) -> ggml_tensor* {
++            auto to_views = [&](ggml_tensor* t6h) -> ggml_tensor* {
 +                auto t4 = ggml_reshape_4d(c, ggml_cont(c, t6h), W, H, 6, 16);
 +                return ggml_cont(c, ggml_permute(c, t4, 0, 1, 3, 2));  // [W, H, 16, 6]
 +            };
-+            auto from_v6 = [&](ggml_tensor* tv6) -> ggml_tensor* {
-+                auto t4 = ggml_cont(c, ggml_permute(c, tv6, 0, 1, 3, 2));  // [W, H, 6, 16]
++            auto from_views = [&](ggml_tensor* views) -> ggml_tensor* {
++                auto t4 = ggml_cont(c, ggml_permute(c, views, 0, 1, 3, 2));  // [W, H, 6, 16]
 +                return ggml_reshape_4d(c, t4, W, 6 * H, 16, 1);
 +            };
 +
 +            ggml_tensor* feat64_t = (use_mv_dev && st.mv_feat64_dev != nullptr) ? st.mv_feat64_dev : make_input(st.mv_feat64);
-+            ggml_tensor* cat_px   = ggml_concat(c, to_v6(pred_6h), to_v6(x_6h), 2);  // [W, H, 32, 6]
++            ggml_tensor* cat_px   = ggml_concat(c, to_views(pred_6h), to_views(x_6h), 2);  // [W, H, 32, 6]
 +            ggml_tensor* fh_in    = ggml_concat(c, cat_px, feat64_t, 2);             // [W, H, 160, 6]
 +            ggml_tensor* te     = fh_linear(make_input(st.mv_te64_vec), "mv_fine_head.t_mlp.0");
 +            te                  = ggml_silu(c, te);
@@ -2483,7 +2483,7 @@ index 201a82f..e44f830 100644
 +            ggml_tensor* dh = fh_gnorm(h, "mv_fine_head.out.0", 16);
 +            dh              = ggml_silu(c, dh);
 +            dh              = fh_conv3x3(dh, "mv_fine_head.out.2");  // [W, H, 16, 6]
-+            return ggml_add(c, pred_6h, from_v6(dh));
++            return ggml_add(c, pred_6h, from_views(dh));
 +        }
  
 +        ggml_cgraph* build_graph_mvpaint(const sd::Tensor<float>& x_tensor,
@@ -2506,13 +2506,13 @@ index 201a82f..e44f830 100644
 +
 +            std::vector<ggml_tensor*> hint_tensors;
 +            std::vector<ggml_tensor*> hint_r8_tensors;
-+            ggml_tensor* in_v7_tensor = nullptr;
-+            std::vector<ggml_tensor*> hint_v7_tensors;
++            ggml_tensor* in_subpixel_tensor = nullptr;
++            std::vector<ggml_tensor*> hint_subpixel_tensors;
 +            if (use_mv_dev) {
 +                hint_tensors    = st.mv_hints_dev;
 +                hint_r8_tensors = st.mv_hints_r8_dev;
-+                in_v7_tensor    = st.mv_in_v7_dev;
-+                hint_v7_tensors = st.mv_hints_v7_dev;
++                in_subpixel_tensor    = st.mv_in_subpixel_dev;
++                hint_subpixel_tensors = st.mv_hints_subpixel_dev;
 +            } else {
 +                hint_tensors.reserve(5);
 +                for (int hi = 0; hi < 5; hi++) {
@@ -2522,10 +2522,10 @@ index 201a82f..e44f830 100644
 +                for (const auto& h : st.mv_hints_r8) {
 +                    hint_r8_tensors.push_back(make_input(h));
 +                }
-+                in_v7_tensor = make_input(st.mv_in_v7);
-+                hint_v7_tensors.reserve(st.mv_hints_v7.size());
-+                for (const auto& h : st.mv_hints_v7) {
-+                    hint_v7_tensors.push_back(make_input(h));
++                in_subpixel_tensor = make_input(st.mv_in_subpixel);
++                hint_subpixel_tensors.reserve(st.mv_hints_subpixel.size());
++                for (const auto& h : st.mv_hints_subpixel) {
++                    hint_subpixel_tensors.push_back(make_input(h));
 +                }
 +            }
 +
@@ -2569,7 +2569,7 @@ index 201a82f..e44f830 100644
 +            int64_t H_p = H / config.patch_size;
 +            int64_t W_p = W / config.patch_size;
 +
-+            sd::PECacheKey pe_key("anima.mvpaint_v7b_pe");
++            sd::PECacheKey pe_key("anima.mvpaint_pe");
 +            pe_key.add(H_p).add(W_p).add(config.theta).add(config.axes_dim);
 +            auto image_pe = make_input(pe_cache_.get_or_create(pe_key, [&]() {
 +                auto pe_vec  = finish_rope_pe(gen_mvpaint_image_pe_vec(static_cast<int>(H_p),
@@ -2608,8 +2608,8 @@ index 201a82f..e44f830 100644
 +                                                  view_emb_6,
 +                                                  hint_tensors,
 +                                                  hint_r8_tensors,
-+                                                  in_v7_tensor,
-+                                                  hint_v7_tensors,
++                                                  in_subpixel_tensor,
++                                                  hint_subpixel_tensors,
 +                                                  st.mv_gate_max,
 +                                                  context,
 +                                                  image_pe,
@@ -2629,7 +2629,7 @@ index 201a82f..e44f830 100644
 +                auto fill = ggml_mul(c, ggml_sub(c, x, make_input(mv_x0_bg_)), make_input(mv_bg_mask_));
 +                out       = ggml_add(c, out, ggml_scale(c, fill, 1.0f / sigma_raw));
 +            }
-+            out = apply_fine_head_v7(&runner_ctx, out, x, sigma_raw);
++            out = apply_fine_head(&runner_ctx, out, x, sigma_raw);
              ggml_build_forward_expand(gf, out);
              return gf;
          }
@@ -2644,11 +2644,11 @@ index 201a82f..e44f830 100644
 +            split_negpip_weights(t5_weights, abs_t5_weights, negpip_mask);
 +            const auto& eff_t5_weights = abs_t5_weights.empty() ? t5_weights : abs_t5_weights;
 +
-+            if (st.mode == PolyspriteMode::MVPAINT_V7B && x.shape().size() >= 2 && (x.shape()[1] % 6 == 0)) {
++            if (st.mode == PolyspriteMode::MVPAINT && x.shape().size() >= 2 && (x.shape()[1] % 6 == 0)) {
 +                int64_t H_p = (x.shape()[1] / 6) / config.patch_size;
 +                int64_t W_p = x.shape()[0] / config.patch_size;
 +                if (!st.ensure_mv_hints(runtime_backend, residency_manager.lock(), n_threads, H_p * W_p)) {
-+                    LOG_ERROR("[POLYSPRITE-MVPAINT] V7b geometry hints unavailable; refusing to run plain Anima graph");
++                    LOG_ERROR("[POLYSPRITE-MVPAINT] MV-Paint geometry hints unavailable; refusing to run plain Anima graph");
 +                    return {};
 +                }
 +                const bool inject_ref_kv = !ref_latents.empty() && st.has_kv();
@@ -2659,7 +2659,7 @@ index 201a82f..e44f830 100644
 +            }
 +
 +            const float t_val       = (!timesteps.empty()) ? timesteps[0] : 1.0f;
-+            const bool is_alpha     = (st.mode == PolyspriteMode::ALPHA_V2);
++            const bool is_alpha     = (st.mode == PolyspriteMode::ALPHA);
 +            const bool is_ref       = (st.mode == PolyspriteMode::REF_ASYM);
 +            const bool do_cap       = (is_alpha || is_ref) && (t_val <= 1e-5f);
 +            const bool do_inj       = (is_alpha || is_ref) && (t_val > 1e-5f) && st.has_kv();
@@ -2806,9 +2806,9 @@ index 0000000..cd23c96
 +
 +    enum class PolyspriteMode {
 +        NONE        = 0,
-+        ALPHA_V2    = 1,
++        ALPHA    = 1,
 +        REF_ASYM    = 2,
-+        MVPAINT_V7B = 3,
++        MVPAINT = 3,
 +    };
 +
 +    // A style direction: the LLM adapter's rows for `ids` over `states`, cut to [span_start, span_end).
@@ -2941,9 +2941,9 @@ index 0000000..cd23c96
 +        return false;
 +    }
 +
-+    // MV-Paint V7b sidecar tensors (`anima_mv_paint_v7b_r64.safetensors`, 99 non-LoRA tensors):
++    // MV-Paint sidecar tensors (`anima_mv_paint_v7b_r64.safetensors`, 99 non-LoRA tensors):
 +    //   1 `mv_view_embed.weight` + 48 `mv_geom_encoder.*` + 28 `mv_v7_branch.*` + 22 `mv_fine_head.*`.
-+    inline std::vector<std::string> mvpaint_v7b_tensor_keys() {
++    inline std::vector<std::string> mvpaint_tensor_keys() {
 +        std::vector<std::string> keys;
 +        keys.reserve(99);
 +        keys.push_back("mv_view_embed.weight");
@@ -3074,12 +3074,12 @@ index 0000000..cd23c96
 +        }
 +    };
 +
-+    // Native GPU ggml runner for MV-Paint V7b's `GeomEncoderV4` + `V7SubpixelBranch`.
++    // Native GPU ggml runner for MV-Paint's `GeomEncoder` + `SubpixelBranch`.
 +    struct GeomEncoderRunner : public GGMLRunner {
 +        using GGMLRunner::GGMLRunner;
 +
 +        std::string get_desc() override {
-+            return "mvpaint_v7b_geom_encoder";
++            return "mvpaint_geom_encoder";
 +        }
 +
 +        static sd::Tensor<float> read_out_f32(ggml_tensor* t, bool four_d = false) {
@@ -3102,17 +3102,17 @@ index 0000000..cd23c96
 +
 +        bool run(int n_threads,
 +                 const sd::Tensor<float>& inp_31ch,
-+                 const sd::Tensor<float>& v7_in_63ch,
++                 const sd::Tensor<float>& subpixel_in_63ch,
 +                 const std::map<std::string, sd::Tensor<float>>& weights,
 +                 std::vector<sd::Tensor<float>>& hints_out,
 +                 std::vector<sd::Tensor<float>>& hints_r8_out,
-+                 sd::Tensor<float>& in_v7_out,
-+                 std::vector<sd::Tensor<float>>& hints_v7_out,
++                 sd::Tensor<float>& in_subpixel_out,
++                 std::vector<sd::Tensor<float>>& hints_subpixel_out,
 +                 sd::Tensor<float>& feat64_out) {
 +            std::vector<ggml_tensor*> hint_nodes(5, nullptr);
 +            std::vector<ggml_tensor*> r8_nodes(3, nullptr);
-+            ggml_tensor* in_v7_node = nullptr;
-+            std::vector<ggml_tensor*> v7_nodes(8, nullptr);
++            ggml_tensor* in_subpixel_node = nullptr;
++            std::vector<ggml_tensor*> subpixel_nodes(8, nullptr);
 +            ggml_tensor* feat64_node = nullptr;
 +
 +            auto get_graph = [&]() -> ggml_cgraph* {
@@ -3151,7 +3151,7 @@ index 0000000..cd23c96
 +                    return ggml_reshape_3d(ctx, h, Dq, Vq * Hq * Wq, 1);
 +                };
 +
-+                // 1. GeomEncoderV4 on 2x-downsampled geometry [Wg, Hg, 31, 6]
++                // 1. GeomEncoder on 2x-downsampled geometry [Wg, Hg, 31, 6]
 +                ggml_tensor* x       = make_input(inp_31ch);
 +                ggml_tensor* feat_r8 = nullptr;
 +                const int strides[4] = {2, 2, 2, 1};
@@ -3177,34 +3177,34 @@ index 0000000..cd23c96
 +                    ggml_build_forward_expand(gf, r8_nodes[k]);
 +                }
 +
-+                // 2. V7SubpixelBranch on [g_r8_47ch, guide_lat_16ch] [Wl, Hl, 63, 6]
-+                ggml_tensor* h7 = conv2d(make_input(v7_in_63ch), "mv_v7_branch.inp", 1, 1);
++                // 2. SubpixelBranch on [g_r8_47ch, guide_lat_16ch] [Wl, Hl, 63, 6]
++                ggml_tensor* subpixel_features = conv2d(make_input(subpixel_in_63ch), "mv_v7_branch.inp", 1, 1);
 +                for (const char* b : {"b1", "b2"}) {
 +                    std::string bp = std::string("mv_v7_branch.") + b + ".";
-+                    ggml_tensor* r = gnorm(h7, bp + "0", 16);
++                    ggml_tensor* r = gnorm(subpixel_features, bp + "0", 16);
 +                    r              = ggml_silu(ctx, r);
 +                    r              = conv2d(r, bp + "2", 1, 1);
-+                    h7             = ggml_add(ctx, h7, r);
++                    subpixel_features             = ggml_add(ctx, subpixel_features, r);
 +                }
-+                feat64_node = h7;  // [Wl, Hl, 128, 6]
++                feat64_node = subpixel_features;  // [Wl, Hl, 128, 6]
 +                ggml_build_forward_expand(gf, feat64_node);
 +
-+                ggml_tensor* u7    = pixel_unshuffle2(h7);                               // [Wp, Hp, 512, 6]
-+                u7                 = ggml_cont(ctx, ggml_permute(ctx, u7, 1, 2, 0, 3));  // [512, Wp, Hp, 6]
-+                ggml_tensor* u_tok = ggml_reshape_2d(ctx, u7, u7->ne[0], u7->ne[1] * u7->ne[2] * u7->ne[3]);
-+                in_v7_node         = linear_tok(u_tok, "mv_v7_branch.in_proj");
-+                ggml_build_forward_expand(gf, in_v7_node);
++                ggml_tensor* unshuffled    = pixel_unshuffle2(subpixel_features);                               // [Wp, Hp, 512, 6]
++                unshuffled                 = ggml_cont(ctx, ggml_permute(ctx, unshuffled, 1, 2, 0, 3));  // [512, Wp, Hp, 6]
++                ggml_tensor* u_tok = ggml_reshape_2d(ctx, unshuffled, unshuffled->ne[0], unshuffled->ne[1] * unshuffled->ne[2] * unshuffled->ne[3]);
++                in_subpixel_node         = linear_tok(u_tok, "mv_v7_branch.in_proj");
++                ggml_build_forward_expand(gf, in_subpixel_node);
 +                for (int k = 0; k < 8; k++) {
-+                    v7_nodes[k] = linear_tok(u_tok, "mv_v7_branch.projs." + std::to_string(k));
-+                    ggml_build_forward_expand(gf, v7_nodes[k]);
++                    subpixel_nodes[k] = linear_tok(u_tok, "mv_v7_branch.projs." + std::to_string(k));
++                    ggml_build_forward_expand(gf, subpixel_nodes[k]);
 +                }
 +                return gf;
 +            };
 +
 +            hints_out.assign(5, {});
 +            hints_r8_out.assign(3, {});
-+            in_v7_out = {};
-+            hints_v7_out.assign(8, {});
++            in_subpixel_out = {};
++            hints_subpixel_out.assign(8, {});
 +            feat64_out = {};
 +            std::function<bool()> read_cb = [&]() -> bool {
 +                for (int hi = 0; hi < 5; hi++) {
@@ -3213,35 +3213,35 @@ index 0000000..cd23c96
 +                for (int k = 0; k < 3; k++) {
 +                    hints_r8_out[k] = read_out_f32(r8_nodes[k]);
 +                }
-+                in_v7_out  = read_out_f32(in_v7_node);
++                in_subpixel_out  = read_out_f32(in_subpixel_node);
 +                feat64_out = read_out_f32(feat64_node, true);
 +                for (int k = 0; k < 8; k++) {
-+                    hints_v7_out[k] = read_out_f32(v7_nodes[k]);
++                    hints_subpixel_out[k] = read_out_f32(subpixel_nodes[k]);
 +                }
 +                return true;
 +            };
 +            GGMLRunner::compute(get_graph, n_threads, false, false, read_cb);
-+            return !hints_out[0].empty() && !hints_r8_out[0].empty() && !in_v7_out.empty() && !hints_v7_out[0].empty() && !feat64_out.empty();
++            return !hints_out[0].empty() && !hints_r8_out[0].empty() && !in_subpixel_out.empty() && !hints_subpixel_out[0].empty() && !feat64_out.empty();
 +        }
 +
 +        bool run_to_device(int n_threads,
 +                           const sd::Tensor<float>& inp_31ch,
-+                           const sd::Tensor<float>& v7_in_63ch,
++                           const sd::Tensor<float>& subpixel_in_63ch,
 +                           const std::map<std::string, sd::Tensor<float>>& weights,
 +                           const sd::Tensor<float>& view_embed_6,
 +                           DeviceBank& bank_out,
 +                           std::vector<ggml_tensor*>& hints_dev_out,
 +                           std::vector<ggml_tensor*>& hints_r8_dev_out,
-+                           ggml_tensor*& in_v7_dev_out,
-+                           std::vector<ggml_tensor*>& hints_v7_dev_out,
++                           ggml_tensor*& in_subpixel_dev_out,
++                           std::vector<ggml_tensor*>& hints_subpixel_dev_out,
 +                           ggml_tensor*& feat64_dev_out,
 +                           ggml_tensor*& view_embed_6_dev_out,
 +                           std::map<std::string, ggml_tensor*>& fh_weights_dev_out,
 +                           int64_t& out_tokens) {
 +            std::vector<ggml_tensor*> hint_nodes(5, nullptr);
 +            std::vector<ggml_tensor*> r8_nodes(3, nullptr);
-+            ggml_tensor* in_v7_node  = nullptr;
-+            std::vector<ggml_tensor*> v7_nodes(8, nullptr);
++            ggml_tensor* in_subpixel_node  = nullptr;
++            std::vector<ggml_tensor*> subpixel_nodes(8, nullptr);
 +            ggml_tensor* feat64_node = nullptr;
 +
 +            auto get_graph = [&]() -> ggml_cgraph* {
@@ -3307,28 +3307,28 @@ index 0000000..cd23c96
 +                    ggml_build_forward_expand(gf, r8_nodes[k]);
 +                }
 +
-+                ggml_tensor* h7 = conv2d(make_input(v7_in_63ch), "mv_v7_branch.inp", 1, 1);
++                ggml_tensor* subpixel_features = conv2d(make_input(subpixel_in_63ch), "mv_v7_branch.inp", 1, 1);
 +                for (const char* b : {"b1", "b2"}) {
 +                    std::string bp = std::string("mv_v7_branch.") + b + ".";
-+                    ggml_tensor* r = gnorm(h7, bp + "0", 16);
++                    ggml_tensor* r = gnorm(subpixel_features, bp + "0", 16);
 +                    r              = ggml_silu(ctx, r);
 +                    r              = conv2d(r, bp + "2", 1, 1);
-+                    h7             = ggml_add(ctx, h7, r);
++                    subpixel_features             = ggml_add(ctx, subpixel_features, r);
 +                }
-+                feat64_node = ggml_cont(ctx, h7);
++                feat64_node = ggml_cont(ctx, subpixel_features);
 +                ggml_set_output(feat64_node);
 +                ggml_build_forward_expand(gf, feat64_node);
 +
-+                ggml_tensor* u7    = pixel_unshuffle2(h7);
-+                u7                 = ggml_cont(ctx, ggml_permute(ctx, u7, 1, 2, 0, 3));
-+                ggml_tensor* u_tok = ggml_reshape_2d(ctx, u7, u7->ne[0], u7->ne[1] * u7->ne[2] * u7->ne[3]);
-+                in_v7_node         = linear_tok(u_tok, "mv_v7_branch.in_proj");
-+                ggml_set_output(in_v7_node);
-+                ggml_build_forward_expand(gf, in_v7_node);
++                ggml_tensor* unshuffled    = pixel_unshuffle2(subpixel_features);
++                unshuffled                 = ggml_cont(ctx, ggml_permute(ctx, unshuffled, 1, 2, 0, 3));
++                ggml_tensor* u_tok = ggml_reshape_2d(ctx, unshuffled, unshuffled->ne[0], unshuffled->ne[1] * unshuffled->ne[2] * unshuffled->ne[3]);
++                in_subpixel_node         = linear_tok(u_tok, "mv_v7_branch.in_proj");
++                ggml_set_output(in_subpixel_node);
++                ggml_build_forward_expand(gf, in_subpixel_node);
 +                for (int k = 0; k < 8; k++) {
-+                    v7_nodes[k] = linear_tok(u_tok, "mv_v7_branch.projs." + std::to_string(k));
-+                    ggml_set_output(v7_nodes[k]);
-+                    ggml_build_forward_expand(gf, v7_nodes[k]);
++                    subpixel_nodes[k] = linear_tok(u_tok, "mv_v7_branch.projs." + std::to_string(k));
++                    ggml_set_output(subpixel_nodes[k]);
++                    ggml_build_forward_expand(gf, subpixel_nodes[k]);
 +                }
 +                return gf;
 +            };
@@ -3346,17 +3346,17 @@ index 0000000..cd23c96
 +                }
 +                hints_dev_out.resize(5, nullptr);
 +                hints_r8_dev_out.resize(3, nullptr);
-+                hints_v7_dev_out.resize(8, nullptr);
++                hints_subpixel_dev_out.resize(8, nullptr);
 +                for (int hi = 0; hi < 5; hi++) {
 +                    hints_dev_out[hi] = ggml_dup_tensor(bank_out.ctx, hint_nodes[hi]);
 +                }
 +                for (int k = 0; k < 3; k++) {
 +                    hints_r8_dev_out[k] = ggml_dup_tensor(bank_out.ctx, r8_nodes[k]);
 +                }
-+                in_v7_dev_out        = ggml_dup_tensor(bank_out.ctx, in_v7_node);
++                in_subpixel_dev_out        = ggml_dup_tensor(bank_out.ctx, in_subpixel_node);
 +                feat64_dev_out       = ggml_dup_tensor(bank_out.ctx, feat64_node);
 +                for (int k = 0; k < 8; k++) {
-+                    hints_v7_dev_out[k] = ggml_dup_tensor(bank_out.ctx, v7_nodes[k]);
++                    hints_subpixel_dev_out[k] = ggml_dup_tensor(bank_out.ctx, subpixel_nodes[k]);
 +                }
 +                view_embed_6_dev_out = sd::make_ggml_tensor(bank_out.ctx, view_embed_6, false);
 +                fh_weights_dev_out.clear();
@@ -3366,8 +3366,8 @@ index 0000000..cd23c96
 +                if (!bank_out.alloc_weights()) {
 +                    hints_dev_out.clear();
 +                    hints_r8_dev_out.clear();
-+                    hints_v7_dev_out.clear();
-+                    in_v7_dev_out        = nullptr;
++                    hints_subpixel_dev_out.clear();
++                    in_subpixel_dev_out        = nullptr;
 +                    feat64_dev_out       = nullptr;
 +                    view_embed_6_dev_out = nullptr;
 +                    fh_weights_dev_out.clear();
@@ -3379,10 +3379,10 @@ index 0000000..cd23c96
 +                for (int k = 0; k < 3; k++) {
 +                    DeviceBank::copy_node_to_dev(r8_nodes[k], hints_r8_dev_out[k]);
 +                }
-+                DeviceBank::copy_node_to_dev(in_v7_node, in_v7_dev_out);
++                DeviceBank::copy_node_to_dev(in_subpixel_node, in_subpixel_dev_out);
 +                DeviceBank::copy_node_to_dev(feat64_node, feat64_dev_out);
 +                for (int k = 0; k < 8; k++) {
-+                    DeviceBank::copy_node_to_dev(v7_nodes[k], hints_v7_dev_out[k]);
++                    DeviceBank::copy_node_to_dev(subpixel_nodes[k], hints_subpixel_dev_out[k]);
 +                }
 +                ggml_backend_tensor_set(view_embed_6_dev_out, view_embed_6.data(), 0, ggml_nbytes(view_embed_6_dev_out));
 +                for (const auto& k : fh_keys) {
@@ -3391,7 +3391,7 @@ index 0000000..cd23c96
 +                    ggml_backend_tensor_set(dt, wt.data(), 0, ggml_nbytes(dt));
 +                }
 +                out_tokens = hints_dev_out[0]->ne[1];
-+                copied_ok  = (in_v7_dev_out->ne[1] == out_tokens);
++                copied_ok  = (in_subpixel_dev_out->ne[1] == out_tokens);
 +                return copied_ok;
 +            };
 +            GGMLRunner::compute(get_graph, n_threads, false, false, read_cb);
@@ -3541,7 +3541,7 @@ index 0000000..cd23c96
 +        return keys;
 +    }
 +
-+    // Native GPU ggml runner for AlphaTAE-8x-Guided v5b (`anima_alpha_tae_8x_guided_v5b_fp16.safetensors`, 3.21 MiB, 66 tensors).
++    // Native GPU ggml runner for alpha decoder (`anima_alpha_tae_8x_guided_v5b_fp16.safetensors`, 3.21 MiB, 66 tensors).
 +    struct AlphaTae8xGuidedRunner : public GGMLRunner {
 +        explicit AlphaTae8xGuidedRunner(ggml_backend_t backend)
 +            : GGMLRunner(backend, nullptr) {}
@@ -3777,14 +3777,14 @@ index 0000000..cd23c96
 +    struct PolyspriteAnimaState {
 +        PolyspriteMode mode = PolyspriteMode::NONE;
 +
-+        // Shared 28-block KV cache (used by Clean-T=0 Alpha v2 & AnimaRefAdapter asym).
++        // Shared 28-block KV cache (used by Clean-T=0 alpha & AnimaRefAdapter asym).
 +        std::vector<sd::Tensor<float>> k0;
 +        std::vector<sd::Tensor<float>> v0;
 +        DeviceBank kv_dev_bank;
 +        std::vector<ggml_tensor*> k0_dev;
 +        std::vector<ggml_tensor*> v0_dev;
 +
-+        // Clean-T=0 Alpha v2 state
++        // Clean-T=0 alpha state
 +        std::string alpha_loaded_path;
 +        sd::Tensor<float> alpha_embed;  // [2048, 1]
 +        DeviceBank alpha_dev_bank;
@@ -3828,24 +3828,24 @@ index 0000000..cd23c96
 +        ggml_tensor* ref_embed_dev = nullptr;
 +        std::vector<sd::Tensor<float>> ref_mask_tensors;  // backing storage for per-block logit bias masks
 +
-+        // MV-Paint V7b state
++        // MV-Paint state
 +        std::string mv_loaded_path;
-+        std::map<std::string, sd::Tensor<float>> mv_weights;  // 99 sidecar tensors from V7b safetensors
++        std::map<std::string, sd::Tensor<float>> mv_weights;  // 99 sidecar tensors from MV-Paint safetensors
 +        sd::Tensor<float> mv_view_embed_6;                    // [2048, 6]
 +        sd::Tensor<float> mv_geom_input;                      // [Wg, Hg, 31, 6]
-+        sd::Tensor<float> mv_v7_input;                        // [Wl, Hl, 63, 6]
++        sd::Tensor<float> mv_subpixel_input;                        // [Wl, Hl, 63, 6]
 +        sd::Tensor<float> mv_t6_vec;                          // [6] persistent buffer for make_input()
-+        sd::Tensor<float> mv_te64_vec;                        // [64, 1] persistent FineGeomHeadV7 t_embed buffer
++        sd::Tensor<float> mv_te64_vec;                        // [64, 1] persistent FineGeomHead t_embed buffer
 +        std::vector<sd::Tensor<float>> mv_hints;              // 5 x [2048, 6*Hp*Wp, 1]
 +        std::vector<sd::Tensor<float>> mv_hints_r8;           // 3 x [2048, 6*Hp*Wp, 1] (blocks 0, 7, 14)
-+        sd::Tensor<float> mv_in_v7;                           // [2048, 6*Hp*Wp, 1]
-+        std::vector<sd::Tensor<float>> mv_hints_v7;           // 8 x [2048, 6*Hp*Wp, 1] (blocks 0,4,7,11,14,18,22,26)
++        sd::Tensor<float> mv_in_subpixel;                           // [2048, 6*Hp*Wp, 1]
++        std::vector<sd::Tensor<float>> mv_hints_subpixel;           // 8 x [2048, 6*Hp*Wp, 1] (blocks 0,4,7,11,14,18,22,26)
 +        sd::Tensor<float> mv_feat64;                          // [Wl, Hl, 128, 6]
 +        DeviceBank mv_dev_bank;
 +        std::vector<ggml_tensor*> mv_hints_dev;
 +        std::vector<ggml_tensor*> mv_hints_r8_dev;
-+        ggml_tensor* mv_in_v7_dev = nullptr;
-+        std::vector<ggml_tensor*> mv_hints_v7_dev;
++        ggml_tensor* mv_in_subpixel_dev = nullptr;
++        std::vector<ggml_tensor*> mv_hints_subpixel_dev;
 +        ggml_tensor* mv_feat64_dev       = nullptr;
 +        ggml_tensor* mv_view_embed_6_dev = nullptr;
 +        std::map<std::string, ggml_tensor*> mv_fh_weights_dev;
@@ -4215,8 +4215,8 @@ index 0000000..cd23c96
 +            mv_dev_bank.reset();
 +            mv_hints_dev.clear();
 +            mv_hints_r8_dev.clear();
-+            mv_hints_v7_dev.clear();
-+            mv_in_v7_dev        = nullptr;
++            mv_hints_subpixel_dev.clear();
++            mv_in_subpixel_dev        = nullptr;
 +            mv_feat64_dev       = nullptr;
 +            mv_view_embed_6_dev = nullptr;
 +            mv_fh_weights_dev.clear();
@@ -4247,11 +4247,11 @@ index 0000000..cd23c96
 +            clear_mv_dev();
 +            mv_hints.clear();
 +            mv_hints_r8.clear();
-+            mv_hints_v7.clear();
-+            mv_in_v7         = {};
++            mv_hints_subpixel.clear();
++            mv_in_subpixel         = {};
 +            mv_feat64        = {};
 +            mv_geom_input    = {};
-+            mv_v7_input      = {};
++            mv_subpixel_input      = {};
 +            mv_hints_dirty   = true;
 +            vace_enabled     = false;
 +            vace_ctrl_latent = {};
@@ -4340,7 +4340,7 @@ index 0000000..cd23c96
 +                alpha_loaded_path = safetensors_path;
 +                LOG_INFO("[POLYSPRITE-ALPHA] Loaded t2_alpha_embed from %s", safetensors_path.c_str());
 +            }
-+            mode = PolyspriteMode::ALPHA_V2;
++            mode = PolyspriteMode::ALPHA;
 +            return true;
 +        }
 +
@@ -4409,20 +4409,20 @@ index 0000000..cd23c96
 +        bool load_mv_weights(const std::string& safetensors_path) {
 +            if (mv_loaded_path != safetensors_path || mv_weights.empty()) {
 +                std::map<std::string, sd::Tensor<float>> loaded;
-+                if (!read_safetensors_f32(safetensors_path, mvpaint_v7b_tensor_keys(), loaded)) {
++                if (!read_safetensors_f32(safetensors_path, mvpaint_tensor_keys(), loaded)) {
 +                    return false;
 +                }
 +                mv_weights     = std::move(loaded);
 +                mv_loaded_path = safetensors_path;
-+                LOG_INFO("[POLYSPRITE-MVPAINT] Loaded V7b sidecar weights (%zu tensors) from %s",
++                LOG_INFO("[POLYSPRITE-MVPAINT] Loaded MV-Paint sidecar weights (%zu tensors) from %s",
 +                         mv_weights.size(), safetensors_path.c_str());
 +            }
 +            return true;
 +        }
 +
-+        // MV-Paint V7b: preserves `k0, v0` captured by Pass 0 (`set_ref(..., t_index=6)`), builds bf16-rounded
++        // MV-Paint: preserves `k0, v0` captured by Pass 0 (`set_ref(..., t_index=6)`), builds bf16-rounded
 +        // 31ch coarse geometry input `[geom_w, geom_h, 31, 6]` and 63ch subpixel+guide input `[wl, hl, 63, 6]`.
-+        bool set_mvpaint_v7b(const std::string& safetensors_path,
++        bool set_mvpaint(const std::string& safetensors_path,
 +                             int geom_w,
 +                             int geom_h,
 +                             const float* pos_6x3hw,
@@ -4436,11 +4436,11 @@ index 0000000..cd23c96
 +            clear_mv_dev();
 +            mv_hints.clear();
 +            mv_hints_r8.clear();
-+            mv_hints_v7.clear();
-+            mv_in_v7         = {};
++            mv_hints_subpixel.clear();
++            mv_in_subpixel         = {};
 +            mv_feat64        = {};
 +            mv_geom_input    = {};
-+            mv_v7_input      = {};
++            mv_subpixel_input      = {};
 +            mv_hints_dirty   = true;
 +            vace_enabled     = false;
 +            vace_ctrl_latent = {};
@@ -4450,7 +4450,7 @@ index 0000000..cd23c96
 +            if (!pos_6x3hw || !nrm_6x3hw || !msk_6x1hw || !geom_r8_6x47hw || !guide_lat_6x16hw ||
 +                geom_w <= 0 || geom_h <= 0 || (geom_w % 8) != 0 || (geom_h % 8) != 0 ||
 +                hl * 4 != geom_h || wl * 4 != geom_w || (hl % 2) != 0 || (wl % 2) != 0) {
-+                LOG_ERROR("[POLYSPRITE-MVPAINT] Invalid V7b buffers or dims (geom %dx%d, lat %dx%d)",
++                LOG_ERROR("[POLYSPRITE-MVPAINT] Invalid MV-Paint buffers or dims (geom %dx%d, lat %dx%d)",
 +                          geom_w, geom_h, wl, hl);
 +                return false;
 +            }
@@ -4498,13 +4498,13 @@ index 0000000..cd23c96
 +            }
 +            mv_geom_input = sd::Tensor<float>({geom_w, geom_h, 31, 6}, std::move(inp));
 +
-+            // 3. Build bf16-rounded 63-channel V7SubpixelBranch input [wl, hl, 63, 6] = cat([g_r8_47ch, guide_lat_16ch])
++            // 3. Build bf16-rounded 63-channel SubpixelBranch input [wl, hl, 63, 6] = cat([g_r8_47ch, guide_lat_16ch])
 +            const int64_t LHW = static_cast<int64_t>(wl) * hl;
-+            std::vector<float> v7_inp(static_cast<size_t>(6 * 63 * LHW), 0.0f);
++            std::vector<float> subpixel_inp(static_cast<size_t>(6 * 63 * LHW), 0.0f);
 +            for (int v = 0; v < 6; v++) {
 +                const float* gr_v = geom_r8_6x47hw + v * 47 * LHW;
 +                const float* gl_v = guide_lat_6x16hw + v * 16 * LHW;
-+                float* dst_v      = v7_inp.data() + v * 63 * LHW;
++                float* dst_v      = subpixel_inp.data() + v * 63 * LHW;
 +                for (int64_t i = 0; i < 47 * LHW; i++) {
 +                    dst_v[i] = round_bf16(gr_v[i]);
 +                }
@@ -4512,7 +4512,7 @@ index 0000000..cd23c96
 +                    dst_v[47 * LHW + i] = round_bf16(gl_v[i]);
 +                }
 +            }
-+            mv_v7_input    = sd::Tensor<float>({wl, hl, 63, 6}, std::move(v7_inp));
++            mv_subpixel_input    = sd::Tensor<float>({wl, hl, 63, 6}, std::move(subpixel_inp));
 +            mv_msk_geom.assign(msk_6x1hw, msk_6x1hw + 6 * HW);
 +            mv_msk_w = geom_w;
 +            mv_msk_h = geom_h;
@@ -4521,8 +4521,8 @@ index 0000000..cd23c96
 +            mv_lat_h = hl;
 +            mv_gate_max    = 0.28f;
 +            mv_hints_dirty = true;
-+            mode           = PolyspriteMode::MVPAINT_V7B;
-+            LOG_INFO("[POLYSPRITE-MVPAINT] Armed V7b (geom %dx%d, lat %dx%d, cached ref_kv=%zu)",
++            mode           = PolyspriteMode::MVPAINT;
++            LOG_INFO("[POLYSPRITE-MVPAINT] Armed MV-Paint (geom %dx%d, lat %dx%d, cached ref_kv=%zu)",
 +                     geom_w, geom_h, wl, hl, kv_count());
 +            return true;
 +        }
@@ -4531,27 +4531,27 @@ index 0000000..cd23c96
 +                             int n_threads, int64_t expected_s) {
 +            if (!mv_hints_dirty && mv_dev_bank.ready_for(backend) &&
 +                mv_hints_dev.size() == 5 && mv_hints_r8_dev.size() == 3 &&
-+                mv_hints_v7_dev.size() == 8 && mv_in_v7_dev != nullptr && mv_feat64_dev != nullptr &&
++                mv_hints_subpixel_dev.size() == 8 && mv_in_subpixel_dev != nullptr && mv_feat64_dev != nullptr &&
 +                mv_hints_tokens == 6 * expected_s) {
 +                return true;
 +            }
 +            if (!mv_hints_dirty && mv_hints.size() == 5 && mv_hints_r8.size() == 3 &&
-+                mv_hints_v7.size() == 8 && !mv_in_v7.empty() && !mv_feat64.empty() &&
++                mv_hints_subpixel.size() == 8 && !mv_in_subpixel.empty() && !mv_feat64.empty() &&
 +                mv_hints[0].shape()[1] == 6 * expected_s) {
 +                return true;
 +            }
-+            if (mv_geom_input.empty() || mv_v7_input.empty() || mv_weights.empty()) {
++            if (mv_geom_input.empty() || mv_subpixel_input.empty() || mv_weights.empty()) {
 +                return false;
 +            }
 +            GeomEncoderRunner geom_runner(backend, manager);
 +            if (!sd_backend_is_cpu(backend)) {
 +                int64_t out_tok = 0;
-+                if (geom_runner.run_to_device(n_threads, mv_geom_input, mv_v7_input, mv_weights, mv_view_embed_6,
-+                                              mv_dev_bank, mv_hints_dev, mv_hints_r8_dev, mv_in_v7_dev,
-+                                              mv_hints_v7_dev, mv_feat64_dev, mv_view_embed_6_dev,
++                if (geom_runner.run_to_device(n_threads, mv_geom_input, mv_subpixel_input, mv_weights, mv_view_embed_6,
++                                              mv_dev_bank, mv_hints_dev, mv_hints_r8_dev, mv_in_subpixel_dev,
++                                              mv_hints_subpixel_dev, mv_feat64_dev, mv_view_embed_6_dev,
 +                                              mv_fh_weights_dev, out_tok)) {
 +                    if (out_tok != 6 * expected_s) {
-+                        LOG_ERROR("[POLYSPRITE-MVPAINT] V7b GeomEncoder device tokens %" PRId64 " != expected %" PRId64,
++                        LOG_ERROR("[POLYSPRITE-MVPAINT] MV-Paint GeomEncoder device tokens %" PRId64 " != expected %" PRId64,
 +                                  out_tok, 6 * expected_s);
 +                        clear_mv_dev();
 +                        return false;
@@ -4559,28 +4559,28 @@ index 0000000..cd23c96
 +                    mv_hints_tokens = out_tok;
 +                    mv_hints_dirty  = false;
 +                    mv_geom_input   = {};
-+                    mv_v7_input     = {};
-+                    LOG_INFO("[POLYSPRITE-MVPAINT] Computed device-resident V7b GPU hints (6 x %" PRId64 " tokens)",
++                    mv_subpixel_input     = {};
++                    LOG_INFO("[POLYSPRITE-MVPAINT] Computed device-resident MV-Paint GPU hints (6 x %" PRId64 " tokens)",
 +                             expected_s);
 +                    return true;
 +                }
 +                clear_mv_dev();
 +            }
-+            if (!geom_runner.run(n_threads, mv_geom_input, mv_v7_input, mv_weights,
-+                                 mv_hints, mv_hints_r8, mv_in_v7, mv_hints_v7, mv_feat64)) {
++            if (!geom_runner.run(n_threads, mv_geom_input, mv_subpixel_input, mv_weights,
++                                 mv_hints, mv_hints_r8, mv_in_subpixel, mv_hints_subpixel, mv_feat64)) {
 +                if (geom_runner.last_compute_status() == GGML_STATUS_ALLOC_FAILED) {
 +                    throw std::bad_alloc();
 +                }
-+                LOG_ERROR("[POLYSPRITE-MVPAINT] V7b GeomEncoderRunner failed");
++                LOG_ERROR("[POLYSPRITE-MVPAINT] MV-Paint GeomEncoderRunner failed");
 +                return false;
 +            }
-+            if (mv_hints[0].shape()[1] != 6 * expected_s || mv_in_v7.shape()[1] != 6 * expected_s) {
-+                LOG_ERROR("[POLYSPRITE-MVPAINT] V7b GeomEncoder output tokens %" PRId64 " != expected %" PRId64,
++            if (mv_hints[0].shape()[1] != 6 * expected_s || mv_in_subpixel.shape()[1] != 6 * expected_s) {
++                LOG_ERROR("[POLYSPRITE-MVPAINT] MV-Paint GeomEncoder output tokens %" PRId64 " != expected %" PRId64,
 +                          mv_hints[0].shape()[1], 6 * expected_s);
 +                return false;
 +            }
 +            mv_hints_dirty = false;
-+            LOG_INFO("[POLYSPRITE-MVPAINT] Computed V7b GPU hints (5 coarse + 3 r8 + 1 in_v7 + 8 v7 + feat64, 6 x %" PRId64 " tokens)",
++            LOG_INFO("[POLYSPRITE-MVPAINT] Computed MV-Paint GPU hints (5 coarse + 3 r8 + 1 in_subpixel + 8 subpixel + feat64, 6 x %" PRId64 " tokens)",
 +                     expected_s);
 +            return true;
 +        }
@@ -4797,7 +4797,7 @@ index 0000000..fe280ad
 +
 +
 +    // Hunyuan3D-2mini turbo DiT (Flux-style: 8 double + 16 single blocks, hidden 1024, 16 heads of 64, no RoPE, guidance
-+    // embedding) from the GGUF that convert_dit.py makes of the ONNX. One forward = one rectified-flow velocity.
++    // embedding) from the GGUF generated by scripts/squeeze_models.py. One forward = one rectified-flow velocity.
 +    inline bool dit_f16_activations() {
 +        static const bool f16 = [] {
 +            const char* act = std::getenv("HY3D_DIT_ACT");
@@ -5004,7 +5004,7 @@ index 0000000..fe280ad
 +
 +
 +    // Hunyuan3D-2mini ShapeVAE decoder: latents -> 16-block transformer -> geo-decoder K/V (8 heads of 64), then
-+    // per-point occupancy logits by one cross-attention block over Fourier point features (convert_vae.py GGUF).
++    // per-point occupancy logits by one cross-attention block over Fourier point features (GGUF from scripts/squeeze_models.py).
 +    class VaeModel : public GGMLBlock {
 +        static constexpr int64_t W = 1024, HEADS = 16, HD = 64, QW = 512, QHEADS = 8;
 +
@@ -7424,7 +7424,7 @@ index 6227c9c..50d754b 100644
 +        skip_cross_attn, block_start, logit_bias, append_kv, step_embed_2048);
 +}
 +
-+SD_API bool polysprite_anima_set_mvpaint_v7b(
++SD_API bool polysprite_anima_set_mvpaint(
 +    const char* adapter_safetensors_path,
 +    int geom_w,
 +    int geom_h,
@@ -7438,7 +7438,7 @@ index 6227c9c..50d754b 100644
 +    if (!adapter_safetensors_path || !*adapter_safetensors_path) {
 +        return false;
 +    }
-+    return Anima::polysprite_state().set_mvpaint_v7b(
++    return Anima::polysprite_state().set_mvpaint(
 +        adapter_safetensors_path, geom_w, geom_h, pos_6x3hw, nrm_6x3hw, msk_6x1hw, geom_r8_6x47hw, guide_lat_6x16hw, hl, wl);
 +}
 +

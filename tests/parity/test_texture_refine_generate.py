@@ -1,6 +1,6 @@
 """Texture-refine HTTP contracts with a stand-in worker: guides, crops, saved views and undo.
 
-Runs offline against the sandbox studio with the required Python runtime and CPU kernels.
+Runs offline against the sandbox studio with CPU kernels.
 """
 
 from __future__ import annotations

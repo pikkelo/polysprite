@@ -36,12 +36,6 @@ def move(studio, source, destination):
     return api(studio, "POST", LITE + "/projects/move", {"path": source, "dest": destination})
 
 
-def arrange_undo(studio):
-    api(studio, "POST", LITE + "/edits/apply",
-        {"edits": [{"action": "character.meta", "args": {"character_name": "Kat"}, "plugin": "concept"}]})
-    assert snapshot(studio)["undo"]["can_undo"]
-
-
 def list_paths(studio, kind):
     listing = api(studio, "GET", LITE + "/projects")
     return [row["path"] for row in listing["entries"] if row["kind"] == kind]
@@ -129,7 +123,7 @@ def test_the_walk_tells_projects_folders_and_new_projects_apart(studio):
     missing = {"name", "folder", "folders", "projects", "kinds", "modified"} - set(enemies)
     if (missing == {"name", "folder", "folders", "projects", "kinds", "modified"}
             and any(entry["path"] == untouched and entry.get("untitled") for entry in listing["entries"])):
-        raise ExpectedRegression("The walk exposes the untitled project and omits Main's folder summary metadata")
+        raise ExpectedRegression("The walk exposes the untitled project and omits the folder summary metadata")
     assert untouched not in library and all(entry["path"] != untouched for entry in listing["entries"])
     assert (enemies["name"], enemies["folder"], enemies["folders"], enemies["projects"]) == ("Enemies", "", 1, 1)
     assert enemies["kinds"] == {"character": 1, "prop": 1}
@@ -145,7 +139,7 @@ def test_a_new_project_is_reserved_with_a_lock_in_the_folder_asked_for(studio):
     workspace = open_path(studio)
     assert workspace == studio.projects_dir / created["path"]
     assert workspace.parent == studio.projects_dir / "Enemies" and (workspace / LOCK).is_file()
-    # CONTRACTS section 51 makes the initialized envelope durable before publishing it.
+    # The initialized envelope must be durable before publication.
     doc = json.loads((workspace / "project.json").read_text(encoding="utf-8"))
     assert doc["kind"] == "prop" and doc["untitled"] is True
     assert snapshot(studio)["project"]["untitled"] and list_paths(studio, "folder") == ["Enemies"]
@@ -182,7 +176,7 @@ def test_a_new_project_not_written_yet_moves_without_being_written(studio):
     assert workspace == studio.projects_dir / result["new_path"]
     assert (workspace / LOCK).read_bytes() and not source.exists()
     after = json.loads((workspace / "project.json").read_text(encoding="utf-8"))
-    # CONTRACTS section 51 persists initialized defaults at creation.
+    # Creation persists the initialized defaults.
     assert after == before and snapshot(studio)["project"]["untitled"]
     if result["new_path"] == "Props/Untitled":
         raise ExpectedRegression("The move preserves the generic Untitled directory without the Prop kind")

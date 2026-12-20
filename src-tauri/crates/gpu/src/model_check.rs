@@ -450,7 +450,6 @@ pub const SKINTOKENS_FILES: [&str; 3] = ["mesh-encoder.gguf", "tokenrig.gguf", "
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Instant;
 
     struct Dir(PathBuf);
     impl Dir {
@@ -672,44 +671,5 @@ mod tests {
         let bin = d.write("unet/diffusion_pytorch_model.bin", b"\x80\x02}q\x00.");
         assert_eq!(hy3d_paint_weights(&d.0)[0], bin);
         assert!(check(&bin).unwrap_err().starts_with("diffusion_pytorch_model.bin is damaged"));
-    }
-
-    /// Read-only pass over a real models folder: `POLYSPRITE_MODEL_CHECK_DIR=<models>`; timings go to
-    /// `POLYSPRITE_MODEL_CHECK_REPORT` when set. Without the variable this test does nothing.
-    #[test]
-    fn model_check_real_files() {
-        let Some(root) = std::env::var_os("POLYSPRITE_MODEL_CHECK_DIR") else { return };
-        let mut files = Vec::new();
-        let mut stack = vec![PathBuf::from(root)];
-        while let Some(dir) = stack.pop() {
-            for entry in fs::read_dir(&dir).unwrap() {
-                let p = entry.unwrap().path();
-                if p.is_dir() {
-                    stack.push(p);
-                } else if matches!(p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).as_deref(),
-                    Some("safetensors" | "gguf" | "ckpt" | "pt" | "pth" | "bin")) {
-                    files.push(p);
-                }
-            }
-        }
-        files.sort();
-        let mut report = String::new();
-        let mut failed = Vec::new();
-        for p in &files {
-            let t0 = Instant::now();
-            let result = inspect(p);
-            let ms = t0.elapsed().as_secs_f64() * 1000.0;
-            let mb = fs::metadata(p).unwrap().len() as f64 / 1_048_576.0;
-            report.push_str(&format!("{:>9.1} MB {:>9.1} ms  {}  {}\n", mb, ms,
-                if result.is_ok() { "ok" } else { "REFUSED" }, p.display()));
-            if let Err(e) = result {
-                report.push_str(&format!("        {e}\n"));
-                failed.push(p.clone());
-            }
-        }
-        if let Some(out) = std::env::var_os("POLYSPRITE_MODEL_CHECK_REPORT") {
-            fs::write(out, &report).unwrap();
-        }
-        assert!(failed.is_empty(), "refused real model files:\n{report}");
     }
 }

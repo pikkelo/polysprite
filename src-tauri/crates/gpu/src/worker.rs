@@ -336,7 +336,7 @@ fn safetensors_has_key(path: &str, key: &str) -> Result<bool, String> {
     Ok(v.get(key).is_some())
 }
 
-/// MV-Paint V9 job: `m25` clean layout crop -> V9 hard-edge RGB guides + 47ch sub-pixel features
+/// MV-Paint job: `m25` clean layout crop -> hard-edge RGB guides + 47ch sub-pixel features
 /// + white-bg RefAdapter v2 reference -> native Vulkan 8-step 6-view flow sampling -> uncrop back to layout canvas.
 fn prepare_mvpaint_req(
     p: &AnimaMvPaintJson,
@@ -363,8 +363,8 @@ fn prepare_mvpaint_req(
     }
     let g_res = mvpaint::m25_resample(&m25, p.res);
     let g_half = mvpaint::downsample_2x_nearest(&g_res);
-    let geom_r8 = mvpaint::geom_r8_features_v9(&g_res);
-    let guides = mvpaint::render_guides_v9(&g_res);
+    let geom_r8 = mvpaint::geom_r8_features(&g_res);
+    let guides = mvpaint::render_guides(&g_res);
     if let Some(gp) = &p.guide_path {
         let mut strip = vec![0u8; 6 * p.res * p.res * 3];
         for (v, g) in guides.iter().enumerate() {

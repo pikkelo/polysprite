@@ -1012,9 +1012,9 @@ fn is_binary_b64_key(key: &str) -> bool {
 }
 
 // -------------------------------------------------------------------------------------------------
-// ONNX Tensor Bridge (Contract C1: all 11 NdDtype variants)
+// ONNX Tensor Bridge (all 11 NdDtype variants)
 
-/// Encode an `NdBuffer` into worker ONNX Contract C1 wire format:
+/// Encode an `NdBuffer` into worker ONNX wire format:
 /// `{"dtype": "<dtype>", "shape": [...], "data_b64": "<base64>"}`.
 pub fn nd_to_onnx_tensor(buf: &NdBuffer) -> Value {
     json!({
@@ -1024,7 +1024,7 @@ pub fn nd_to_onnx_tensor(buf: &NdBuffer) -> Value {
     })
 }
 
-/// Decode a worker ONNX Contract C1 tensor object back into a validated `NdBuffer`.
+/// Decode a worker ONNX tensor object back into a validated `NdBuffer`.
 pub fn onnx_tensor_to_nd(val: &Value) -> KernelResult<NdBuffer> {
     let obj = val
         .as_object()

@@ -6,7 +6,7 @@
 
 const PAINT_RECENT_LIMIT = 8;
 const paintState = {
-  mode: "brush", // "brush" | "fill" | "line"
+  mode: "brush", // "brush" | "fill" | "line" | "smooth"
   size: 1,
   color: "#141013",
   erase: false,
@@ -186,17 +186,35 @@ function attachPixelPaint(frameEl, getImgEl, paintUiOpts) {
     return [r, g, b, 255];
   }
 
+  // Sample the stroke snapshot so overlapping stamps blend each pixel once and leave the cutout intact.
+  function smoothPixel(x, y, width, height) {
+    const src = p.before;
+    const center = (y * width + x) * 4;
+    const rgb = [0, 0, 0];
+    let weight = 0;
+    for (const [px, py] of [[x, y], [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+      if (px < 0 || px >= width || py < 0 || py >= height) continue;
+      const i = (py * width + px) * 4;
+      const alpha = src[i + 3];
+      weight += alpha;
+      for (let c = 0; c < rgb.length; c++) rgb[c] += src[i + c] * alpha;
+    }
+    return [...rgb.map(v => Math.round(v / weight)), src[center + 3]];
+  }
+
   function stampAt(cx, cy, rgba, offsets) {
     const W = p.canvas.width;
     const H = p.canvas.height;
     const dst = p.work.data;
-    const [r, g, b, a] = rgba;
+    const smooth = paintState.mode === "smooth";
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
     for (let i = 0; i < offsets.length; i++) {
       const px = cx + offsets[i][0];
       const py = cy + offsets[i][1];
       if (px < 0 || py < 0 || px >= W || py >= H) continue;
       const off = (py * W + px) * 4;
+      if (smooth && !p.before[off + 3]) continue;
+      const [r, g, b, a] = smooth ? smoothPixel(px, py, W, H) : rgba;
       if (dst[off] !== r || dst[off + 1] !== g || dst[off + 2] !== b || dst[off + 3] !== a) {
         dst[off] = r;
         dst[off + 1] = g;
@@ -346,7 +364,7 @@ function attachPixelPaint(frameEl, getImgEl, paintUiOpts) {
 
   function recordStroke(box) {
     if (!p.doc) return;
-    if (!paintState.erase) paintPushRecentColor(paintState.color);
+    if (!paintState.erase && paintState.mode !== "smooth") paintPushRecentColor(paintState.color);
     syncBarUi();
     const { action, args } = save(p.target);
     pictureDocRecord(p.doc, "paint", box, { screen: p.screen, label: "Pixel Paint", action, args });
@@ -541,6 +559,9 @@ function attachPixelPaint(frameEl, getImgEl, paintUiOpts) {
       b.classList.toggle("active", on);
       b.setAttribute("aria-pressed", String(on));
     });
+    const smooth = paintState.mode === "smooth";
+    bar.querySelector(".brush-color-wrap").hidden = smooth;
+    bar.querySelector("[data-paint-erase]").hidden = smooth;
     const isFill = paintState.mode === "fill";
     const sizeWrap = bar.querySelector("[data-paint-size-wrap]");
     if (sizeWrap) sizeWrap.hidden = isFill;
@@ -709,6 +730,7 @@ function attachPixelPaint(frameEl, getImgEl, paintUiOpts) {
         <button type="button" class="hud-btn" data-paint-mode="brush" title="Pixel Brush (B)"><svg class="ps-ico" aria-hidden="true"><use href="#ps-icon-paint"></use></svg>Brush</button>
         <button type="button" class="hud-btn" data-paint-mode="fill" title="Bucket Fill (G)"><svg class="ps-ico" aria-hidden="true"><use href="#ps-icon-fill"></use></svg>Fill</button>
         <button type="button" class="hud-btn" data-paint-mode="line" title="Pixel Line (L)">Line</button>
+        <button type="button" class="hud-btn" data-paint-mode="smooth">Smooth</button>
       </span>
       <span class="brush-color-wrap">
         <button type="button" class="hud-btn brush-swatch-btn" data-paint-swatch aria-haspopup="dialog" aria-expanded="false" title="Color &amp; Palette">
@@ -752,6 +774,7 @@ function attachPixelPaint(frameEl, getImgEl, paintUiOpts) {
     barEl.querySelectorAll("[data-paint-mode]").forEach((b) => {
       b.onclick = () => {
         paintState.mode = b.dataset.paintMode;
+        if (paintState.mode === "smooth") paintState.erase = false;
         paintState.picking = false;
         syncBarUi();
       };
@@ -798,7 +821,7 @@ function attachPixelPaint(frameEl, getImgEl, paintUiOpts) {
     if (p.active) closePaintMode();
     p.openSeq = seq;
     if (!opts || !opts.id) return false;
-    if (opts.initialMode && ["brush", "fill", "line"].includes(opts.initialMode)) {
+    if (opts.initialMode && ["brush", "fill", "line", "smooth"].includes(opts.initialMode)) {
       paintState.mode = opts.initialMode;
     }
     paintState.picking = false;
@@ -960,7 +983,7 @@ function attachPixelPaint(frameEl, getImgEl, paintUiOpts) {
     }
   };
   frameEl._setPaintSubMode = (mode) => {
-    if (["brush", "fill", "line"].includes(mode)) {
+    if (["brush", "fill", "line", "smooth"].includes(mode)) {
       paintState.mode = mode;
       syncBarUi();
     }

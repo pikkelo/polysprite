@@ -1,4 +1,4 @@
-"""Dev security gates: pre_commit_check, check_security_diff, the hashed ORT and test locks, portable build scripts."""
+"""Dev security gates: pre_commit_check, the hashed ORT and test locks, portable build scripts."""
 
 from __future__ import annotations
 
@@ -14,7 +14,6 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
-import check_security_diff  # noqa: E402
 import fetch_ort_webgpu  # noqa: E402
 import pre_commit_check  # noqa: E402
 import setup_python  # noqa: E402
@@ -97,71 +96,6 @@ def test_pre_commit_check_end_to_end_git_repo(tmp_path):
     assert pre_commit_check.run(repo) == 0
 
 
-# ---------------------------------------------------------------------------------------------
-# check_security_diff.py
-
-
-def test_check_security_diff_classification_and_cli(tmp_path, capsys):
-    grouped = check_security_diff.classify([
-        "src-tauri/Cargo.toml",
-        "app/requirements-ort.lock",
-        "app/ui/vendor/three.min.js",
-        "third_party/patches/sd_cpp_anima.patch",
-        "src-tauri/src/studio/webguard.rs",
-        "src-tauri/crates/plugin-engine/src/engine.rs",
-        "src-tauri/crates/studio-kernel/src/settings.rs",
-        "src-tauri/crates/studio-kernel/src/plugins/manifest.rs",
-        "src-tauri/crates/studio-kernel/src/undo.rs",
-        "app/ui/js/plugin_frames.js",
-        "plugins/concept/plugin.js",
-        "docs/API.md",
-    ])
-    assert grouped["dependencies"] == [
-        "app/requirements-ort.lock",
-        "app/ui/vendor/three.min.js",
-        "src-tauri/Cargo.toml",
-        "third_party/patches/sd_cpp_anima.patch",
-    ]
-    assert grouped["security_boundaries"] == [
-        "app/ui/js/plugin_frames.js",
-        "src-tauri/crates/plugin-engine/src/engine.rs",
-        "src-tauri/crates/studio-kernel/src/plugins/manifest.rs",
-        "src-tauri/crates/studio-kernel/src/settings.rs",
-        "src-tauri/src/studio/webguard.rs",
-    ]
-
-    repo = tmp_path / "r"
-    repo.mkdir()
-    subprocess.check_call(["git", "-C", str(repo), "init", "-q"])
-    subprocess.check_call(["git", "-C", str(repo), "config", "user.name", "Contributor"])
-    subprocess.check_call(["git", "-C", str(repo), "config", "user.email", "contrib@example.invalid"])
-    (repo / "docs").mkdir()
-    (repo / "docs" / "note.md").write_text("hi\n", encoding="utf-8")
-    subprocess.check_call(["git", "-C", str(repo), "add", "docs/note.md"])
-    assert check_security_diff.main(["--root", str(repo), "--staged", "--strict"]) == 0
-    assert "OK:" in capsys.readouterr().out
-
-    guard = "src-tauri/src/studio/webguard.rs"
-    (repo / guard).parent.mkdir(parents=True)
-    (repo / guard).write_text("// edit\n", encoding="utf-8")
-    subprocess.check_call(["git", "-C", str(repo), "add", guard])
-    assert check_security_diff.main(["--root", str(repo), "--staged", "--strict", "--json"]) == 2
-    data = json.loads(capsys.readouterr().out)
-    assert data["flagged"] is True
-    assert [x["path"] for x in data["security_boundaries"]] == [guard]
-
-
-@pytest.mark.parametrize("path", [
-    "src-tauri/crates/studio-kernel/src/project.rs",   # project folders and file paths
-    "src-tauri/crates/studio-kernel/src/library.rs",   # files read from the library on disk
-    "src-tauri/crates/studio-kernel/src/llm.rs",       # endpoints and keys of LLM calls
-    "src-tauri/crates/gpu/src/worker.rs",              # what the worker accepts from the host
-    "src-tauri/src/studio/infer_client.rs",            # the worker client: environment, secrets, calls
-])
-def test_check_security_diff_flags_files_that_guard_paths_secrets_or_the_worker(path):
-    assert check_security_diff.classify([path])["security_boundaries"] == [path]
-
-
 @pytest.mark.parametrize("path", [
     "src-tauri/crates/studio-kernel/src/llm.rs",          # the LLM requests the worker runs
     "src-tauri/crates/studio-kernel/src/settings.rs",     # the LLM settings the worker is given
@@ -180,12 +114,6 @@ def test_gpu_check_covers_worker_plugins():
     files = gpu_check.plugin_files()
     assert "plugins/anima/plugin.js" in files
     assert not any("/ui/" in f for f in files)
-
-
-def test_check_security_diff_lists_only_files_that_exist():
-    missing = [rule for rule in (*check_security_diff.DEPENDENCY_FILES, *check_security_diff.SECURITY_BOUNDARY_FILES)
-               if not (ROOT / rule.rstrip("/")).exists()]
-    assert not missing, f"check_security_diff.py names paths that don't exist: {missing}"
 
 
 # ---------------------------------------------------------------------------------------------

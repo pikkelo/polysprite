@@ -629,6 +629,72 @@ class PictureModeRedraw(EditModelBase):
                 self.assertEqual(im.getpixel((w // 2, h // 4))[:3], (255, 0, 0), "the area")
                 self.assertEqual(im.getpixel((w // 4, h * 3 // 4)), before.getpixel((w // 4, h * 3 // 4)), "the rest")
 
+    def test_restore_reads_generated_colours_under_transparency(self):
+        from io import BytesIO
+
+        hidden = (180, 30, 90)
+        figure = Image.new("RGBA", (176, 176), (*hidden, 0))
+        figure.paste((200, 150, 60, 255), (70, 12, 101, 161))
+
+        def check(target):
+            layers = api("/api/plugins/concept/cutout/layers?target=" + target)
+            cut, raw = [Image.open(BytesIO(base64.b64decode(layers[key]))).convert("RGBA")
+                        for key in ("cutout_b64", "raw_b64")]
+            point = (cut.width // 4, cut.height // 2)
+            self.assertEqual(cut.getpixel(point), (*hidden, 0))
+            self.assertEqual(raw.getpixel(point), (*hidden, 255))
+
+        self.worker.queue("/anima/generate", image=figure)
+        result = api("/api/plugins/concept/concept/generate", {
+            "lora_file": "loras/pixel_art.safetensors", "post_cfg": {"grid_mode": "fixed", "target_px": 64, "remove_bg": True}})
+        check("concept&id=" + result["concept_result_id"])
+        self.worker.queue("/anima/generate", image=figure)
+        api("/api/plugins/lowpoly/tpose/generate", {"use_pixel_lora": True})
+        check("outfit")
+        for group in api("/api/plugins/sprite/state")["groups"]:
+            if group["mode"] not in ("sprites", "layers"):
+                continue
+            self.worker.queue("/anima/generate", image=figure)
+            item = api("/api/plugins/sprite/generate", {
+                "group_id": group["id"], "source_concept_id": "main", "prompt": "coat", "remove_bg": True,
+                "use_pixel_lora": True})["generated"][0]
+            raw = Image.open(BytesIO(api(item["restore_url"]))).convert("RGBA")
+            self.assertEqual(raw.getpixel((raw.width // 4, raw.height // 2)), (*hidden, 255))
+
+    def test_tpose_build_sliders(self):
+        self.goto_3d()
+        self.open_stage_card("card-step-tpose")
+        card = self.editor.locator("#tpose-build")
+        card.locator(".ssl-right").click()
+        card.locator(".ssl-add").click()
+        card.locator(".ssl-edit input").first.fill("slender")
+        card.locator(".ssl-edit input").last.fill("muscular")
+        card.locator(".ssl-edit input").last.press("Enter")
+        card.locator(".ssl-left").last.click()
+        self.wait_editor("$('tpose-final-prompt').textContent.includes('(slender:0.50)')")
+        preview = self.editor.text_content("#tpose-final-prompt .final-prompt-body")
+        self.page.screenshot(path=f"{ARTIFACTS_DIR}/build.png")
+        self.assertIn("(chibi:0.50)", preview)
+        with Image.open(fixture("concept.png")) as drawn:
+            self.worker.queue("/anima/generate", image=drawn.convert("RGBA"))
+        self.editor.click("#btn-gen-tpose")
+        self.wait_editor("!uiState.busy && getActiveOutfitObj().tpose_seed != null", 30)
+        self.assertEqual(self.worker.requests("/anima/generate")[-1]["prompt"], preview)
+        self.reload_app()
+        self.goto_3d()
+        self.wait_editor("$('tpose-build').querySelectorAll('.ssl-range').length === 2")
+        self.assertEqual(self.editor.locator("#tpose-build .ssl-range").evaluate_all("els => els.map(el => el.value)"), ["0.5", "-0.5"])
+        self.editor.click("#btn-new-outfit")
+        self.wait_editor("uiState.activeOutfit !== 'default' && !uiState.busy")
+        self.page.screenshot(path=f"{ARTIFACTS_DIR}/variant.png")
+        self.editor.click('.outfit-card[data-outfit-id="default"]')
+        self.wait_editor("uiState.activeOutfit === 'default' && psPipelineSteps() && !uiState.busy")
+        self.open_stage_card("card-step-tpose")
+        card = self.editor.locator("#tpose-build")
+        self.assertEqual(card.locator(".ssl-range").last.input_value(), "-0.5")
+        card.locator(".ssl-reset").click()
+        self.assertEqual(card.locator(".ssl-range").evaluate_all("els => els.map(el => el.value)"), ["0", "0"])
+
     def test_pixel_art_tpose_is_edited_at_its_own_pixels(self):
         figure = Image.new("RGBA", (176, 176), (0, 0, 0, 0))
         figure.paste((60, 90, 160, 255), (14, 44, 161, 57))
@@ -649,6 +715,15 @@ class PictureModeRedraw(EditModelBase):
         box = self.editor.locator("#pic-frame .pixel-paint-canvas").bounding_box()
         self.page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         self.wait_editor("$('edit-pending').textContent === '1 change'", 5)
+
+        self.editor.click('[data-paint-mode="smooth"]')
+        self.page.screenshot(path=f"{ARTIFACTS_DIR}/paint.png")
+        self.page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        pixel = """el => Array.from(el.getContext('2d').getImageData(el.width / 2, el.height / 2, 1, 1).data)"""
+        canvas = self.editor.locator("#pic-frame .pixel-paint-canvas")
+        self.assertEqual(canvas.evaluate(pixel), [211, 120, 99, 255])
+        self.page.keyboard.press("Control+z")
+        self.assertEqual(canvas.evaluate(pixel), [255, 0, 255, 255])
 
         # A restyled area is drawn on the stored picture, off its blocks, and comes back on them.
         self.page.keyboard.press("s")

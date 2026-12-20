@@ -171,8 +171,8 @@ def enable(studio, name):
 
 
 def test_hooks_change_the_files(host):
-    notes = "f2-export-a-notes"
-    failing = "f2-export-z-stop"
+    notes = "probe-export-a-notes"
+    failing = "probe-export-z-stop"
     studio = export_plugins(host, {
         notes: """export default definePlugin({ hooks: [{ stage: "export.files",
             run: (_ctx, files) => ({ ...files, "README.txt": new TextEncoder().encode("hi") })
@@ -201,7 +201,7 @@ def test_hooks_change_the_files(host):
 
 
 def test_a_hook_cant_write_outside_the_zip(host):
-    name = "f2-export-entry-guard"
+    name = "probe-export-entry-guard"
     studio = export_plugins(host, {name: """export default definePlugin({ hooks: [{ stage: "export.files",
         run: (_ctx, files) => ({ ...files, "../evil.txt": new Uint8Array([120]) })
     }] });"""})
@@ -216,8 +216,8 @@ def test_a_hook_cant_write_outside_the_zip(host):
 
 
 def test_cores_own_shader_files_pass_and_plugin_code_files_mark_the_zip(host):
-    keep = "f2-export-retain-files"
-    script = "f2-export-script"
+    keep = "probe-export-retain-files"
+    script = "probe-export-script"
     studio = export_plugins(host, {
         keep: """export default definePlugin({ hooks: [{ stage: "export.files", run: (_ctx, files) => ({ ...files }) }] });""",
         script: """export default definePlugin({ hooks: [{ stage: "export.files",
@@ -244,23 +244,23 @@ def test_cores_own_shader_files_pass_and_plugin_code_files_mark_the_zip(host):
     assert contributed_files[shader] == baseline_files[shader]
     assert contributed_files["scripts/player.gd"] == b"extends Node"
     if sys.platform == "win32":
-        # Plan decision 6 and CONTRACTS §41 use the same broker for both writes.
+        # Both writes use the same broker.
         assert zone(studio, baseline) == zone(studio, contributed) == MOTW
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Mark-of-the-Web is an NTFS stream")
 def test_every_export_a_plugin_saves_or_changes_is_marked(host):
-    notes = "f2-export-notes-action"
-    changed = "f2-export-geometry-hook"
+    notes = "probe-export-notes-action"
+    changed = "probe-export-geometry-hook"
     glb = mesh(png())
     buffer = io.BytesIO()
     Image.new("RGBA", (4, 2), (1, 2, 3, 255)).save(buffer, format="PNG")
     changed_glb = mesh(buffer.getvalue())
     studio = export_plugins(host, {
         notes: """export default definePlugin({
-          actions: { "f2_export_notes_action.save": { http: "POST /save", title: "Save using the export action",
+          actions: { "probe_export_notes_action.save": { http: "POST /save", title: "Save using the export action",
             effect: "global", run: ctx => ctx.call("export.save", {}) } },
-          exporters: { "f2_export_notes_action.notes": { label: "Notes", ext: "txt", accepts: ["final"],
+          exporters: { "probe_export_notes_action.notes": { label: "Notes", ext: "txt", accepts: ["final"],
             run: () => ({ ".txt": new TextEncoder().encode("notes") }) } },
         });""",
         changed: f"""export default definePlugin({{ hooks: [{{ stage: "export.outfit",
@@ -273,7 +273,7 @@ def test_every_export_a_plugin_saves_or_changes_is_marked(host):
     enable(studio, notes)
     nested = api(studio, "POST", f"/api/plugins/{notes}/save", {})
     assert zone(studio, nested) == MOTW
-    adapted = api(studio, "POST", EXPORT, {"exporters": "f2_export_notes_action.notes"})
+    adapted = api(studio, "POST", EXPORT, {"exporters": "probe_export_notes_action.notes"})
     assert zone(studio, adapted) == MOTW
     adapted_files = saved_files(studio, adapted)
     assert next(data for name, data in adapted_files.items() if name.endswith(".txt") and name != "CONTENTS.txt") == b"notes"
@@ -284,10 +284,10 @@ def test_every_export_a_plugin_saves_or_changes_is_marked(host):
 
 
 def test_a_plugin_exporter_never_puts_a_program_in_an_export(host):
-    fixture = "f2-export-executable-guard"
-    exporter = "f2_export_executable_guard.evil"
+    fixture = "probe-export-executable-guard"
+    exporter = "probe_export_executable_guard.evil"
     studio = export_plugins(host, {fixture: """export default definePlugin({ exporters: {
-        "f2_export_executable_guard.evil": { label: "Evil", ext: "bat", accepts: ["final"],
+        "probe_export_executable_guard.evil": { label: "Evil", ext: "bat", accepts: ["final"],
           run: () => ({ ".bat": new TextEncoder().encode("del *") }) },
     } });"""})
     enable(studio, fixture)
@@ -305,32 +305,32 @@ def test_a_plugin_exporter_never_puts_a_program_in_an_export(host):
 
 def test_exporter_refusals_and_failures(host):
     studio = export_plugins(host, {
-        "f2-export-collision": """export default definePlugin({ exporters: {
-          "f2_export_collision.glb2": { label: "Glb2", ext: "glb", accepts: ["final"],
+        "probe-export-collision": """export default definePlugin({ exporters: {
+          "probe_export_collision.glb2": { label: "Glb2", ext: "glb", accepts: ["final"],
             run: () => ({ ".glb": new Uint8Array([120]) }) },
         } });""",
-        "f2-export-boom": """export default definePlugin({ exporters: {
-          "f2_export_boom.boom": { label: "Boom", ext: "txt", accepts: ["final"],
+        "probe-export-boom": """export default definePlugin({ exporters: {
+          "probe_export_boom.boom": { label: "Boom", ext: "txt", accepts: ["final"],
             run() { throw new Error("The exporter failed."); } },
         } });""",
     })
-    glb2, boom = "f2_export_collision.glb2", "f2_export_boom.boom"
+    glb2, boom = "probe_export_collision.glb2", "probe_export_boom.boom"
     open_export_project(studio, {"variants/default/lowpoly/textured_mesh.glb": mesh()},
                         variants={"default": {"id": "default", "name": "Default Outfit"}})
     no_format = api(studio, "POST", EXPORT, {"exporters": "nope"}, status=404)
     assert "No export format 'nope'" in no_format["detail"]
     if "fix" in no_format:
         assert no_format["fix"]["tool"] == "export_formats"
-    enable(studio, "f2-export-collision")
+    enable(studio, "probe-export-collision")
     collision_status, _, collision = studio.json("POST", EXPORT, {"exporters": glb2})
     assert "would replace character_default_outfit.glb" in collision["detail"]
     if "exporter" in collision:
         assert collision["exporter"] == glb2
-    enable(studio, "f2-export-boom")
+    enable(studio, "probe-export-boom")
     failure_status, _, failed = studio.json("POST", EXPORT, {"exporters": boom})
     assert failed["detail"].startswith("The Boom export failed") and "nothing was saved" in failed["detail"]
     listing = api(studio, "GET", LITE + "/plugins")["plugins"]
-    plugin_state = next(row for row in listing if row["name"] == "f2-export-boom")["state"]
+    plugin_state = next(row for row in listing if row["name"] == "probe-export-boom")["state"]
     assert not list(studio.exports_dir.glob("*.zip"))
     retry_status, _, retry = studio.json("POST", EXPORT, {"exporters": boom})
     assert plugin_state == "on" and retry_status == failure_status and retry["detail"] == failed["detail"]

@@ -1,7 +1,7 @@
 //! Native Rust Model Context Protocol (MCP) stdio server (`polysprite.exe --mcp`).
 //!
 //! Speaks newline-delimited JSON-RPC 2.0 over stdin/stdout and proxies to a running Polysprite
-//! studio's HTTP API (`/api/lite/*`), with no Python of its own:
+//! studio's HTTP API (`/api/lite/*`).
 //! - **Where the studio is:** `--url` / `POLYSPRITE_URL`, else the studio's port file
 //!   (`<data_dir>/studio.port`, see `portfile`), re-read after every failed connection (the shell
 //!   restarts a crashed studio, and a studio started elsewhere may listen on another port).

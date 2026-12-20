@@ -188,10 +188,7 @@ impl RedactorState {
         add_root(settings_path, "<settings>");
         add_root(models_dir, "<models>");
         add_root(root_dir, "<app>");
-        if let Ok(t) = std::env::var("POLYSPRITE_ORIG_TEMP")
-            .or_else(|_| std::env::var("TEMP"))
-            .or_else(|_| std::env::var("TMP"))
-        {
+        if let Ok(t) = std::env::var("TEMP").or_else(|_| std::env::var("TMP")) {
             if t.trim().len() >= 4 {
                 add_root(Path::new(t.trim()), "%TEMP%");
             }

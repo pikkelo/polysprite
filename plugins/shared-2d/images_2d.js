@@ -18,10 +18,6 @@ export function hasGalleryFile(files, name) {
   }
 }
 
-export function readGalleryFile(files, name) {
-  return hasGalleryFile(files, name) ? files.readBlob(name) : null;
-}
-
 export function writeBlob(files, name, blob) {
   if (blob) files.writeBlob(name, blob);
   else if (files.exists(name)) files.remove(name);

@@ -488,15 +488,15 @@ fn pieces_text(pieces: &[Piece]) -> String {
         .join("\n")
 }
 
-/// JSON with ", " and ": " separators (as `json.dumps` writes it),
+/// JSON with ", " and ": " separators,
 /// so they look like the answers the model gives. Object keys keep their order (serde_json `preserve_order`).
-fn py_json(v: &Value) -> String {
+fn model_json(v: &Value) -> String {
     match v {
-        Value::Array(items) => format!("[{}]", items.iter().map(py_json).collect::<Vec<_>>().join(", ")),
+        Value::Array(items) => format!("[{}]", items.iter().map(model_json).collect::<Vec<_>>().join(", ")),
         Value::Object(map) => format!(
             "{{{}}}",
             map.iter()
-                .map(|(k, v)| format!("{}: {}", Value::String(k.clone()), py_json(v)))
+                .map(|(k, v)| format!("{}: {}", Value::String(k.clone()), model_json(v)))
                 .collect::<Vec<_>>()
                 .join(", ")
         ),
@@ -520,7 +520,7 @@ fn call_text(call: &ToolCallIn) -> Result<String, LlmError> {
         (None, None) => return Err(LlmError::bad_req("A tool call has no name.")),
     };
     // "tool" before "args", as the model writes it.
-    Ok(format!("{{\"call\": {{\"tool\": {}, \"args\": {}}}}}", py_json(&Value::String(name)), py_json(&args)))
+    Ok(format!("{{\"call\": {{\"tool\": {}, \"args\": {}}}}}", model_json(&Value::String(name)), model_json(&args)))
 }
 
 fn param_type(schema: &Value) -> String {
@@ -538,7 +538,7 @@ fn param_type(schema: &Value) -> String {
         }
     }
     if let Some(values) = obj.get("enum").and_then(|v| v.as_array()).filter(|e| !e.is_empty()) {
-        return values.iter().take(8).map(py_json).collect::<Vec<_>>().join("|");
+        return values.iter().take(8).map(model_json).collect::<Vec<_>>().join("|");
     }
     let t = obj.get("type").and_then(|t| t.as_str());
     if t == Some("array") {
@@ -659,7 +659,7 @@ pub fn prepare(p: &GenerateRequest) -> Result<Prepared, LlmError> {
                 } else if tool_mode {
                     let mut done = serde_json::Map::new();
                     done.insert("done".into(), Value::String(pieces_text(&pieces)));
-                    pieces = vec![Piece::Text(py_json(&Value::Object(done)))];
+                    pieces = vec![Piece::Text(model_json(&Value::Object(done)))];
                 }
                 "assistant"
             }

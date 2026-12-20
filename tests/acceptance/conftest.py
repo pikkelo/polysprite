@@ -168,7 +168,7 @@ def start_mesh_kernel_host(host):
             prepare=lambda srv: stage_mesh_kernels(srv, prepare),
             extra_env={"POLYSPRITE_DEV": "1"},
         )
-        code, _, enabled = server.json("POST", "/api/lite/plugins/enable", {"name": "f2-mesh-kernels"})
+        code, _, enabled = server.json("POST", "/api/lite/plugins/enable", {"name": "probe-mesh-kernels"})
         assert code == 200 and enabled["state"] == "on", enabled
         return server
 
@@ -182,7 +182,7 @@ def mesh_kernel_host(_server_registry):
         kind="character",
         dev=True,
         prepare=stage_mesh_kernels,
-        keep_dev=("f2-mesh-kernels",),
+        keep_dev=("probe-mesh-kernels",),
     )
     return server
 
@@ -192,7 +192,7 @@ def mesh_kernels(mesh_kernel_host):
     def invoke(operation, mesh, **options):
         code, _, result = mesh_kernel_host.json(
             "POST",
-            f"/api/plugins/f2-mesh-kernels/{operation}",
+            f"/api/plugins/probe-mesh-kernels/{operation}",
             {"mesh": base64.b64encode(mesh).decode(), **options},
         )
         assert code == 200, result

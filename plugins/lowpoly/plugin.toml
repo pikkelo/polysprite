@@ -110,11 +110,3 @@ min = 1.0
 max = 64.0
 heuristic = true
 applies = "baking the texture"
-
-[settings.mv_tone_match]
-title = "Recover washed-out contrast on cfg=1.0 Anima MV-Paint views when no limited palette is set (off by default for V10; enable only for older low-contrast adapters)"
-type = "enum"
-default = "off"
-choices = ["off", "on"]
-heuristic = true
-applies = "painting the texture"

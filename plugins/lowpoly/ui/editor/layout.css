@@ -24,6 +24,14 @@
   color: var(--ps-text);
 }
 
+#outfit-deck-grid .outfit-card {
+  min-width: 0;
+}
+
+#outfit-deck-grid .outfit-card-title-row {
+  flex-wrap: wrap;
+}
+
 #outfit-deck-grid :is(.outfit-card-eye, .outfit-card-del) {
   min-height: 0;
 }
@@ -190,3 +198,5 @@
 #views-grid .vt.pending .vt-im { position: relative; }
 #views-grid .vt.pending .vt-im::after { content: ""; position: absolute; inset: 3px; border: var(--ps-px) dashed var(--ps-accent); pointer-events: none; }
 /* ==== /PICTURE-EDIT ==== */
+
+#tpose-build .ssl-end { line-height: normal; }

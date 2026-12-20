@@ -217,17 +217,18 @@ export function preserveHiddenRgb(ctx, rgbSource, result) {
   if (typeof ctx.kernels?.image_decode_rgba_nd !== "function" || typeof ctx.kernels?.image_encode_rgba_nd !== "function") return result;
   if (!ctx.kernels.image_info({ image: result }).has_alpha) return result;
   const dst = decodeRgba(ctx, result);
-  const src = decodeRgba(ctx, rgbSource);
-  if (dst.width !== src.width || dst.height !== src.height) return result;
+  const { width, height } = dst;
+  const [w, h] = imageSize(ctx, rgbSource);
+  // The pixel grid can resize the picture and replace transparent pixels with a matte.
+  const src = decodeRgba(ctx, w === width && h === height ? rgbSource
+    : ctx.kernels.image_resize({ image: rgbSource, width, height, filter: "nearest" }).blob);
   let changed = false;
   for (let i = 0; i < dst.data.length; i += 4) {
-    if (dst.data[i + 3] === 0 && dst.data[i] === 0 && dst.data[i + 1] === 0 && dst.data[i + 2] === 0) {
-      if (src.data[i] !== 0 || src.data[i + 1] !== 0 || src.data[i + 2] !== 0) {
-        dst.data[i] = src.data[i];
-        dst.data[i + 1] = src.data[i + 1];
-        dst.data[i + 2] = src.data[i + 2];
-        changed = true;
-      }
+    if (dst.data[i + 3] !== 0) continue;
+    for (let j = i; j < i + 3; j++) {
+      if (dst.data[j] === src.data[j]) continue;
+      dst.data[j] = src.data[j];
+      changed = true;
     }
   }
   return changed ? encodeRgba(ctx, dst) : result;
@@ -259,24 +260,9 @@ export function processConcept(ctx, raw, cut, cfg, { manualCutout = false, alrea
   return renderPixelGrid(ctx, raw, cut || null, kernelCfg(cfg), { manualCutout, already1x: already1x === true, kw });
 }
 
-export function withExtraColors(ctx, draw, pal, extra) {
-  const kw = paletteKw(pal);
-  if (!Object.keys(kw).length || !extra) return draw(kw);
-  const base = draw({});
-  const opaque = ctx.kernels.image_info({ image: base }).has_alpha;
-  const more = ctx.kernels.palette_extract({ image: base, colors: Number(extra), opaque_only: opaque }).colors;
-  const out = {};
-  for (const [key, list] of Object.entries(kw)) out[key] = [...list, ...more];
-  return draw(out);
-}
-
 export function stopped(ctx, err) {
   if (err && err.code === "cancelled") return true;
   return ctx.cancelled() === true;
-}
-
-export function blobFile(blob) {
-  return { $blob_file: blob, ext: ".png" };
 }
 
 // Word sliders run to +-2.5; past a strength of about 1.5 a direction stops restyling

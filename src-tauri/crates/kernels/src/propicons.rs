@@ -458,7 +458,7 @@ pub fn render_icons(
     Ok(out)
 }
 
-/// POLISH-A (B10): icon-pixel area each part covers as the front-most surface at `size`.
+/// Icon-pixel area each part covers as the front-most surface at `size`.
 pub fn part_pixels(
     glb_bytes: &[u8],
     vertex_part: &[usize],

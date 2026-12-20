@@ -79,6 +79,25 @@ class ProjectsDialog(E2ETest):
         self.assertEqual(self.error_toasts(), ["Project already open"])
         self.assertEqual(self.js("uiState.activityUnseen"), 1)
 
+    def test_projects_waits_for_a_successful_list(self):
+        held = []
+        self.allow_console("500.*api/lite/projects")
+        self.page.route("**/api/lite/projects", lambda route: held.append(route))
+        grid = self.page.locator("#projects-grid")
+        for failed in (True, False):
+            self.page.click("#btn-open-projects")
+            self.wait_until(lambda: held, 10, "project list request")
+            self.assertEqual(grid.inner_text(), "Loading…")
+            self.assertFalse(self.page.locator("#projects-filter .projects-count").first.inner_text())
+            if failed:
+                held.pop().fulfill(status=500, json={"detail": "Listing failed"})
+                self.wait_until(lambda: grid.inner_text() == "Listing failed", 10, "list error")
+                self.page.keyboard.press("Escape")
+            else:
+                held.pop().fulfill(json={"entries": []})
+                self.wait_until(lambda: len(self._tiles()) == 2, 10, "only New tiles")
+                self.assertEqual(self.page.locator("#projects-filter .projects-count").first.inner_text(), "0")
+
     def test_dialog_lists_opens_and_starts_projects(self):
         self.assertEqual(self.status_text(), "e2e_beta · saved")
         self.page.click("#btn-open-projects")

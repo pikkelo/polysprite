@@ -859,7 +859,7 @@ async function paint(ctx, args) {
     && palette.sig(requestedPalette) !== palette.sig(concept);
   const paintPalette = (strictPalette || isExplicitSwap) ? requestedPalette : palette.NONE;
   if (ctx.cancelled()) return { interrupted: true };
-  let response, referenceForTone, mvArgs;
+  let response;
   let pixelLora = false;
   if (isHunyuan) {
     const prepared = prepare3dReference(ctx, reference).onWhite({ min_side: 1024, border_ratio: 0.15 });
@@ -886,10 +886,8 @@ async function paint(ctx, args) {
     const isGarment = meta.outfit_kind === "garment";
     const prepared = prepare3dReference(ctx, ref);
     const mvRef = prescaleReference(ctx, prepared, { isGarment });
-    // Keep RGBA alpha intact for tone matching (prepareFor3d renders onto opaque white RGB for MV-Paint).
-    referenceForTone = isGarment ? prepared.cutout : mvRef;
     pixelLora = cfg.paint_pixel_lora === true;
-    mvArgs = await buildMvPaintArgs(ctx, { layout, ref: mvRef, cfg, quality, res, steps, seed,
+    const mvArgs = await buildMvPaintArgs(ctx, { layout, ref: mvRef, cfg, quality, res, steps, seed,
       prompt: mvPrompt(ctx, args.prompt, meta), paintPalette, pixelLora });
     if (ctx.cancelled()) return { interrupted: true };
     ctx.progress(0.1, "Paint");
@@ -900,8 +898,6 @@ async function paint(ctx, args) {
   if (!validViews(views, cameras.length)) throw actionError("The painter didn't return every view.", "internal_error");
   if (isHunyuan) {
     views = guardSideViews(ctx, views, cameras, layout.pos_blobs, layout.depth_blobs);
-  } else if (!mvArgs.papify && mvArgs.cfg <= 1.0 && heuristic(ctx, "mv_tone_match") === "on") {
-    views = ctx.kernels.image_tone_match({ views, reference: referenceForTone, strength: 0.80, depths: layout.depth_blobs }).blobs;
   }
   if (ctx.cancelled()) return { interrupted: true };
   const files = {};

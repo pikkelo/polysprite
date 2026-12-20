@@ -428,7 +428,7 @@ pub fn scan_plugin_files(manifest: &PluginManifest) -> KernelResult<ScannedPlugi
                     manifest.name
                 )));
             }
-            if name.starts_with('.') || (name == "__pycache__" && path.is_dir()) {
+            if name.starts_with('.') {
                 continue;
             }
             let rel = if prefix.is_empty() {
@@ -923,7 +923,7 @@ pub(super) fn parse_settings(
             .get("max")
             .and_then(|v| v.as_f64());
         let secret = st.get("secret").and_then(|v| v.as_bool()).unwrap_or(false);
-        // B1 (CONTRACTS.md §1): a tuned heuristic and when it applies.
+        // A tuned heuristic and when it applies.
         let heuristic = st.get("heuristic").and_then(|v| v.as_bool()).unwrap_or(false);
         let applies = st.get("applies").and_then(|v| v.as_str()).unwrap_or("").to_string();
         out.push(SettingSpec {

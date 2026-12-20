@@ -1829,6 +1829,7 @@
           document.body.append(link);
           link.click();
           link.remove();
+          window.PolyspriteTheme.showBoxed({ name: filename });
           setTimeout(() => URL.revokeObjectURL(href), 60_000);
           return true;
         }

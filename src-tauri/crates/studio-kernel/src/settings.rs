@@ -491,8 +491,8 @@ impl SettingsManager {
                 } else {
                     format!(
                         "{hid} takes a number from {} to {}.",
-                        py_float(spec.min.unwrap_or(f64::NEG_INFINITY)),
-                        py_float(spec.max.unwrap_or(f64::INFINITY))
+                        format_bound(spec.min.unwrap_or(f64::NEG_INFINITY)),
+                        format_bound(spec.max.unwrap_or(f64::INFINITY))
                     )
                 }));
             };
@@ -510,7 +510,7 @@ fn heuristic_id(key: &str) -> &str {
 }
 
 /// A float as text with at least one decimal: `0.0`, `0.1`, `30.0`.
-fn py_float(x: f64) -> String {
+fn format_bound(x: f64) -> String {
     if x.is_finite() && x.fract() == 0.0 && x.abs() < 1e16 {
         format!("{x:.1}")
     } else {

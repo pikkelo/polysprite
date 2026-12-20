@@ -6,7 +6,7 @@ import os
 import re
 import shutil
 
-from harness import E2ETest, Suite, api, known_bug, ws_concept, ws_import, ws_open, ws_rig, ws_save
+from harness import ARTIFACTS_DIR, E2ETest, Suite, api, known_bug, ws_concept, ws_import, ws_open, ws_rig, ws_save
 
 
 def baked_project(name):
@@ -253,6 +253,7 @@ class PalettePanel(E2ETest):
 
 
 class Export(E2ETest):
+    viewport = {"width": 1366, "height": 768}
     cpu_rig = True
     def prepare(self):
         ws_import()
@@ -278,7 +279,13 @@ class Export(E2ETest):
         self.editor.locator("#card-step-export").scroll_into_view_if_needed()
         self.wait_editor("!document.getElementById('btn-export-zip').disabled", 10, "Export enabled")
         a = self._export()
+        self.page.locator(".boxed-card").evaluate("el => Promise.all(el.getAnimations().map(a => a.finished))")
+        self.page.screenshot(path=f"{ARTIFACTS_DIR}/boxed.png")
+        self.assertIn(a, self.page.locator(".boxed-card").inner_text())
+        self.page.locator(".boxed-optout input").check()
+        self.page.keyboard.press("Escape")
         b = self._export()
+        self.assertFalse(self.page.locator(".boxed-card").count())
         self.assertNotEqual(a, b)
         self.assertTrue(a.endswith(".zip") and b.endswith(".zip"))
         self.assertEqual(self.editor.locator("#export-last-file").text_content(), b)
@@ -306,11 +313,15 @@ class Export(E2ETest):
         self.js("() => { document.querySelectorAll('#toast-stack .toast').forEach(t => t.remove()); return 0; }")
         self.editor.click("#btn-export-zip")
         self.wait_choice(r"out of date")
+        self.page.emulate_media(reduced_motion="reduce")
+        self.js("localStorage.setItem('polysprite.celebrate', '1')")
         self.choose("Export Without Them")
         self.wait_toast(r"Saved .*\.zip in the exports folder")
         self.wait_idle()
         self.wait_until(lambda: len(self._exports()) == n + 1, 10, "third export zip")
         self.assertEqual(len(self._exports()), n + 1)
+        self.assertTrue(self.page.locator(".boxed-card").is_visible())
+        self.assertFalse(self.page.locator(".ps-confetti").count())
         self.page.unroute(stale)
         api("/projects/create", {"kind": "prop", "title": "Another project"})
         self.wait_editor("uiState.kind === 'prop' && document.getElementById('export-last').hidden",

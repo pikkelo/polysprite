@@ -33,7 +33,7 @@ export function isObj(v) {
 }
 
 export function nowStamp() {
-  return new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  return new Date().toISOString();
 }
 
 // The same short text for the same value (FNV-1a).

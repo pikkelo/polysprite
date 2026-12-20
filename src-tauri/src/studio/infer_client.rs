@@ -1,6 +1,6 @@
 //! Client + lazy subprocess lifecycle manager for `polysprite.exe --infer-worker`.
 //!
-//! All GPU inference (Anima `sd.cpp` Vulkan/Metal, PixelTAE-2x, MV-Paint V9, Hunyuan3D ONNX/WebGPU)
+//! All GPU inference (Anima `sd.cpp` Vulkan/Metal, PixelTAE-2x, MV-Paint, Hunyuan3D ONNX/WebGPU)
 //! and fused Rust 3D raster/bake operations flow through this single serialized client.
 
 use std::net::TcpListener;
@@ -23,7 +23,7 @@ pub struct InferClient {
     vram: Arc<MemoryPolicy>,
     inner: Mutex<WorkerSlot>,
     /// One caller at a time finds or starts the worker, so two first GPU requests can't start two
-    /// workers, and nobody is handed a worker that isn't answering yet (RB-33).
+    /// workers, and nobody is handed a worker that isn't answering yet.
     starting: tokio::sync::Mutex<()>,
 }
 

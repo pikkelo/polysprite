@@ -336,30 +336,8 @@ def _hy3d_paint_unet_type(name: str, shape: tuple[int, ...]) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Pure-Python ONNX `MatMul` / `Gemm` -> `com.microsoft.MatMulNBits` (int8, block=32)
+# Read ONNX graphs and tensors for GGUF conversion.
 # ---------------------------------------------------------------------------
-
-
-def _pb_varint(v: int) -> bytes:
-    if v < 0:
-        v += 1 << 64
-    out = bytearray()
-    while True:
-        b = v & 0x7F
-        v >>= 7
-        if v:
-            out.append(b | 0x80)
-        else:
-            out.append(b)
-            return bytes(out)
-
-
-def _pb_field_varint(fn: int, v: int) -> bytes:
-    return _pb_varint((fn << 3) | 0) + _pb_varint(v)
-
-
-def _pb_field_bytes(fn: int, payload: bytes | memoryview) -> bytes:
-    return _pb_varint((fn << 3) | 2) + _pb_varint(len(payload)) + bytes(payload)
 
 
 def _iter_pb(buf: memoryview, start: int = 0, end: int | None = None):
@@ -406,42 +384,6 @@ def _iter_pb(buf: memoryview, start: int = 0, end: int | None = None):
             pos += 8
         else:
             raise ValueError(f"Unsupported protobuf wire type {wt}")
-
-
-def _encode_onnx_attr_int(name: str, val: int) -> bytes:
-    return (
-        _pb_field_bytes(1, name.encode("utf-8"))
-        + _pb_field_varint(3, val)
-        + _pb_field_varint(20, ONNX_ATTR_INT)
-    )
-
-
-def _encode_onnx_node(
-    op_type: str,
-    inputs: list[str],
-    outputs: list[str],
-    name: str = "",
-    domain: str = "",
-    int_attrs: list[tuple[str, int]] | None = None,
-) -> bytes:
-    parts = [_pb_field_bytes(1, s.encode("utf-8")) for s in inputs]
-    parts += [_pb_field_bytes(2, s.encode("utf-8")) for s in outputs]
-    if name:
-        parts.append(_pb_field_bytes(3, name.encode("utf-8")))
-    parts.append(_pb_field_bytes(4, op_type.encode("utf-8")))
-    for aname, aval in int_attrs or []:
-        parts.append(_pb_field_bytes(5, _encode_onnx_attr_int(aname, aval)))
-    if domain:
-        parts.append(_pb_field_bytes(7, domain.encode("utf-8")))
-    return b"".join(parts)
-
-
-def _encode_onnx_tensor(name: str, data_type: int, dims: list[int], raw_bytes: bytes) -> bytes:
-    parts = [_pb_field_varint(1, d) for d in dims]
-    parts.append(_pb_field_varint(2, data_type))
-    parts.append(_pb_field_bytes(8, name.encode("utf-8")))
-    parts.append(_pb_field_bytes(9, raw_bytes))
-    return b"".join(parts)
 
 
 def _parse_onnx_tensor(buf: memoryview, s: int, e: int) -> tuple[str, int, list[int], memoryview | None]:

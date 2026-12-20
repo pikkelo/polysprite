@@ -246,7 +246,7 @@ pub fn build_csp_for_ui(ui_dir: &Path) -> String {
         .unwrap_or_else(|| compute_csp_for_ui(ui_dir))
 }
 
-/// BUGBASH-S6: Reject UNC shares (`\\server\share`, `//server/share`) and Win32 device /
+/// Reject UNC shares (`\\server\share`, `//server/share`) and Win32 device /
 /// extended paths (`\\?\...`, `\\.\...`). Reading or writing one reaches another machine
 /// (potentially leaking Windows credentials over SMB), so paths passed by agents must be local.
 pub fn is_network_or_device_path(path: &str) -> bool {

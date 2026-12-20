@@ -61,13 +61,6 @@ class RemeshTraceWorker(StandInWorker):
         return super()._post(path, raw)
 
 
-def knife_source(directory):
-    latents = (np.arange(3 * 64, dtype=np.float32).reshape(1, 3, 64) / 7).astype("<f2")
-    np.savez(directory / "hp_knife.npz", latents=latents, octree=np.array(256, "<i4"),
-             to_aligned=np.eye(4, dtype="<f8"), cuts=np.array("[]"), shape_model=np.array("hy3d"))
-    return latents
-
-
 @pytest.fixture
 def knife_project(host):
     def start(*, low_vram=False, install=True):

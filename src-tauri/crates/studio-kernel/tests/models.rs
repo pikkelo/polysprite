@@ -72,7 +72,7 @@ struct Mirror(PathBuf);
 
 impl Mirror {
     fn new(case: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("f2b-model-{}-{case}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("ps-model-{}-{case}", std::process::id()));
         fs::create_dir(&root).unwrap();
         Self(root)
     }

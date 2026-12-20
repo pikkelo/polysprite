@@ -93,6 +93,19 @@ State and options, projects and versions, GPU memory, plugin management and auth
 (identity, outfits, concept, T-pose), the palette, mesh, props, texture, rig, animation, export and more.
 Names, descriptions and schemas are in `GET /api/lite/tools` and, for the rest, `find_tools`.
 
+## Sprite outfit ZIPs
+
+`sprite.export`, Download and Download All put each outfit in `sprites/<group>/`. Start with
+`00_base.png`. The numbered PNGs are the individual pieces, including those taken off.
+`manifest.json` lists `pieces` in drawing order, bottom first. Each entry has a `file`, a
+`visible` flag and a `mask` path relative to the outfit folder, or `null` for no mask.
+
+Skip hidden pieces. Before drawing a visible piece, multiply the accumulated alpha by
+one minus the mask alpha, both in the range 0 to 1. Each nonempty mask uses its piece's
+filename under `masks/`. Draw the piece over the result, then continue up the stack.
+Apply the manifest's `outline` once at the end if set. Use `composite.png` for the
+finished image when any piece is worn or an outline is set.
+
 ## Settings
 
 `GET /api/lite/settings` and `POST` read and change settings, which plugins declare in `plugin.toml`

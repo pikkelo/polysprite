@@ -737,7 +737,6 @@ pub fn build_routes(state: StudioState) -> Router {
         .route("/lite", get(serve_index))
         .route("/favicon.ico", get(serve_favicon))
         .route("/static/{*path}", get(serve_static))
-        .route("/apps/chargen_lite/static/{*path}", get(serve_static))
         .route("/api/health", get(api_health))
         .route("/api/lite/gpu/memory", get(api_gpu_memory).post(api_set_gpu_memory))
         .route("/api/setup/pick-folder", post(api_setup_pick_folder))

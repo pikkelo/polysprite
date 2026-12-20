@@ -11,11 +11,11 @@ import pytest
 from regressions import ExpectedRegression
 from test_projects_manage import LITE, api, open_path, stage_project
 
-PLUGIN = "/api/plugins/f2-history"
+PLUGIN = "/api/plugins/probe-history"
 
 
 def _stage_history_plugin(server):
-    src = Path(__file__).parent / "fixtures" / "f2-history"
+    src = Path(__file__).parent / "fixtures" / "probe-history"
     shutil.copytree(src, server.data_dir / "plugins-dev" / src.name)
 
 
@@ -26,10 +26,9 @@ def history_host(_server_registry):
         kind="character",
         dev=True,
         prepare=_stage_history_plugin,
-        keep_dev=("f2-history",),
+        keep_dev=("probe-history",),
     )
-    # The Python session fixture starts at 3000. Establish the same input
-    # explicitly because the generic kernel leaves missing plugin fields unset.
+    # Set the initial face budget explicitly because the kernel leaves missing plugin fields unset.
     api(server, "POST", "/api/plugins/lowpoly/lowpoly/pixel-config", {"max_faces": 3000})
     api(server, "POST", LITE + "/history/clear", {})
     return server
@@ -51,14 +50,14 @@ def faces(server, variant="default"):
 
 def record(server):
     api(server, "POST", LITE + "/edits/apply",
-        {"edits": [{"action": "f2_history.refine", "args": {}, "plugin": "f2-history"}]})
+        {"edits": [{"action": "probe_history.refine", "args": {}, "plugin": "probe-history"}]})
     assert history(server)["can_undo"]
 
 
 def hold_project(server):
-    release = open_path(server) / "data/f2-history/release.txt"
+    release = open_path(server) / "data/probe-history/release.txt"
     release.parent.mkdir(parents=True, exist_ok=True)
-    job = api(server, "POST", LITE + "/jobs", {"action": "f2_history.hold", "args": {}})
+    job = api(server, "POST", LITE + "/jobs", {"action": "probe_history.hold", "args": {}})
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
         current = api(server, "GET", LITE + f"/jobs/{job['id']}")
@@ -154,7 +153,7 @@ def test_raw_mutation_checks_if_match_before_writing(history_host):
 
 def test_failed_inner_write_keeps_open_recorded_transaction_for_abort(history_host):
     server = history_host
-    edits = [{"action": "f2_history.abort_faces", "args": {}, "plugin": "f2-history"}]
+    edits = [{"action": "probe_history.abort_faces", "args": {}, "plugin": "probe-history"}]
     outcome = api(server, "POST", LITE + "/edits/apply", {"edits": edits}, status=400)
     assert outcome["detail"] == "Failed after a write."
     assert faces(server) == 3000
@@ -182,12 +181,12 @@ def test_write_invalidates_history_but_declared_setting_keeps_it(history_host, h
     if http:
         api(server, "POST", PLUGIN + "/setting", {})
     else:
-        queued(server, "f2_history.setting")
+        queued(server, "probe_history.setting")
     assert history(server)["can_undo"]
     if http:
         api(server, "POST", PLUGIN + "/carve", {})
     else:
-        queued(server, "f2_history.carve")
+        queued(server, "probe_history.carve")
     assert not history(server)["can_undo"]
     assert not state(server)["undo"]["can_undo"]
 
@@ -265,27 +264,27 @@ def test_interrupted_action_only_changes_version_and_history_after_real_outputs(
     assert history(server)["can_undo"] is not changed
 
 
-@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="F2-113")
+@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="A concurrent Apply prevents history recording")
 def test_while_another_apply_is_open_the_job_runs_unrecorded(history_host):
     server = history_host
-    signals = server.data_dir / "plugin-data/f2-history"
+    signals = server.data_dir / "plugin-data/probe-history"
     signals.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(max_workers=1) as executor:
         pending = executor.submit(api, server, "POST", LITE + "/edits/apply", {
-            "edits": [{"action": "f2_history.hold_apply", "args": {}, "plugin": "f2-history"}]})
+            "edits": [{"action": "probe_history.hold_apply", "args": {}, "plugin": "probe-history"}]})
         try:
             deadline = time.monotonic() + 5
             while not (signals / "apply-entered.txt").exists() and time.monotonic() < deadline:
                 assert not pending.done(), pending.result()
                 time.sleep(0.02)
             assert (signals / "apply-entered.txt").is_file()
-            job = api(server, "POST", LITE + "/jobs", {"action": "f2_history.refine", "args": {}})
-            failing = api(server, "POST", LITE + "/jobs", {"action": "f2_history.boom", "args": {}})
+            job = api(server, "POST", LITE + "/jobs", {"action": "probe_history.refine", "args": {}})
+            failing = api(server, "POST", LITE + "/jobs", {"action": "probe_history.boom", "args": {}})
             held = api(server, "GET", LITE + f"/jobs/{job['id']}?wait=1")
             ran_inside = held["status"] == "succeeded"
         finally:
             (signals / "apply-release.txt").write_text("release", encoding="utf-8")
-        assert pending.result(timeout=10)["applied"][0]["action"] == "f2_history.hold_apply"
+        assert pending.result(timeout=10)["applied"][0]["action"] == "probe_history.hold_apply"
     assert api(server, "GET", LITE + f"/jobs/{job['id']}?wait=10")["status"] == "succeeded"
     boom = api(server, "GET", LITE + f"/jobs/{failing['id']}?wait=10")
     assert boom["status"] == "failed" and boom["error"]["detail"] == "boom"

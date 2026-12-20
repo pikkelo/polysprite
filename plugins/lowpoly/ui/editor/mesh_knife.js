@@ -12,7 +12,7 @@ async function generateLowPolyMesh() {
   const maxFaces = parseInt($("faces-slider").value || "3000", 10);
   const meshSource = $("mesh-source").value || "auto";
   const activeO = getActiveOutfitObj();
-  // ==== POLISH-B (B19): no T-pose yet and the source is Auto: say it builds from the concept ====
+  // ==== no T-pose yet and the source is Auto: say it builds from the concept ====
   if (uiState.kind !== "prop" && meshSource === "auto" && !(activeO && activeO.has_tpose)) {
     const pick = await askChoice({
       title: "No T-pose yet",
@@ -37,7 +37,6 @@ async function generateLowPolyMesh() {
       return;
     }
   }
-  // ==== /POLISH-B ====
   if ((uiState.activeOutfit || "default") !== "default" && meshSource === "concept") {
     // Building an extra outfit from the 2D concept gives it the Default Outfit's clothes
     const pick = await askChoice({
@@ -487,7 +486,7 @@ async function runKnifeRequest(path, body, label) {
 // 2 Mesh › Fix Shape & Mesh Options › Remove All Cuts. ONE-EDIT-MODEL: it asks first, and Undo in the
 // 3D edit bar brings the cuts back (the engine keeps a copy, as for Apply).
 async function resetKnifeCuts() {
-  // ==== SAFE-OPS-UI (H5): one click wiped every applied cut ====
+  // ==== confirm before removing every applied cut ====
   const nCuts = (getActiveOutfitObj() || {}).knife_cuts || 0;
   if (nCuts > 0) {
     const pick = await askChoice({
@@ -500,8 +499,7 @@ async function resetKnifeCuts() {
     });
     if (!pick) return;
   }
-  // ==== /SAFE-OPS-UI ====
-  if (!(await confirmMeshReplace("Removing all cuts", { rebuildsLp: true }))) return; // SAFE-OPS-UI (C2)
+  if (!(await confirmMeshReplace("Removing all cuts", { rebuildsLp: true }))) return;
   const oid = uiState.activeOutfit || "default";
   try {
     const out = await runKnifeRequest(
@@ -522,7 +520,7 @@ async function resetKnifeCuts() {
   }
 }
 
-// ==== POLISH-B (B26): a rebuild changes the UVs, so what plugins made on them goes out of date.
+// ==== a rebuild changes the UVs, so what plugins made on them goes out of date.
 // Ask first, naming what is redone and what goes stale; no dialog when nothing would go stale.
 async function confirmRebuildStalesFaces(maxFaces) {
   const { stale } = await outfitWarnings("mesh");
@@ -538,10 +536,9 @@ async function confirmRebuildStalesFaces(maxFaces) {
   });
   return pick === "go";
 }
-// ==== /POLISH-B ====
 
 function redecimateMesh() {
-  return guardInFlight("redecimateMesh", redecimateMeshRun); // BUGBASH-F12
+  return guardInFlight("redecimateMesh", redecimateMeshRun);
 }
 async function redecimateMeshRun() {
   const maxFaces = parseInt($("faces-slider").value || "3000", 10);
@@ -589,7 +586,7 @@ function syncCharacterHeight() {
 async function alignActiveMesh() {
   const height = characterHeight();
   const isDefault = (uiState.activeOutfit || "default") === "default";
-  const fitJoints = !!(getActiveOutfitObj() || {}).has_custom_joints; // SAFE-OPS-UI (H9): align clears joint_overrides
+  const fitJoints = !!(getActiveOutfitObj() || {}).has_custom_joints; // align clears joint_overrides
   const fitRigged = outfitFacts().hasRigged;
   if (fitRigged || fitJoints) {
     const pick = await askChoice({
@@ -599,7 +596,7 @@ async function alignActiveMesh() {
           ? `Re-fit this mesh to ${height.toFixed(2)} m and stand it on the floor.`
           : "Re-align this outfit to the Default Outfit's height and position.",
         fitRigged ? "This removes the rig and baked clips: run 4 Auto-Rig again afterwards." : null,
-        fitJoints ? "It also clears your hand-placed joints: the next Auto-Rig places them automatically." : null, // SAFE-OPS-UI (H9)
+        fitJoints ? "It also clears your hand-placed joints: the next Auto-Rig places them automatically." : null,
       ],
       choices: [CHOICE_CANCEL, { id: "fit", label: "Fit to Height", primary: true }],
     });

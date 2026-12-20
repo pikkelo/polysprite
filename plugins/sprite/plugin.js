@@ -46,6 +46,7 @@ import {
   inpaintSpritePreview,
   outfitPicture,
   previewAutoTags,
+  previewOutfit,
   resolveAnimaInfo,
   resolveGroupBase,
   restyleSpritePreview,
@@ -299,7 +300,7 @@ async function exportZipAction(ctx, args = {}) {
   const slug = slugify(ctx.project.info()?.title || ctx.project.info()?.name, "sprites", 36);
   const filename = `${slug}_sprites.zip`;
   const saved = ctx.exports.writeNewBlob(filename, blob);
-  return { ok: true, ...saved, files: names };
+  return { ok: true, ...saved, files: names, exported: true };
 }
 
 const blobSchema = { type: "object", properties: { $blob: { type: "string" } }, required: ["$blob"] };
@@ -309,6 +310,44 @@ const nullableStr = { type: ["string", "null"] };
 const AUTO_TAG_ARGS = {
   auto_tags: { type: "string", description: "Replaces the prompt tags added from the settings (background, pixel art)." },
   auto_negative: { type: "string", description: "Replaces the avoid tags added for a transparent background." },
+};
+
+const GENERATE_ARGS = {
+  type: "object",
+  additionalProperties: false,
+  required: ["group_id"],
+  properties: {
+    group_id: str,
+    prompt: str,
+    negative: str,
+    label: str,
+    title: str,
+    source_concept_id: { ...nullableStr, description: "What it is made from: a concept's id, upload:<id>, sprite:<item id> or outfit:<group id> (the character wearing that outfit). null is the main concept. It stays the group's." },
+    base_prompt: { type: "string", description: "The words about the character or prop. Without it, the group's own (its setting base_prompt), else what its source says." },
+    ...AUTO_TAG_ARGS,
+    aspect: str,
+    megapixels: { type: "number" },
+    width: { type: "integer" },
+    height: { type: "integer" },
+    steps: { type: "integer" },
+    cfg: { type: "number" },
+    seed: { type: "integer" },
+    denoise: { type: "number" },
+    remove_bg: { type: "boolean" },
+    transparent_mode: str,
+    framing: str,
+    expressions: { type: "array", items: str },
+    expr_id: str,
+    expression_tags: str,
+    extra_colors: { type: "integer" },
+    extra_ref_b64: nullableStr,
+    mask_b64: nullableStr,
+    use_pixel_lora: { type: "boolean" },
+    lora_name: str,
+    lora_strength: { type: "number" },
+    post_cfg: { type: "object" },
+    palette: { type: ["object", "null"] },
+  },
 };
 
 export const pluginDefinition = {
@@ -481,52 +520,24 @@ export const pluginDefinition = {
       },
       run: uploadSource,
     },
+    "sprite.portraits_ready": {
+      title: "Check whether the selected portraits already exist",
+      http: "POST /portraits-ready",
+      effect: "read",
+      group: "sprite",
+      args: GENERATE_ARGS,
+      run: (ctx, args) => generateSprites(ctx, args, true),
+    },
     "sprite.generate": {
       title: "Generating sprites…",
-      doc: "Generate one or more 2D sprite assets inside a group according to its mode (sprites, portraits, layers, scenes).",
+      doc: "Generate one or more 2D sprite assets inside a group according to its mode (sprites, portraits, layers, scenes). Portrait batches skip matching pictures. Supply a new seed for a new set.",
       http: "POST /generate",
       effect: "project",
       undo: "snapshot",
       gpu: true,
       long: true,
       group: "sprite",
-      args: {
-        type: "object",
-        additionalProperties: false,
-        required: ["group_id"],
-        properties: {
-          group_id: str,
-          prompt: str,
-          negative: str,
-          label: str,
-          title: str,
-          source_concept_id: { ...nullableStr, description: "What it is made from: a concept's id, upload:<id>, sprite:<item id> or outfit:<group id> (the character wearing that outfit). null is the main concept. It stays the group's." },
-          base_prompt: { type: "string", description: "The words about the character or prop. Without it, the group's own (its setting base_prompt), else what its source says." },
-          ...AUTO_TAG_ARGS,
-          aspect: str,
-          megapixels: { type: "number" },
-          width: { type: "integer" },
-          height: { type: "integer" },
-          steps: { type: "integer" },
-          cfg: { type: "number" },
-          seed: { type: "integer" },
-          denoise: { type: "number" },
-          remove_bg: { type: "boolean" },
-          transparent_mode: str,
-          framing: str,
-          expressions: { type: "array", items: str },
-          expr_id: str,
-          expression_tags: str,
-          extra_colors: { type: "integer" },
-          extra_ref_b64: nullableStr,
-          mask_b64: nullableStr,
-          use_pixel_lora: { type: "boolean" },
-          lora_name: str,
-          lora_strength: { type: "number" },
-          post_cfg: { type: "object" },
-          palette: { type: ["object", "null"] },
-        },
-      },
+      args: GENERATE_ARGS,
       run: generateSprites,
     },
     "sprite.auto_tags": {
@@ -549,6 +560,23 @@ export const pluginDefinition = {
         },
       },
       run: previewAutoTags,
+    },
+    "sprite.outfit_preview": {
+      title: "Preview an outfit with pending edits",
+      http: "POST /outfit-preview",
+      doc: "Draw the worn pieces with pending pictures, masks and outline.",
+      effect: "read",
+      group: "sprite",
+      args: {
+        type: "object", additionalProperties: false, required: ["group_id", "edits"],
+        properties: {
+          group_id: str,
+          edits: { type: "array", items: { type: "object", additionalProperties: false,
+            properties: { item_id: nullableStr, layer_b64: nullableStr, erase_b64: nullableStr } } },
+          outline: { type: "object", additionalProperties: false, properties: OUTLINE_ARGS },
+        },
+      },
+      run: previewOutfit,
     },
     "sprite.inpaint_preview": {
       title: "Inpainting picture…",
@@ -687,6 +715,7 @@ export const pluginDefinition = {
           item_id: str,
           cutout_b64: nullableStr,
           paint_b64: nullableStr,
+          erase_b64: nullableStr,
           post_cfg: { type: "object" },
           outline: { anyOf: [{ type: "object", required: ["outline"], additionalProperties: false, properties: OUTLINE_ARGS }, { type: "null" }] },
         },
@@ -774,7 +803,7 @@ export const pluginDefinition = {
     },
     "sprite.export": {
       title: "Export 2D sprites and layers to a ZIP archive",
-      doc: "Package crowned portraits, scenes, free sprites, and paper-doll base/layers/composite PNGs into a ZIP in exports.",
+      doc: "Package crowned portraits, scenes, sprites and outfits. Each sprites/<outfit>/ has 00_base.png, numbered pieces, masks/ with matching filenames, manifest.json with piece order, visibility, masks and outline, and composite.png when worn or outlined.",
       http: "POST /export",
       effect: "project",
       undo: "keep",

@@ -740,7 +740,7 @@
     }
 
     if (seeds.length === 0) {
-      // POLISH-B (B25): say why nothing happened
+      // say why nothing happened
       if (!hitOverride && typeof LiteViewer.onEditMessage === "function") LiteViewer.onEditMessage("Nothing to fill here: click on the textured surface.");
       return false;
     }

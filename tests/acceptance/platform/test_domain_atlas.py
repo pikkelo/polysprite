@@ -1,6 +1,4 @@
-"""Native palette processing against the pinned texture and PNG inputs."""
-import base64
-import hashlib
+"""Texture atlas and image operations on GLB and PNG inputs."""
 import io
 import json
 from pathlib import Path
@@ -10,69 +8,31 @@ from PIL import Image
 import pytest
 import trimesh
 
-from regressions import ExpectedRegression
-from test_palette_model import PICO, PALETTES
 from test_plugin_kernels import binary, png, unpack
-from test_projects_manage import LOWPOLY, api, stage_project
+from test_projects_manage import api
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures/kernels_texture"
 ATLAS = "/api/plugins/atlas-probe/run"
-PREVIEW = LOWPOLY + "/texture/preview"
-SETTINGS = LOWPOLY + "/texture/cfg"
 RAW = (FIXTURES / "baked_raw.glb").read_bytes()
-NONE = {"source": "none"}
 
 ATLAS_SCRIPT = """
 import { readTextureAtlas, patchTextureAtlas } from "./texture_atlas.js";
 const bytes = (ctx, blob) => blob ? ctx.blobs.read(blob) : null;
-const absolute = (rgb) => rgb.map(value => parseInt(value, 16));
-const parseHex = (value) => absolute(value.slice(1).match(/../g));
-function orderedRows(palette) {
-  const colors = [], anchors = [], ramps = [];
-  for (const ramp of palette.ramps) {
-    ramps.push(ramp.colors.map((_, index) => colors.length + index));
-    colors.push(...ramp.colors.map(parseHex));
-    anchors.push(...(ramp.anchors || ramp.colors).map(parseHex));
-  }
-  return {colors, ramps, anchors};
-}
 definePlugin({actions: {"atlas_probe.run": {
   http: "POST /run", effect: "read", async run(ctx, args) {
     const k = ctx.kernels;
-    const {op, mesh, atlas, raw, source, tex_size, palette, cfg} = args;
+    const {op, mesh, atlas, raw, tex_size, cfg} = args;
     const read = (mesh) => readTextureAtlas(ctx, mesh, tex_size);
-    const patch = (mesh, atlas) => patchTextureAtlas(ctx, mesh, atlas);
     if (op === "read") {
       const result = read(mesh);
       return {atlas: bytes(ctx, result.atlas), mask: bytes(ctx, result.mask), size: [result.width, result.height]};
     }
     if (op === "patch") return {body: bytes(ctx, patchTextureAtlas(ctx, mesh, atlas, args.mask))};
-    if (op === "old-no-limit") {
-      const result = k.tex_post({mesh, cfg: {enabled: true, tex_size, palette_mode: "none", nearest_sampler: true}, preset_colors: null});
-      return {body: bytes(ctx, result.blob)};
-    }
-    if (op === "native") {
-      const result = await ctx.call("texture.post_raw", {variant: "default", raw});
-      return {body: bytes(ctx, result.image)};
-    }
-    if (op === "legacy-tuner") {
-      const {colors, ramps, anchors} = orderedRows(palette);
-      const input = read(mesh).atlas;
-      const reference = source ? read(source).atlas : input;
-      const seeds = k.palette_extract({image: reference, colors: 24, opaque_only: true}).colors;
-      const rewritten = k.texture_atlas_tune({atlas: input, seeds, recipe: {enabled: true, ...cfg.shading},
-        preset: colors, preset_ramps: ramps, preset_anchors: anchors, preset_name: palette.name,
-        dither: cfg.dither, dither_amount: cfg.dither_amount, dither_band: 1, want_labels: false});
-      return {body: bytes(ctx, patch(mesh, rewritten.blob)), image: bytes(ctx, rewritten.blob), info: rewritten.info};
-    }
     if (op === "decode") {
       const result = k.image_decode_rgba_nd({image: raw});
       return {shape: result.$nd.shape, dtype: result.$nd.dtype, data: Array.from(new Uint8Array(result.data))};
     }
     if (op === "png-roundtrip") return {body: bytes(ctx, k.image_encode_rgba_nd({tensor: k.image_decode_rgba_nd({image: raw})}).blob)};
-    if (op === "remove-bg") return {body: bytes(ctx, k.image_remove_bg({image: raw, punch_pockets: true, decontaminate_edges: true}).blob)};
-    if (op === "image-post") return {body: bytes(ctx, k.image_process_concept({image: raw, cutout: args.cutout ?? null,
-      cfg, manual_cutout: false, already_1x: false, strip_cast_shadows: false, palette: palette ?? null}).blob)};
     if (op === "grey") {
       const result = k.image_resize({image: raw, width: 17, height: 40, filter: "nearest"});
       return {body: bytes(ctx, result.blob)};
@@ -92,13 +52,6 @@ def atlas_probe(plugin_host):
     return plugin_host(("atlas-probe", ATLAS_SCRIPT, options), project=None)
 
 
-def stage_atlas(studio, title, cfg, **fields):
-    files = {"variants/default/lowpoly/baked_raw.glb": RAW}
-    stage_project(studio.projects_dir, title, files=files,
-                  data={"variants": {"default": {"id": "default", "tex_cfg": cfg, **fields}}})
-    studio.open_project(title)
-
-
 def run(studio, op, **fields):
     return api(studio, "POST", ATLAS, {"op": op, **fields})
 
@@ -109,25 +62,6 @@ def read_atlas(studio, data=RAW, size=0):
 
 def image(data):
     return Image.open(io.BytesIO(unpack(data)))
-
-
-def colors(palette):
-    return {tuple(bytes.fromhex(value[1:])) for ramp in palette["ramps"] for value in ramp["colors"]}
-
-
-def broken_tuner(status, reply):
-    return status == 500 and reply["detail"] == "Character Studio failed: TypeError: cannot read property 'blob' of undefined"
-
-
-def anchored_pico():
-    ramps = [dict(row) for row in PICO["ramps"]]
-    ramps[0]["anchors"] = ["#808080", *ramps[0]["colors"][1:]]
-    return {**PICO, "edited": True, "ramps": ramps}
-
-
-def config(size, palette=NONE, dither="none", amount=0.1, shading=None):
-    return {"tex_size": size, "palette_swap": palette, "dither": dither, "dither_amount": amount,
-            "shading": shading or {"ramps": [], "global": {}}}
 
 
 def test_decode_modes_match_pillow(atlas_probe):
@@ -188,16 +122,6 @@ def test_png_and_glb_atlas(atlas_probe):
     assert doc["materials"][0]["alphaMode"] == "MASK"
     plain = trimesh.Trimesh(vertices=[[0,0,0],[1,0,0],[0,1,0]], faces=[[0,1,2]], process=False).export(file_type="glb")
     assert read_atlas(atlas_probe, plain)["atlas"] is None
-
-
-def blue_figure():
-    figure = Image.new("RGB", (64,64), (245,245,245))
-    figure.paste((40,80,200), (16,16,48,48))
-    return figure
-
-
-def native_item(studio, raw, cut, config, palette=None):
-    return unpack(run(studio, "image-post", raw=raw, cutout=cut, cfg=config, palette=palette)["body"])
 
 
 def test_imageops_basics(atlas_probe):

@@ -539,7 +539,7 @@ function initTouchUpDock() {
     else editRedo();
   }, { capture: true });
   window.addEventListener("keydown", (e) => {
-    // BUGBASH-F8: no touch-up shortcuts behind an open dialog (choice, About, Guide, Apply to All…)
+    // no touch-up shortcuts behind an open dialog (choice, About, Guide, Apply to All…)
     if (e.defaultPrevented || document.querySelector(".models-modal-overlay:not([hidden])")) return;
 
     if (isTextInputElement(document.activeElement) || isTextInputElement(e.target)) return;
@@ -673,7 +673,7 @@ function initTouchUpDock() {
     }
     if (key === "k") {
       e.preventDefault();
-      if ($("btn-touchup-knife")?.disabled) return; // BUGBASH-F8: the shortcut obeys the disabled button
+      if ($("btn-touchup-knife")?.disabled) return; // the shortcut obeys the disabled button
       toggleKnifeTool();
       return;
     }
@@ -714,7 +714,7 @@ function initTouchUpDock() {
     if (toolMap[key]) {
       e.preventDefault();
       const target = toolMap[key];
-      // BUGBASH-F8: the shortcut obeys the tool button's disabled state (Fill lives on the Paint button)
+      // the shortcut obeys the tool button's disabled state (Fill lives on the Paint button)
       const toolBtn = document.querySelector(`.touchup-tool[data-tool="${target === "bucket" || target === "line" || target === "tri" ? "paint" : target}"]`);
       if (toolBtn && (toolBtn.disabled || toolBtn.closest(".char-only, .prop-only")?.offsetParent === null)) return; // hidden on this kind of project
       // BRUSH-FILL: B / T always open Paint / See-thru as a brush (never close it), G = Paint's Fill mode,

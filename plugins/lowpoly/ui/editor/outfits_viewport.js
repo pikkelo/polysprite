@@ -189,48 +189,45 @@ function renderOutfitSelectors() {
       const acts = document.createElement("span");
       acts.className = "outfit-card-acts";
 
-      if (!isActive && outfitHasAnyMesh(o)) {
-        const isShown = o.id === "default" ? !!uiState.ghostEnabled : !!uiState.layeredOutfits?.has(o.id);
-        const eyeBtn = document.createElement("button");
-        eyeBtn.type = "button";
-        eyeBtn.className = "ghost outfit-card-eye" + (isShown ? " on" : "");
-        eyeBtn.dataset.outfitEye = o.id;
-        eyeBtn.setAttribute("aria-pressed", String(isShown));
-        eyeBtn.title = isShown ? "Hide in view" : "Wear together in view";
+      function cardAction(label, icon, style, run) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "ghost " + style;
+        button.title = label;
+        button.setAttribute("aria-label", label);
         const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
         svg.setAttribute("class", "ps-ico");
         svg.setAttribute("aria-hidden", "true");
         const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-        use.setAttribute("href", isShown ? "#ps-icon-eye" : "#ps-icon-eye-off");
+        use.setAttribute("href", "#ps-icon-" + icon);
         svg.appendChild(use);
-        eyeBtn.appendChild(svg);
-        eyeBtn.onclick = (e) => {
+        button.appendChild(svg);
+        button.onclick = (e) => {
           e.stopPropagation();
-          toggleOutfitEye(o.id);
+          run(o.id);
         };
-        acts.appendChild(eyeBtn);
+        acts.appendChild(button);
+        return button;
       }
 
+      if (!isActive && outfitHasAnyMesh(o)) {
+        const isShown = o.id === "default" ? !!uiState.ghostEnabled : !!uiState.layeredOutfits?.has(o.id);
+        const eyeBtn = cardAction(isShown ? "Hide in view" : "Wear together in view",
+          isShown ? "eye" : "eye-off", "outfit-card-eye", toggleOutfitEye);
+        eyeBtn.classList.toggle("on", isShown);
+        eyeBtn.dataset.outfitEye = o.id;
+        eyeBtn.setAttribute("aria-pressed", String(isShown));
+      }
       if (o.id !== "default") {
-        const delBtn = document.createElement("button");
-        delBtn.type = "button";
-        delBtn.className = "ghost outfit-card-del";
-        delBtn.title = "Delete outfit";
-        delBtn.setAttribute("aria-label", "Delete outfit");
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("class", "ps-ico");
-        svg.setAttribute("aria-hidden", "true");
-        const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-        use.setAttribute("href", "#ps-icon-trash");
-        svg.appendChild(use);
-        delBtn.appendChild(svg);
-        delBtn.dataset.lockBusy = ""; // BUGBASH-F6
-        delBtn.disabled = !!uiState.busy;
-        delBtn.onclick = (e) => {
-          e.stopPropagation();
-          deleteOutfit(o.id);
-        };
-        acts.appendChild(delBtn);
+        const actions = [];
+        if (uiState.kind === "character" && o.outfit_kind !== "garment") {
+          actions.push(cardAction("Make Default", "crown", "outfit-card-eye", makeDefaultOutfit));
+        }
+        actions.push(cardAction("Delete outfit", "trash", "outfit-card-del", deleteOutfit));
+        for (const button of actions) {
+          button.dataset.lockBusy = "";
+          button.disabled = !!uiState.busy;
+        }
       }
       if (acts.childElementCount) head.appendChild(acts);
 
@@ -464,8 +461,7 @@ function clearSelectingOutfitCards() {
 async function createNewOutfitQuick(kind = "full") {
   if (uiState.busy) return;
   const isGarment = kind === "garment";
-  const nextNum = (uiState.outfits || []).length + 1;
-  const name = isGarment ? `Garment ${nextNum}` : `Variant ${nextNum}`;
+  const name = isGarment ? `Garment ${uiState.outfits.length + 1}` : uiState.nextVariantName;
   if (!(await confirmMeshReplace("Switching to a new outfit", { switchingOutfits: true }))) return;
   if (isGarment) {
     const baseObj = getBaseOutfitObj();
@@ -540,7 +536,7 @@ async function saveActiveOutfitMeta(silent = true) {
 
 async function selectOutfit(outfitId) {
   if (!outfitId || outfitId === uiState.activeOutfit || _selectingOutfitId === outfitId) return;
-  // BUGBASH-F2/F6: outfit cards are divs (data-lock-busy can't disable them): no switching mid-job / mid-load
+  // outfit cards are divs (data-lock-busy can't disable them): no switching mid-job / mid-load
   if (uiState.busy) {
     toast("A job is running: switch outfits when it finishes.");
     renderOutfitSelectors();
@@ -570,6 +566,33 @@ async function selectOutfit(outfitId) {
       _selectingOutfitId = null;
       clearSelectingOutfitCards();
     }
+  }
+}
+
+async function makeDefaultOutfit(variant) {
+  if (uiState.busy || _selectingOutfitId) return;
+  if (uiState.outfits.some(o => o.outfit_kind === "garment") &&
+      await ps.preferences.get("skipMakeDefault").catch(() => null) !== "1") {
+    const pick = await askChoice({
+      title: "Change the Default Outfit?",
+      message: ["Garments still fit the old body. Check them with Clear Body and re-apply Match Base."],
+      choices: [CHOICE_CANCEL, { id: "swap", label: "Make Default", primary: true }],
+    });
+    if (pick !== "swap") return;
+  }
+  if (!(await confirmMeshReplace("Changing the Default Outfit", { switchingOutfits: true }))) return;
+  closeMultiviewPreview();
+  if (uiState.busy) return;
+  setBusy(true, "Changing the Default Outfit…");
+  try {
+    if (_pendingOutfitMetaSave) await _pendingOutfitMetaSave;
+    const st = await ps.call("outfits.make_default", { variant });
+    uiState.activeMeshStage = null;
+    await applySessionSnapshot(st);
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    setBusy(false);
   }
 }
 
@@ -696,6 +719,7 @@ function renderTPoseSection(preserveDraft = true) {
   const isSwap = isNonDefault && tposeMode === "cloth_swap";
   const isConceptMode = isNonDefault && !isGarment && tposeMode === "from_concept";
 
+  $("tpose-build").hidden = isSwap || uiState.kind === "prop";
   $("cloth-swap-fields").hidden = !isNonDefault;
   if ($("outfit-source-row")) $("outfit-source-row").hidden = !isNonDefault || isGarment;
   for (const [id, val] of [["outfit-source-swap", "cloth_swap"], ["outfit-source-concept", "from_concept"]]) {
@@ -846,6 +870,7 @@ async function generateTPose() {
         ref_source: $("ref-source").value || "concept",
         use_tpose_lora: useTposeLora,
         use_pixel_lora: usePixelLora,
+        ...tposeBuildArgs(),
         style_x: usePixelLora ? readPixelStyleAxis("ref-style-x") : undefined,
         style_y: usePixelLora ? readPixelStyleAxis("ref-style-y") : undefined,
         extra_lora_file: extraLoraFile,
@@ -1102,7 +1127,7 @@ function updateDownloadLink(el, enabled, url) {
 async function loadMeshIntoViewer(url, preserveCamera = false) {
   try {
     const info = await LiteViewer.loadGLB(url, preserveCamera);
-    if (info && info.superseded) return false; // BUGBASH-F2: a newer load owns the viewer and its controls
+    if (info && info.superseded) return false; // a newer load owns the viewer and its controls
     updateViewerRigControls(info || {});
     if (info) {
       $("touchup-bar").hidden = false;
@@ -1231,7 +1256,7 @@ async function syncViewportAndMeshUI(st, forceReload, current) {
       if (uiState.loadedOutfitId !== activeOutfitId) resetMirrorCenter();
       uiState.loadedMeshUrl = url;
       uiState.loadedOutfitId = activeOutfitId;
-      // BUGBASH-F2: superseded by a newer load: leave the viewer UI to it (this snapshot is stale)
+      // superseded by a newer load: leave the viewer UI to it (this snapshot is stale)
       if ((await loadMeshIntoViewer(url, preserveCamera)) === false) return false;
     }
     $("touchup-bar").hidden = false;
@@ -1332,7 +1357,7 @@ function updateViewerRigControls(info) {
   syncAnimTransport();
 }
 
-/* ==== UX-B: animation transport (play/pause, scrub, frame step, speed, loop) ==== */
+/* ==== animation transport (play/pause, scrub, frame step, speed, loop) ==== */
 const ANIM_FPS = 30;
 // ANIM-PAUSE: tools that pause the clip (the others show the bind pose); mirrors viewer.js PAUSE_TOOLS
 const ANIM_PAUSE_TOOLS = new Set(["paint", "erase", "transparent", "bucket", "eyedropper", "detail", "wiggle", "weights"]); // WEIGHT-PAINT: weights too
@@ -1604,7 +1629,7 @@ function initAnimTransport() {
     while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
     const tag = el ? el.tagName : "";
     if (tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && el.type !== "range" && el.type !== "checkbox") || (el && el.isContentEditable)) return;
-    if (document.querySelector(".models-modal-overlay:not([hidden])")) return; // BUGBASH-F8: any open dialog
+    if (document.querySelector(".models-modal-overlay:not([hidden])")) return; // any open dialog
     if (e.code === "Space") {
       e.preventDefault();
       if (tag === "BUTTON") el.blur();

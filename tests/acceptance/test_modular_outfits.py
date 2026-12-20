@@ -47,7 +47,7 @@ def garment_rig(start_mesh_kernel_host):
     studio.open_project("Garment rig")
 
     def kernel(operation, mesh, **options):
-        return api(studio, "POST", "/api/plugins/f2-mesh-kernels/" + operation,
+        return api(studio, "POST", "/api/plugins/probe-mesh-kernels/" + operation,
                    {"mesh": base64.b64encode(mesh).decode(), **options})
 
     def apply(variant, candidate):
@@ -250,12 +250,12 @@ def test_align_and_upload_respect_keep_size_on_garments(mesh_kernel_host, mesh_k
 
 def test_apply_clear_body_and_repack_uvs_order_and_rollback(history_host):
     studio = history_host
-    marker = open_path(studio) / "variants/default/f2-history/marker.txt"
+    marker = open_path(studio) / "variants/default/probe-history/marker.txt"
     marker.parent.mkdir(parents=True)
     marker.write_text("before", encoding="utf-8")
 
     def action(operation, **args):
-        return {"action": "f2_history.modular_edit", "args": {"operation": operation, **args}, "plugin": "f2-history"}
+        return {"action": "probe_history.modular_edit", "args": {"operation": operation, **args}, "plugin": "probe-history"}
 
     apply = LITE + "/edits/apply"
     encoded = base64.b64encode(np.zeros((1, 3), dtype="<f4").tobytes()).decode()

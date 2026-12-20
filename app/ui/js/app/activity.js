@@ -1,6 +1,6 @@
-const uiJobIds = new Set(); // POLISH-B (B15)
+const uiJobIds = new Set();
 
-/* ==== UX-B: job activity log (last 20 jobs + errors) and finish notices ==== */
+/* ==== job activity log (last 20 jobs + errors) and finish notices ==== */
 const ACTIVITY_MAX = 20;
 uiState.activity = []; // newest first: { title, status: running|ok|error|stopped, t0, t1, error }
 uiState.job = null; // the running job (also drives the progress strip, see renderJobProgress)
@@ -133,7 +133,7 @@ function finishJobRecord() {
   if (!job) return;
   clearInterval(elapsedTimer);
   job.t1 = Date.now();
-  job.status = job.stopped ? "stopped" : job.error ? "error" : "ok"; // BUGBASH-F13: a stop outranks the error it causes
+  job.status = job.stopped ? "stopped" : job.error ? "error" : "ok"; // a stop outranks the error it causes
   uiState.job = null;
   renderActivity();
   notifyJobFinished(job);
@@ -278,7 +278,7 @@ function renderActivity() {
   });
 }
 
-// ==== POLISH-B (B15): agent jobs (MCP / HTTP tools, /api/lite/jobs) in the Activity list, tagged
+// ==== agent jobs (MCP / HTTP tools, /api/lite/jobs) in the Activity list, tagged
 // "agent". Jobs this window started (Apply to All, a plugin's Generate) are already listed as UI jobs.
 const agentJobs = { tools: null, inflight: false, known: new Set() }; // known: listed once (Clear / trimming stays final)
 const AGENT_JOBS_SINCE = new Date().setMilliseconds(0); // jobs that ended before this window opened (or reloaded) are not news, and may be its own
@@ -352,12 +352,11 @@ async function pollAgentJobs() {
 window.addEventListener("DOMContentLoaded", () => {
   setTimeout(pollAgentJobs, 1500);
 });
-// ==== /POLISH-B ====
 
-// ==== SAFE-OPS-UI2 (H8): UI New / Load / Save / Delete Outfit don't run while an agent job runs ====
+// ==== UI New / Load / Save / Delete Outfit don't run while an agent job runs ====
 async function runningAgentJob() {
   try {
-    // BUGBASH-F3: ask only for running / queued jobs (any count; B35). Status is filtered here as well.
+    // ask only for running / queued jobs (any count). Status is filtered here as well.
     const out = await api("/jobs?active=1&limit=200");
     return (
       ((out && out.jobs) || []).find(
@@ -391,7 +390,7 @@ async function agentJobBlocks() {
   return true;
 }
 
-// H7: closing the window or reloading with edits waiting for Apply asks first (the project itself is
+// closing the window or reloading with edits waiting for Apply asks first (the project itself is
 // already saved).
 function safeOpsHasUnsaved() {
   return uiPendingEditCount() > 0;
@@ -429,7 +428,6 @@ window.addEventListener("DOMContentLoaded", () => {
     })
     .catch(() => {});
 });
-// ==== /SAFE-OPS-UI2 ====
 
 window.addEventListener("DOMContentLoaded", () => {
   ensureActivityUi();

@@ -48,7 +48,6 @@ pub mod sculpt_layer;
 pub mod sprite_cleanup;
 pub mod symfill;
 pub mod tex_post;
-pub mod tone_match;
 pub mod tpose_utils;
 pub mod uv_unwrap;
 pub mod weight_paint;

@@ -19,7 +19,7 @@ sandbox `polysprite.exe --studio-server`: a free port (never 7865), temp data / 
 removed at the end, also on failure or Ctrl+C. Failure screenshots and console logs go to
 a unique tests/e2e/_artifacts/run-*/worker-N/ folder (gitignored).
 
-Like cargo xtask test, it fills in what isn't set: this checkout as POLYSPRITE_ROOT, main's Python, ORT
+Like cargo xtask test, it fills in what isn't set: this checkout as POLYSPRITE_ROOT, main's ORT
 and test venv, verified kernels and host, and TEMP under <main>/.work/tmp. Every engine refuses to start
 when it serves another checkout's ui/ and app/.
 
@@ -435,7 +435,6 @@ def main(argv=None):
     ap.add_argument("--headed", action="store_true")
     ap.add_argument("--gpu-draw", action="store_true")
     ap.add_argument("--keep", action="store_true")
-    ap.add_argument("--rust", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--rust-exe", default=None, help="explicit path to polysprite.exe")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--failfast", action="store_true")

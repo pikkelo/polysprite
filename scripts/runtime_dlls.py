@@ -20,7 +20,6 @@ CRT_DLLS = ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_
             "msvcp140_atomic_wait.dll", "msvcp140_codecvt_ids.dll")
 OPENMP_DLLS = ("vcomp140.dll",)
 NAMES = CRT_DLLS + OPENMP_DLLS
-STALE_DLLS = ("python312.dll", "python3.dll")
 MANIFEST = "runtime.manifest"
 ASSEMBLY = '<assemblyIdentity type="win32" name="runtime" version="1.0.0.0" processorArchitecture="amd64"/>'
 
@@ -76,12 +75,8 @@ def collect() -> dict[str, Path]:
 
 
 def write(dest: Path, files: dict[str, Path]) -> None:
-    """Copy the MSVC DLLs into `dest`, remove stale DLLs, and write runtime.manifest there."""
+    """Copy the MSVC DLLs into `dest` and write runtime.manifest there."""
     dest.mkdir(parents=True, exist_ok=True)
-    for stale in STALE_DLLS:
-        p = dest / stale
-        if p.is_file():
-            p.unlink()
     for name, src in files.items():
         shutil.copy2(src, dest / name)
     (dest / MANIFEST).write_text(manifest_text(), encoding="utf-8", newline="\n")

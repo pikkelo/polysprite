@@ -18,11 +18,6 @@ export function asBlob(ctx, blobOrBytes) {
   return isBlob(blobOrBytes) ? blobOrBytes : ctx.blobs.create(toU8(blobOrBytes));
 }
 
-/** The bytes of a blob handle as a Uint8Array. */
-export function blobBytes(ctx, blob) {
-  return toU8(ctx.blobs.read(blob));
-}
-
 /** Decode a PNG (blob handle or bytes) to RGBA: {width, height, channels: 4, data}. */
 export function decodeRgba(ctx, blobOrBytes) {
   const nd = ctx.kernels.image_decode_rgba_nd({ image: asBlob(ctx, blobOrBytes) });

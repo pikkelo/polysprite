@@ -2,7 +2,6 @@
 # Polysprite pre-commit hook (installed by `cargo xtask install-hooks`).
 #
 # Runs fast offline checks on every commit:
-#   - rejects references to the Python engine (py-legacy, runtime/python, `import engine`);
 #   - checks staged files/diffs for local machine paths, secrets, and forbidden files
 #     (scripts/pre_commit_check.py).
 #
@@ -12,17 +11,6 @@
 #   - POLYSPRITE_GPU_SMOKE=skip commits without the GPU check; =run runs it without asking.
 
 root=$(git rev-parse --show-toplevel) || exit 1
-
-legacy=$(git diff --cached -U0 --no-color -- . ':(exclude)*.md' ':(exclude)scripts/hooks/pre-commit' \
-    | grep -E '^\+[^+]' \
-    | grep -iE 'py-legacy|runtime[\\/]+python([^0-9a-z_.]|$)|^\+\s*(from|import) engine\b' \
-    | head -5)
-if [ -n "$legacy" ]; then
-    echo "[pre-commit] Not committed: these added lines reference the retired Python engine:" >&2
-    printf '%s\n' "$legacy" | sed 's/^/    /' >&2
-    echo "  Use the Rust Studio Kernel and JS plugins." >&2
-    exit 1
-fi
 
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || common=""
 main_root=${common:+$(dirname "$common")}

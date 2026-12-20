@@ -200,7 +200,6 @@ async function makeMockCtx({
     image_encode_rgba: () => ({ blob: createBlob(PNG_BYTES) }),
     image_render_white_rgb: ({ rgba, width, height, scale }) => ({ blob: rgba, width: width * scale, height: height * scale }),
     image_count_figures: () => ({ figures: 1 }),
-    image_tone_match: ({ views }) => ({ blobs: views }),
     image_contact_sheet: ({ tiles }) => {
       assert.ok(Array.isArray(tiles) && tiles.every((t) => t && t.image && typeof t.image.$blob === "string"), "image_contact_sheet requires tiles: [{ label, image: blob }]");
       return { blob: createBlob(PNG_BYTES), width: 512, height: 512 };
@@ -410,7 +409,7 @@ async function makeMockCtx({
         uv_layout_character: "xatlas", uv_layout_prop: "xatlas",
         decimate_planar_character: 0.002, decimate_planar_prop: 0.002, bake_front_weight: 1,
         bake_fill: "flat", bake_leak_fix: "on", bake_seam_blend: 0, bake_view_falloff: 6,
-        mv_tone_match: "on", paint_backend: "anima_mvpaint",
+        paint_backend: "anima_mvpaint",
       }),
       data: makeBroker(new Map()),
       modelHas: (id) => installedSet.has(id),
@@ -717,6 +716,66 @@ test("definePlugin contracts: concept + lowpoly split, primaryScreens [], screen
 
 // -------------------------------------------------------------------------------------------------
 // 2. Project Initialization & Section 3.5 Generic summarize (Both ON, Concept-only, Lowpoly-only)
+
+test("Make Default exchanges complete outfits and detaches a transferred skin", async () => {
+  const ctx = await makeMockCtx();
+  const swap = lowpolyPlugin.actions["outfits.make_default"];
+  assert.equal(swap.undo, "snapshot");
+  assert.equal(swap.agent, true);
+  const base = ctx.variantData("default"), other = ctx.variantData("winter");
+  base.writeText("rigged_mesh.glb", "original");
+  other.writeText("rigged_mesh.glb", "transferred");
+  other.writeText("views/refined/view_0.png", "front");
+  base.writeText("weight_fixes.npz", "weights");
+  ctx.project.createVariant("coat");
+  const coat = { id: "coat", outfit_kind: "garment", skeleton_source: "default", rig_info: { base_skeleton_sig: "old" } };
+  const original = { id: "default", name: "Summer", rig_info: { preset: "free" } };
+  const winter = { id: "winter", name: "Snow", tpose_build: { height: 1 }, tpose_seed: 42,
+    rig_mode: "base", skeleton_source: "default", rig_info: { preset: "free", skeleton_source: "default", base_skeleton_sig: "old" } };
+  ctx.project.setData({ variants: { default: original, winter, coat } });
+  assert.throws(() => swap.run(ctx, { variant: "coat" }), /full outfit/);
+  assert.throws(() => swap.run(ctx, { variant: "default" }), /full outfit/);
+  const state = await swap.run(ctx, { variant: "winter" });
+  assert.equal(state.variants.find(row => row.id === "coat").base_skeleton_stale, true);
+  assert.equal(ctx.project.activeVariant(), "winter");
+  assert.deepEqual(ctx.project.data().variants, {
+    default: { ...winter, id: "default", rig_mode: "free", skeleton_source: null, rig_info: { preset: "free" } },
+    winter: { ...original, id: "winter" }, coat,
+  });
+  assert.equal(base.readText("rigged_mesh.glb"), "transferred");
+  assert.equal(other.readText("rigged_mesh.glb"), "original");
+  assert.equal(base.readText("views/refined/view_0.png"), "front");
+  assert.equal(other.readText("weight_fixes.npz"), "weights");
+  assert.ok(!base.exists("weight_fixes.npz") && !other.exists("views/refined/view_0.png"));
+
+  let meshes;
+  const hero = await makeMockCtx({ hookHandler: async (stage, files) => {
+    if (stage === "export.files") meshes = Object.keys(files).filter(name => name.endsWith(".glb"));
+    return files;
+  } });
+  hero.project.setData({ character: { character_name: "Hero" } });
+  const actions = lowpolyPlugin.actions;
+  const created = await actions["outfits.create"].run(hero, { name: "Variant 2" });
+  const variant = created.active_variant;
+  await actions["outfits.create"].run(hero, { name: "Coat", outfit_kind: "garment" });
+  hero.project.setActiveVariant(variant);
+  hero.project.listVariants = () => Array.from(hero._state.variantFiles.keys()).sort();
+  const before = structuredClone(hero.project.data().variants);
+  for (const id of ["default", variant]) hero.variantData(id).write("base_mesh.glb", makeGlbBytes());
+  const bundle = () => lowpolyPlugin.routes["GET /export/bundle"].run(hero, {
+    queryParams: { variants: ["default," + variant], engine: ["three"] },
+  });
+  await swap.run(hero, { variant });
+  await bundle();
+  assert.deepEqual(meshes, ["hero_default_outfit.glb", "hero_variant_2.glb"]);
+  await swap.run(hero, { variant });
+  assert.deepEqual(hero.project.data().variants, before);
+  await actions["outfits.update"].run(hero, { variant: "default", name: "Winter Jacket" });
+  await actions["outfits.update"].run(hero, { variant, name: "Winter-Jacket" });
+  await swap.run(hero, { variant });
+  await bundle();
+  assert.deepEqual(meshes, ["hero_winter_jacket.glb", "hero_winter_jacket_variant_2.glb"]);
+});
 
 test("character & prop initData/initVariant and Section 3.5 summarize manifest", async () => {
   const ctx = await makeMockCtx({ owner: "lowpoly", kind: "character" });
@@ -2586,6 +2645,10 @@ test("SnapRef hybrid wiring: concept style_refs, T-Pose char->cs blend, Concept-
     const preview = await conceptPlugin.actions["prompt.preview"].run(ctx, { kind: "portrait", framing });
     await spritePlugin.actions["sprite.generate"].run(ctx, { group_id: "portraits", framing });
     assert.ok(preview.prompt.includes(tags) && genCalls.at(-1).prompt.includes(tags), framing);
+    const portrait = genCalls.at(-1);
+    assert.equal(portrait.ref_strength, 1);
+    assert.equal(portrait.ref_slots[0].mode, "cs");
+    assert.equal(portrait.ref_slots[0].mode_blend_to, undefined);
   }
 
   const sprGrp = await spritePlugin.actions["sprite.group_create"].run(ctx, { name: "Scenes", mode: "scenes" });

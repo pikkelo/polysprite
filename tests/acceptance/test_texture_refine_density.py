@@ -41,12 +41,12 @@ def refine_project(start_mesh_kernel_host):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b"CPU stand-in")
             if hold_apply:
-                plugin = Path(__file__).parent / "fixtures/f2-history"
+                plugin = Path(__file__).parent / "fixtures/probe-history"
                 shutil.copytree(plugin, studio.data_dir / "plugins-dev" / plugin.name)
 
         studio = start_mesh_kernel_host(worker=worker, prepare=prepare)
         if hold_apply:
-            assert api(studio, "POST", LITE + "/plugins/enable", {"name": "f2-history"})["state"] == "on"
+            assert api(studio, "POST", LITE + "/plugins/enable", {"name": "probe-history"})["state"] == "on"
         files = {MESH.with_name("fixture.txt"): b""}
         if mesh:
             source = api(studio, "POST", KERNEL + "/density-mesh", {"mesh": base64.b64encode(sphere(12)).decode()})
@@ -73,14 +73,14 @@ def refine_project(start_mesh_kernel_host):
     return start
 
 
-@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="F2-113")
+@pytest.mark.xfail(strict=True, raises=ExpectedRegression, reason="Refine runs without history during another Apply")
 def test_refine_runs_unrecorded_while_an_apply_is_open(refine_project):
     studio, worker, directory = refine_project(views=1, hold_apply=True)
-    signals = studio.data_dir / "plugin-data/f2-history"
+    signals = studio.data_dir / "plugin-data/probe-history"
     signals.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(max_workers=1) as executor:
         pending = executor.submit(api, studio, "POST", LITE + "/edits/apply", {
-            "edits": [{"action": "f2_history.hold_apply", "args": {}, "plugin": "f2-history"}],
+            "edits": [{"action": "probe_history.hold_apply", "args": {}, "plugin": "probe-history"}],
         })
         try:
             deadline = monotonic() + 5
@@ -96,7 +96,7 @@ def test_refine_runs_unrecorded_while_an_apply_is_open(refine_project):
                 assert not worker.requests("/anima/generate")
         finally:
             (signals / "apply-release.txt").write_text("release", encoding="utf-8")
-        assert pending.result(timeout=10)["applied"][0]["action"] == "f2_history.hold_apply"
+        assert pending.result(timeout=10)["applied"][0]["action"] == "probe_history.hold_apply"
     finished = api(studio, "GET", path + "?wait=10")
     assert finished["status"] == "succeeded" and finished["result"]["interrupted"] is False
     assert finished["result"]["baked"] is False and len(worker.requests("/anima/generate")) == 1
@@ -105,29 +105,6 @@ def test_refine_runs_unrecorded_while_an_apply_is_open(refine_project):
     if while_held["status"] in {"queued", "running"} and undo_count == 1:
         raise ExpectedRegression("Refine waits for Apply and then creates its own Undo entry")
     assert undo_count == 0
-
-
-@pytest.fixture
-def density_project(mesh_kernel_host, mesh_kernels):
-    studio = mesh_kernel_host
-    gray = png(np.full((64, 64, 3), 120, np.uint8))
-    built = mesh_kernels("density-mesh", sphere(12), atlas=base64.b64encode(gray).decode())
-    base = base64.b64decode(built["mesh"], validate=True)
-    texture = base64.b64decode(built["textured"], validate=True)
-    stamps = {"version": 1, "stamps": [[0, 1, 0, 0.3, 1, 1]]}
-
-    def start(*, raw=False, final=None):
-        files = {MESH: base, MESH.with_name("texel_stamps.json"): json.dumps(stamps).encode()}
-        if raw:
-            files[MESH.with_name("baked_raw.glb")] = texture
-        if final is not None:
-            files[MESH.with_name("textured_mesh.glb")] = final if isinstance(final, bytes) else texture
-        stage_project(studio.projects_dir, "Density", files=files,
-                      data={"variants": {"default": {"id": "default", "tex_cfg": {"tex_size": 64}}}})
-        studio.open_project("Density")
-        return studio, open_path(studio) / MESH.parent, texture
-
-    return start
 
 
 def test_surf_matches_counts_triangles_by_centroid(mesh_kernels):
@@ -153,18 +130,6 @@ def test_plain_glb_reads_back(mesh_kernels):
     doc, _ = parse(plain)
     assert list(doc["meshes"][0]["primitives"][0]["attributes"]) == ["POSITION", "TEXCOORD_0"]
     assert doc["accessors"][0]["max"] == [1.0, 1.0, 0.0]
-
-
-def stage_views(directory, count=6):
-    y, x = np.mgrid[0:64, 0:64]
-    entries = []
-    for index in range(count):
-        name = f"views/painted/view_{index}.png"
-        (directory / name).parent.mkdir(parents=True, exist_ok=True)
-        (directory / name).write_bytes(png(np.stack([x * 3 % 256, y * 3 % 256, np.full_like(x, 40 * index)], -1)
-                                           .astype(np.uint8)))
-        entries.append({"file": name})
-    (directory / "mv_views.json").write_text(json.dumps(entries), encoding="utf-8")
 
 
 KNIFE_CUT = {"eye": [-3.0, 0.5, 0.0], "r0": [1.0, 0.0, -0.25], "r1": [1.0, 0.0, 0.25], "dmin": 2.0, "dmax": 4.0,

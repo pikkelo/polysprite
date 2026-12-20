@@ -981,112 +981,6 @@ export function resolveFocus(positions, partsMeta, joints, focus) {
   throw badRequest(`Unknown focus '${focus}'. Use head, hands, torso, feet, a prop part_id, or [cx, cy, cz, radius].${extraHint}`);
 }
 
-/**
- * Anatomy-aware detail/texel stamps for head (face), hands and feet,
- * grouped per region into one stroke. `named` = {region: strength}.
- */
-export function namedDetailRegions(positions, named, { strokeBase = 0 } = {}) {
-  if (positions.length === 0) throw badRequest("Mesh has no vertices.");
-  const { lo, hi } = bboxOf(positions);
-  const h = Math.max(hi[1] - lo[1], 1e-3);
-
-  const torso = select(positions, (x, y) => y >= lo[1] + 0.35 * h && y <= lo[1] + 0.80 * h);
-  let bodyCx, bodyCz, torsoZFront;
-  if (torso.length >= 4) {
-    bodyCx = median(torso.map((p) => p[0]));
-    const core = torso.filter((p) => Math.abs(p[0] - bodyCx) <= 0.20 * h);
-    const zRef = core.length >= 4 ? core : torso;
-    bodyCz = median(zRef.map((p) => p[2]));
-    torsoZFront = percentile(zRef.map((p) => p[2]), 90.0);
-  } else {
-    bodyCx = 0.5 * (lo[0] + hi[0]);
-    bodyCz = 0.5 * (lo[2] + hi[2]);
-    torsoZFront = hi[2];
-  }
-
-  const out = [];
-  Object.entries(named).forEach(([rawName, strength], idx) => {
-    const key = String(rawName || "").trim().toLowerCase();
-    if (typeof strength !== "number" || !Number.isFinite(strength) || strength === 0.0) {
-      throw badRequest("Each region needs pos [x, y, z], radius > 0 and a non-zero strength.");
-    }
-    const sVal = strength;
-    const stroke = Math.trunc(strokeBase) + idx;
-    const stamp = (pos, radius) => out.push({ pos, radius, strength: sVal, stroke });
-
-    if (key === "head" || key === "face") {
-      let upper = select(positions, (x, y) => y >= lo[1] + 0.85 * h && Math.abs(x - bodyCx) <= 0.25 * h);
-      if (upper.length < 4) upper = select(positions, (x, y) => y >= lo[1] + 0.82 * h);
-      const hx = upper.length ? median(upper.map((p) => p[0])) : bodyCx;
-      let hpts = select(positions, (x, y) => y >= lo[1] + 0.82 * h && Math.abs(x - hx) <= 0.22 * h);
-      if (hpts.length < 4) hpts = select(positions, (x, y) => y >= lo[1] + 0.80 * h);
-      if (hpts.length) {
-        const zs = hpts.map((p) => p[2]);
-        const zFront = percentile(zs, 97.0);
-        const zLo = percentile(zs, 3.0);
-        const zBack = Math.max(zLo, zFront - 0.22 * h);
-        const yFace = lo[1] + 0.88 * h;
-        const zFace = 0.80 * zFront + 0.20 * zBack;
-        stamp([hx, yFace, zFace], 0.18 * h);
-        if (key !== "face") stamp([hx, lo[1] + 0.915 * h, 0.48 * zFront + 0.52 * zBack], 0.215 * h);
-      } else {
-        stamp([bodyCx, lo[1] + 0.89 * h, bodyCz], key === "face" ? 0.165 * h : 0.19 * h);
-      }
-    } else if (key === "hands") {
-      const armBand = select(positions, (x, y) => y >= lo[1] + 0.42 * h && y <= lo[1] + 0.92 * h);
-      const armFront = armBand.filter((p) => p[2] >= torsoZFront - 0.24 * h);
-      for (const side of [-1.0, 1.0]) {
-        const cand = armFront.length >= 8 ? armFront : armBand;
-        let spts = cand.filter((p) => side * (p[0] - bodyCx) > 0.05 * h);
-        if (spts.length < 3 && armBand.length) spts = armBand.filter((p) => side * (p[0] - bodyCx) > 0.05 * h);
-        let hx, hy, hz;
-        if (spts.length >= 3) {
-          const dxs = spts.map((p) => side * (p[0] - bodyCx));
-          const tipDx = percentile(dxs, 99.0);
-          const hp = spts.filter((_, i) => dxs[i] >= tipDx - 0.11 * h);
-          hx = median(hp.map((p) => p[0]));
-          hy = median(hp.map((p) => p[1]));
-          hz = median(hp.map((p) => p[2]));
-        } else {
-          const xExt = side > 0 ? hi[0] : lo[0];
-          hx = xExt - side * 0.05 * h;
-          hy = lo[1] + 0.76 * h;
-          hz = bodyCz;
-        }
-        stamp([hx, hy, hz], 0.15 * h);
-      }
-    } else if (key === "feet") {
-      let fband = select(positions, (x, y) => y <= lo[1] + 0.10 * h);
-      if (fband.length >= 4) {
-        const zfHi = percentile(fband.map((p) => p[2]), 98.0);
-        const frontFeet = fband.filter((p) => p[2] >= zfHi - 0.20 * h);
-        if (frontFeet.length >= 2) fband = frontFeet;
-      }
-      for (const side of [-1.0, 1.0]) {
-        const spts = side < 0 ? fband.filter((p) => p[0] < bodyCx) : fband.filter((p) => p[0] >= bodyCx);
-        if (spts.length >= 2) {
-          const fx = median(spts.map((p) => p[0]));
-          const fy = median(spts.map((p) => p[1]));
-          const zs = spts.map((p) => p[2]);
-          const z0 = percentile(zs, 30.0);
-          const z1 = percentile(zs, 82.0);
-          if (Math.abs(z1 - z0) >= 0.02 * h) {
-            stamp([fx, fy, z0], 0.145 * h);
-            stamp([fx, fy, z1], 0.145 * h);
-          } else {
-            stamp([fx, fy, 0.5 * (z0 + z1)], 0.145 * h);
-          }
-        } else {
-          stamp([bodyCx + side * 0.09 * h, lo[1] + 0.045 * h, bodyCz + 0.03 * h], 0.145 * h);
-        }
-      }
-    } else {
-      throw badRequest(`Unknown named region '${rawName}' (head | face | hands | feet).`);
-    }
-  });
-  return out;
-}
-
 /** Project a flat xyz array: {sx, sy, dz} (Float64Array each). */
 export function projectVertices(points, center, orthoScale, size, cam) {
   const n = points.length / 3;
@@ -1289,7 +1183,7 @@ export function faceNormals(positions, faces) {
 }
 
 function u8f(x) {
-  // numpy float -> uint8 after np.clip(0, 255): truncation.
+  // Clamp to the byte range before truncating.
   return Math.trunc(Math.min(Math.max(x, 0.0), 255.0));
 }
 
@@ -1398,8 +1292,7 @@ export function renderAimedTile(ctx, glb, { yaw, pitch, size = 320, shading = "t
 }
 
 // ---------------------------------------------------------------------------------------------
-// Overlays. The pivot / joint dots and bone lines follow PIL's ImageDraw closely (filled
-// 9-pixel ellipse with a 1-pixel outline, 2-pixel lines); they aren't PIL's exact pixels.
+// Overlays use filled 9-pixel dots with a 1-pixel outline and 2-pixel bone lines.
 
 function setPx(img, size, x, y, col) {
   if (x < 0 || y < 0 || x >= size || y >= size) return;
@@ -1410,7 +1303,7 @@ function setPx(img, size, x, y, col) {
 }
 
 function drawDot(img, size, cx, cy, fill, outline) {
-  // PIL ellipse([cx-4, cy-4, cx+4, cy+4], fill, outline): pixel centres on integer coordinates.
+  // Pixel centers lie on integer coordinates.
   const rad = 4.5;
   for (let y = Math.floor(cy - 5); y <= Math.ceil(cy + 5); y++) {
     for (let x = Math.floor(cx - 5); x <= Math.ceil(cx + 5); x++) {

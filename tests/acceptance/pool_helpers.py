@@ -141,7 +141,7 @@ def reset_pooled_server(
 
 
 def stage_mesh_kernels(server: StudioServer, prepare=None) -> None:
-    fixture = TESTS / "acceptance/fixtures/f2-mesh-kernels"
+    fixture = TESTS / "acceptance/fixtures/probe-mesh-kernels"
     plugin = server.data_dir / "plugins-dev" / fixture.name
     shutil.copytree(fixture, plugin)
     (plugin / "lib").mkdir()

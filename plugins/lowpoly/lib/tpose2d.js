@@ -13,7 +13,7 @@ import {
   PROP_CLEAN_NEGATIVE, PROP_CLEAN_PROMPT, TPOSE_ASPECT_IDS, tposeSize,
 } from "../shared-2d/presets.js";
 import {
-  PIXEL_STYLE_AXIS, TPOSE_3D_CLAY_TAGS, TPOSE_PIXEL_CONFLICT_NEGATIVES, clampPixelStyle, ensureWhiteBgFallback, isInternalPixelLora,
+  TPOSE_BUILD_ARGS, tposeBuildPrompt, PIXEL_STYLE_AXIS, TPOSE_3D_CLAY_TAGS, TPOSE_PIXEL_CONFLICT_NEGATIVES, clampPixelStyle, ensureWhiteBgFallback, isInternalPixelLora,
   joinNegatives, singleLoraList, stripNegativeTags, stripTags, composeTposePrompt, withAutoNegatives,
 } from "../shared-2d/prompts.js";
 import { frameSheet, resizeRef } from "../shared-2d/sheets.js";
@@ -115,7 +115,7 @@ async function planTpose(ctx, args) {
   }
   const q = presetFor(await currentQuality(ctx)).tpose;
   const megapixels = args.megapixels ?? q.megapixels;
-  const [w, h] = tposeSize(args.aspect ?? DEFAULT_TPOSE_ASPECT, megapixels);
+  const [w, h] = tposeSize(args.aspect ?? (prop ? "1:1" : DEFAULT_TPOSE_ASPECT), megapixels);
   const width = args.width ?? w, height = args.height ?? h, steps = args.steps ?? q.steps, cfg = args.cfg ?? 1;
   const seed = args.seed >= 0 ? args.seed
     : swap && args.lock_base_seed !== false && d.variants.default?.tpose_seed != null ? d.variants.default.tpose_seed : randomSeed();
@@ -163,6 +163,8 @@ async function planTpose(ctx, args) {
     alpha_steps: alphaStepsFor(pixel),
     pixel_decode: pixel,
   };
+  const build = prop || swap ? null : { build: args.build ?? 0, build_sliders: args.build_sliders ?? [] };
+  if (build) prompt = tposeBuildPrompt(prompt, build);
   const meta = {
     ...style.meta, prompt: rawPrompt, negative: rawNegative, ref_source: ref.source, ref_adapter: args.ref_adapter ?? "",
     ref_strength: refStrength, ref_guidance: args.ref_guidance ?? 1, ref_end: args.ref_end ?? 1,
@@ -172,7 +174,7 @@ async function planTpose(ctx, args) {
   if (args.style_x != null) meta.style_x = styleX;
   if (args.style_y != null) meta.style_y = styleY;
   return {
-    id, swap, prop, genArgs, prompt, negative, meta, seed, pixel, removeBg, base, outfit,
+    id, swap, prop, build, genArgs, prompt, negative, meta, seed, pixel, removeBg, base, outfit,
     guard: !prop && removeBg && outfit.outfit_kind !== "garment",
   };
 }
@@ -195,7 +197,7 @@ async function generate(ctx, args) {
   const warning = count > 1 ? "Detected " + count + " figures — erase extras in Edit Cutout or re-roll." : null;
   // Cutout Restore reads the picture's colours back from under its transparent pixels.
   await saveTpose(ctx, plan.id, preserveHiddenRgb(ctx, norm, image), {
-    tpose_seed: plan.seed, tpose_warning: warning, tpose_blocks: blocks, lock_base_seed: args.lock_base_seed !== false,
+    tpose_build: plan.build, tpose_seed: plan.seed, tpose_warning: warning, tpose_blocks: blocks, lock_base_seed: args.lock_base_seed !== false,
   });
   ctx.project.setData({ ref_meta: { ...data2d(ctx).ref_meta, ...plan.meta, pixel_lora_file: genRes.pixel_lora_file || "" } });
   return {
@@ -462,12 +464,12 @@ export const TPOSE_ACTIONS = {
     async run(ctx, args) {
       const id = variantId(ctx, args.variant);
       await invalidateArtifacts(ctx, "tpose", id);
-      updateVariant(ctx, id, { tpose_seed: null, tpose_warning: null, tpose_blocks: null });
+      updateVariant(ctx, id, { tpose_build: null, tpose_seed: null, tpose_warning: null, tpose_blocks: null });
       return state2d(ctx);
     },
   },
   "tpose.generate": {
-    title: "Generating T-Pose…", doc: "Generate and frame a T-pose or prop Clean View from its reference.",
+    title: "Generating T-Pose…", doc: "Generate and frame a T-pose (4:3 by default) or prop Clean View (square by default) from its reference.",
     http: "POST /tpose/generate", group: "tpose", gpu: true, effect: "project", undo: "snapshot",
     versionLabel: "T-Pose", writes: ["tpose"],
     args: {
@@ -475,6 +477,7 @@ export const TPOSE_ACTIONS = {
       properties: {
         ...fields(strings, "string"), ...fields(flags, "boolean"), ...fields(numbers, "number"),
         ref_source: { enum: ["concept", "custom"] },
+        ...TPOSE_BUILD_ARGS,
         style_x: PIXEL_STYLE_AXIS, style_y: PIXEL_STYLE_AXIS, aspect: { enum: TPOSE_ASPECT_IDS }, megapixels: { type: "number", minimum: 0.25, maximum: 2 },
         width: natural, height: natural, steps: natural, seed: { type: "integer" },
       },

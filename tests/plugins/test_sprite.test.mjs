@@ -698,7 +698,10 @@ test("all 4 group modes (sprites, portraits, layers, scenes) + inpaint + cutout 
     expressions: ["neutral", "happy"],
   });
   assert.equal(prtRes.generated.length, 2);
-  assert.equal(prtRes.generated[0].seed, prtRes.generated[1].seed);
+  const seed = ctx._animaCalls.at(-2).seed;
+  assert.ok(Number.isInteger(seed) && seed >= 0);
+  assert.equal(ctx._animaCalls.at(-1).seed, seed);
+  assert.deepEqual(prtRes.generated.map(item => item.seed), [seed, seed]);
   const prtTry2 = await spritePlugin.actions["sprite.generate"].run(ctx, {
     group_id: "portraits",
     expressions: ["happy"],
@@ -778,6 +781,44 @@ test("all 4 group modes (sprites, portraits, layers, scenes) + inpaint + cutout 
   const zipOut = await spritePlugin.actions["sprite.export"].run(ctx, {});
   assert.equal(zipOut.ok, true);
   assert.ok(zipOut.files.length >= 5);
+});
+
+test("outfit export pairs each mask with its piece in drawing order", async () => {
+  const ctx = makeCtx();
+  const run = (id, args) => spritePlugin.actions[id].run(ctx, args);
+  const add = async (label, alpha) => (await run("sprite.add", {
+    mode: "layers", label, image_b64: Buffer.from(solidImg(8, 8, [60, 120, 200, alpha])).toString("base64"),
+  })).item;
+  const coat = await add("Coat", 255);
+  const hood = await add("Hood", 0);
+  const mask = solidImg(8, 8, [0, 0, 0, 255]);
+  await run("sprite.apply_edits", { item_id: hood.id, erase_b64: Buffer.from(mask).toString("base64") });
+  const exported = async () => {
+    const files = await spritePlugin.hooks[0].run(ctx, {});
+    return (name) => ctx.blobs.read(files[`sprites/outfit_1/${name}`]);
+  };
+  const read = await exported();
+  const manifest = JSON.parse(new TextDecoder().decode(read("manifest.json")));
+  assert.deepEqual(manifest, { pieces: [
+    { file: "01_coat.png", visible: true, mask: null },
+    { file: "02_hood.png", visible: true, mask: "masks/02_hood.png" },
+  ], outline: null });
+  assert.deepEqual(read(manifest.pieces[1].mask), mask);
+  assert.equal(unpackImg(read("composite.png")).data[3], 0);
+  assert.deepEqual(read("01_coat.png"), ctx.projectData.read(coat.path));
+  await run("sprite.item_update", { item_id: hood.id, visible: false });
+  const off = await exported();
+  assert.equal(JSON.parse(new TextDecoder().decode(off("manifest.json"))).pieces[1].visible, false);
+  assert.equal(unpackImg(off("composite.png")).data[3], 255);
+  await run("sprite.item_update", { item_id: hood.id, visible: true });
+  await run("sprite.group_update", { group_id: coat.group_id, item_order: [hood.id, coat.id] });
+  const reordered = await exported();
+  assert.deepEqual(reordered("masks/01_hood.png"), mask);
+  assert.equal(unpackImg(reordered("composite.png")).data[3], 255, "the coat is above the mask");
+  const empty = solidImg(8, 8, [0, 0, 0, 0]);
+  await run("sprite.apply_edits", { item_id: hood.id, erase_b64: Buffer.from(empty).toString("base64") });
+  const cleared = await run("sprite.export", { group_id: hood.group_id });
+  assert.ok(!cleared.files.some((file) => file.includes("/masks/")));
 });
 
 test("palette, outline and restyle change one picture, and one piece of an outfit", async () => {
@@ -864,6 +905,23 @@ test("palette, outline and restyle change one picture, and one piece of an outfi
   assert.throws(() => run("sprite.group_create", { name: "Outfit 3", mode: "layers", source_concept_id: from }), /base of another/);
   await run("sprite.group_delete", { group_id: twin.id });
   assert.equal((await run("sprite.state", {})).groups.find((g) => g.id === "portraits").source_id, "c1", "gone: the main concept");
+});
+
+test("portrait batches draw only missing expressions with the same inputs", async () => {
+  const ctx = makeCtx();
+  const run = (name, args) => spritePlugin.actions[name].run(ctx, args);
+  const expressions = ["neutral", "happy"];
+  const draw = async (args = {}) => (await run("sprite.generate", { group_id: "portraits", expressions, ...args })).generated;
+  const [neutral, happy] = await draw();
+  expressions.push("angry", "sad");
+  assert.deepEqual((await draw()).map(it => it.expr), ["angry", "sad"]);
+  assert.equal(ctx._animaCalls.length, expressions.length);
+  assert.deepEqual(await draw(), []);
+  await run("sprite.apply_edits", { item_id: neutral.id, paint_b64: Buffer.from(solidImg(8, 8, [10, 200, 10, 255])).toString("base64") });
+  assert.deepEqual((await draw()).map(it => it.expr), ["neutral"]);
+  assert.equal((await draw({ base_prompt: "raincoat" })).length, expressions.length);
+  ctx.projectData.writeBlob(happy.ref_path, ctx.blobs.create(solidImg(8, 8, [10, 200, 10, 255])));
+  assert.deepEqual((await draw()).map(it => it.expr), ["happy"]);
 });
 
 test("an edited sprite redraws with its original seed, prompt and reference", async () => {

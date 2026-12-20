@@ -1,7 +1,7 @@
-  Object.assign(LiteViewer, { // ==== CODE-SPLIT
+  Object.assign(LiteViewer, {
     init,
     loadGLB,
-    resetWeightPaintSession, // BUGBASH-F11
+    resetWeightPaintSession,
     clear,
     resetCamera,
     getViewAngles, // CAM-PREVIEW
@@ -210,4 +210,4 @@
     suspend: suspendRender,
     resume: resumeRender,
     isSuspended: () => viewerSuspended,
-  }); // ==== /CODE-SPLIT
+  });

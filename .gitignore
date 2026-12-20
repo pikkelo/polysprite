@@ -41,7 +41,7 @@ Thumbs.db
 *.tmp
 *.part
 
-# Developer-mode opt-in marker (machine-local paths; see README "Developer mode")
+# Developer mode is enabled by the marker’s presence (see docs/SETUP.md).
 /dev.local
 /CLAUDE.local.md
 

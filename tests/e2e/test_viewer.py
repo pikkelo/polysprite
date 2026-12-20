@@ -4,7 +4,7 @@ unsaved touch-ups prompt before the mesh is replaced, and the Weights tool on a 
 import json
 import re
 
-from harness import E2ETest, api, fixture, known_bug, ws_import, ws_rig
+from harness import ARTIFACTS_DIR, E2ETest, api, fixture, known_bug, ws_import, ws_rig
 
 
 class ImportAndRender(E2ETest):
@@ -53,6 +53,7 @@ class ImportAndRender(E2ETest):
 
 
 class ToolButtons(E2ETest):
+    viewport = {"width": 1366, "height": 768}
     cpu_rig = True
     def prepare(self):
         ws_import()
@@ -93,11 +94,12 @@ class ToolButtons(E2ETest):
         self.editor_js("() => { setBusy(false); return 0; }")
         self.assertFalse(self._disabled("#btn-touchup-knife"))
         self.assertFalse(self._disabled("#btn-rig-mesh"))
-        # Auto-Rig auto-applies immediately and enables the skeleton overlay
         self.editor.click("#btn-rig-mesh")
         self.wait_editor("outfitFacts().hasRigged && !uiState.rigPreviewId && !uiState.busy", 30, "the auto-applied rig")
         self.wait_mesh_loaded()
-        self.assertTrue(self.editor_js("uiState.skeletonVisible && document.getElementById('hud-skeleton').checked"))
+        self.page.screenshot(path=f"{ARTIFACTS_DIR}/rig.png")
+        self.assertEqual(self.editor_js("uiState.editTool"), "orbit")
+        self.assertFalse(self.editor_js("uiState.skeletonVisible || document.getElementById('hud-skeleton').checked"))
         self.assertGreater(self.editor_js("inspectGltfScene(currentGroup).boneCount"), 0)
         self.assertFalse(self._disabled("#btn-touchup-weights"))
         self.assertFalse(self._disabled("#btn-paint-wiggle"))
@@ -574,9 +576,11 @@ class RigPreview(E2ETest):
         with self.page.expect_response("**/api/plugins/lowpoly/mesh/rig/accept", timeout=30000) as rig_accept:
             self.editor.click("#btn-rig-mesh")
         self.assertEqual(rig_accept.value.status, 200)
-        self.wait_editor("!uiState.rigPreviewId && !uiState.busy && uiState.editTool === 'joints' && LiteViewer.getJointPositions().length === 3", 30, "free rig auto-applied")
+        self.wait_editor("!uiState.rigPreviewId && !uiState.busy && uiState.editTool === 'orbit'", 30, "free rig auto-applied")
         self.wait_mesh_loaded()
-        self.assertTrue(self.editor_js("uiState.skeletonVisible && document.getElementById('hud-skeleton').checked"))
+        self.assertFalse(self.editor_js("uiState.skeletonVisible || document.getElementById('hud-skeleton').checked"))
+        self.editor.click('[data-tool="joints"]')
+        self.wait_editor("uiState.editTool === 'joints' && LiteViewer.getJointPositions().length === 3")
         self.assertTrue(self.editor.locator("#btn-mirror-x").is_disabled())
         self.assertTrue(self.editor_js("document.getElementById('btn-mirror-menu').disabled"))
         self.assertFalse(self.editor.locator("#viewport").evaluate("el => el.classList.contains('rig-preview')"))

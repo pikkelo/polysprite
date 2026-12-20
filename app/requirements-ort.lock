@@ -1,5 +1,5 @@
 # ONNX Runtime native libraries: exact versions and hashes for every platform.
-# Made by `scripts\setup_python.bat --lock` from onnxruntime==1.32.0, onnxruntime-ep-webgpu==0.6.0; don't edit by hand.
+# Made by `cargo xtask setup-python --lock` from onnxruntime==1.32.0, onnxruntime-ep-webgpu==0.6.0; don't edit by hand.
 onnxruntime==1.32.0 \
     --hash=sha256:02ea12a28c069ea8510093d95a7f6ff8126bfd9fc5c0d3381c03b80fb2b424ba \
     --hash=sha256:2303372a85299b6757b0e11e1cbf13e410ddf7e10c37f4b37e99d1c90e7daf7c \

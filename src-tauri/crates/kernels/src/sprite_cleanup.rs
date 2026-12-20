@@ -1613,11 +1613,7 @@ pub fn clean_sprite_rgba(
     for i in 0..n {
         if orig_fg[i] && !fg[i] {
             removed[i] = true;
-            let o = i * 4;
-            rgba[o] = 0;
-            rgba[o + 1] = 0;
-            rgba[o + 2] = 0;
-            rgba[o + 3] = 0;
+            rgba[i * 4 + 3] = 0;
         } else if filled[i] && fg[i] {
             final_filled[i] = true;
             rgba[i * 4 + 3] = 255;
@@ -1690,44 +1686,57 @@ mod tests {
         }
     }
 
+    fn sprite_with_fringe(bg: [u8; 3], fg_col: [u8; 3]) -> (Vec<u8>, usize, usize, usize) {
+        let (w, h) = (36, 36);
+        let mut raw = vec![0u8; w * h * 4];
+        for i in 0..(w * h) {
+            raw[i * 4..i * 4 + 3].copy_from_slice(&bg);
+        }
+        // Inverted-U dark legs trapping a matte gap between them
+        for y in 6..16 {
+            for x in 8..28 {
+                let o = (y * w + x) * 4;
+                raw[o..o + 3].copy_from_slice(&fg_col);
+                raw[o + 3] = 255;
+            }
+        }
+        for y in 16..30 {
+            for x in (8..15).chain(21..28) {
+                let o = (y * w + x) * 4;
+                raw[o..o + 3].copy_from_slice(&fg_col);
+                raw[o + 3] = 255;
+            }
+        }
+        // Trapped matte gap
+        for y in 16..28 {
+            for x in 15..21 {
+                let o = (y * w + x) * 4;
+                raw[o..o + 3].copy_from_slice(&bg);
+                raw[o + 3] = 255;
+            }
+        }
+        // Exterior blend fringe pixel on top wall
+        let fi = (5 * w + 18) * 4;
+        raw[fi] = ((fg_col[0] as u16 + bg[0] as u16 * 2) / 3) as u8;
+        raw[fi + 1] = ((fg_col[1] as u16 + bg[1] as u16 * 2) / 3) as u8;
+        raw[fi + 2] = ((fg_col[2] as u16 + bg[2] as u16 * 2) / 3) as u8;
+        raw[fi + 3] = 255;
+        (raw, w, h, fi)
+    }
+
+    #[test]
+    fn removed_fringe_keeps_color_for_restore() {
+        let (mut rgba, w, h, fi) = sprite_with_fringe([255, 255, 255], [15, 20, 35]);
+        let color = rgba[fi..fi + 3].to_vec();
+        clean_sprite_rgba(&mut rgba, w, h, None, true, DEFAULT_HOLE_AREA);
+        assert_eq!(rgba[fi + 3], 0);
+        assert_eq!(rgba[fi..fi + 3], color);
+    }
+
     #[test]
     fn cleans_grey_and_white_fringe_and_trapped_gap_d8_symmetric() {
         for (bg, fg_col) in [([140u8, 140, 140], [20u8, 20, 20]), ([255, 255, 255], [15, 20, 35])] {
-            let (w, h) = (36, 36);
-            let mut raw = vec![0u8; w * h * 4];
-            for i in 0..(w * h) {
-                raw[i * 4..i * 4 + 3].copy_from_slice(&bg);
-            }
-            // Inverted-U dark legs trapping a matte gap between them
-            for y in 6..16 {
-                for x in 8..28 {
-                    let o = (y * w + x) * 4;
-                    raw[o..o + 3].copy_from_slice(&fg_col);
-                    raw[o + 3] = 255;
-                }
-            }
-            for y in 16..30 {
-                for x in (8..15).chain(21..28) {
-                    let o = (y * w + x) * 4;
-                    raw[o..o + 3].copy_from_slice(&fg_col);
-                    raw[o + 3] = 255;
-                }
-            }
-            // Trapped matte gap
-            for y in 16..28 {
-                for x in 15..21 {
-                    let o = (y * w + x) * 4;
-                    raw[o..o + 3].copy_from_slice(&bg);
-                    raw[o + 3] = 255;
-                }
-            }
-            // Exterior blend fringe pixel on top wall
-            let fi = (5 * w + 18) * 4;
-            raw[fi] = ((fg_col[0] as u16 + bg[0] as u16 * 2) / 3) as u8;
-            raw[fi + 1] = ((fg_col[1] as u16 + bg[1] as u16 * 2) / 3) as u8;
-            raw[fi + 2] = ((fg_col[2] as u16 + bg[2] as u16 * 2) / 3) as u8;
-            raw[fi + 3] = 255;
-
+            let (raw, w, h, _) = sprite_with_fringe(bg, fg_col);
             let mut base = raw.clone();
             let res = clean_sprite_rgba(&mut base, w, h, None, true, DEFAULT_HOLE_AREA);
             assert!(res.removed[5 * w + 18], "fringe pixel must be removed");

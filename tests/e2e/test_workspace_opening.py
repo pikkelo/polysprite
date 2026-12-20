@@ -91,7 +91,7 @@ class WorkspaceOpening(E2ETest):
         self.open_app(before_goto=fail, wait=False)
         self.wait_until(lambda: self.page.is_visible("#diag-panel"), 15, "model parse failure")
         self.assertIn("not valid JSON", self.page.inner_text("#diag-console"))
-        self.assertFalse(self.js("uiState.busy"))
+        self.wait_until(lambda: not self.js("uiState.busy"), 5, "The failed launch ends busy")
 
     def test_failed_mesh_does_not_reveal_an_empty_workspace(self):
         self.allow_console(r"status of 404|Error: HTTP 404")

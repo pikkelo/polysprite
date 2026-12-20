@@ -154,7 +154,7 @@ class ModularOutfitsFlow(E2ETest):
 
         self.editor.click("#btn-rig-mesh")
         self.wait_editor("!!getActiveOutfitObj()?.has_rigged_mesh && !uiState.rigPreviewId && !uiState.busy", 30, "Garment Match Base auto-applied")
-        self.assertTrue(self.editor_js("uiState.skeletonVisible && document.getElementById('hud-skeleton').checked"))
+        self.assertFalse(self.editor_js("uiState.skeletonVisible || document.getElementById('hud-skeleton').checked"))
         st = api("/api/plugins/lowpoly/editor/state")["variants"]
         def_ri = next(o for o in st if o["id"] == "default")["rig_info"]
         jak_ri = next(o for o in st if o["id"] == "jacket")["rig_info"]
@@ -188,6 +188,40 @@ class ModularOutfitsFlow(E2ETest):
 class OutfitManagement(E2ETest):
     def prepare(self):
         ws_import()
+
+    def test_make_default_and_undo(self):
+        self.page.set_viewport_size(ModularOutfitsFlow.viewport)
+        self.goto_3d()
+        names = self.editor.locator(".outfit-card-name")
+        self.editor.click("#btn-new-outfit")
+        self.wait_editor("uiState.activeOutfit !== 'default' && !uiState.busy")
+        variant = self.editor_js("uiState.activeOutfit")
+        self.editor.get_by_role("button", name="Make Default", exact=True).click()
+        self.wait_editor("uiState.activeOutfit === 'default' && !uiState.busy")
+        self.assertFalse(self.editor_js("getBaseOutfitObj().has_lp_mesh"))
+        self.assertEqual(names.all_text_contents(), ["Default Outfit", "Variant 2"])
+        _shot(self.page, "names-after.png")
+        self.editor.click("#btn-edit-undo")
+        self.wait_editor(f"uiState.activeOutfit === {variant!r} && !uiState.busy")
+        self.assertTrue(self.editor_js("getBaseOutfitObj().has_lp_mesh"))
+        self.assertEqual(names.all_text_contents(), ["Default Outfit", "Variant 2"])
+
+        self.editor.fill("#swap-outfit-name", "Winter Jacket")
+        self.editor.press("#swap-outfit-name", "Tab")
+        self.wait_editor("getActiveOutfitObj().name === 'Winter Jacket' && !uiState.busy")
+        ws_import()
+        promote = self.editor.get_by_role("button", name="Make Default", exact=True)
+        promote.click()
+        self.wait_editor("uiState.activeOutfit === 'default' && !uiState.busy")
+        self.assertEqual(names.all_text_contents(), ["Winter Jacket", "Variant 2"])
+        promote.click()
+        self.wait_editor(f"uiState.activeOutfit === {variant!r} && !uiState.busy")
+        self.assertEqual(names.all_text_contents(), ["Default Outfit", "Winter Jacket"])
+        names.first.click()
+        self.wait_editor("uiState.activeOutfit === 'default' && !uiState.busy")
+        self.editor.locator(f'[data-outfit-eye="{variant}"]').wait_for()
+        self.assertTrue(names.last.evaluate("el => el.scrollWidth <= el.clientWidth"))
+        _shot(self.page, "names-custom.png")
 
     def test_undo_redo_empty_outfit_deletion_with_another_selected(self):
         self.goto_3d()

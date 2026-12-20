@@ -158,8 +158,7 @@ function xsMegapixelsInit({ inputId, aspectId, outId, containerSel, getBounds, c
 
 /* ------------------------------------------------------------------ Seed */
 
-// Random, or a kept seed with the result it came from. The lock keeps the picked result's seed; locked, it goes back to
-// Random. Typing a seed keeps it too. Bound by xsSeedInit(screen, { getPicked, onChange }).
+// An unlocked form shows its last seed as a hint so Generate still requests a random seed.
 const xsSeedRow = (screen, id, seed = -1) => `
   <div class="xs-seed-row" data-xs-seed="${screen}">
     <label for="${id}">Seed</label>
@@ -168,7 +167,7 @@ const xsSeedRow = (screen, id, seed = -1) => `
   </div>`;
 
 const xsSeedFrom = {}; // screen -> { seed, label }
-const xsSeedOpts = {}; // screen -> { getPicked, action, onChange, onCommit }
+const xsSeedOpts = {}; // screen -> { form, getPicked, action, onChange, onCommit }
 
 function xsSeedEls(screen) {
   const row = document.querySelector(`[data-xs-seed="${screen}"]`);
@@ -182,9 +181,8 @@ function xsSeedValue(screen) {
 }
 
 function xsSeedPicked(screen) {
-  const custom = xsSeedOpts[screen]?.getPicked;
-  if (typeof custom !== "function") return null;
-  const item = custom();
+  const { form, getPicked } = xsSeedOpts[screen] || {};
+  const item = form ? { seed: form.generatedSeed } : getPicked?.();
   return item && item.seed !== undefined && item.seed !== null && item.seed >= 0 ? item : null;
 }
 
@@ -222,9 +220,11 @@ function xsSyncSeed(screen) {
   e.from.textContent = locked && f && f.seed === v ? f.label : "";
   e.lock.classList.toggle("active", locked);
   e.lock.setAttribute("aria-pressed", String(locked));
-  e.lock.title = locked ? "Back to random" : "Keep the seed of the picked result";
+  const source = xsSeedPicked(screen);
+  if (xsSeedOpts[screen]?.form) e.input.placeholder = source ? String(source.seed) : "Random";
+  e.lock.title = locked ? "Back to random" : "Keep seed";
   e.lock.setAttribute("aria-label", e.lock.title);
-  e.lock.disabled = !locked && !xsSeedPicked(screen);
+  e.lock.disabled = !locked && !source;
 }
 
 function xsSeedInit(screen, opts = null) {

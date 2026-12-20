@@ -143,7 +143,7 @@ const paletteHost = () => document.querySelector(".xs-view");
 
   // What the open group's card holds: its settings, and the words typed since.
   function form() {
-    const { id, mode, settings } = activeGroup();
+    const { id, mode, settings, source_id } = activeGroup();
     if (!forms.has(id)) {
       forms.set(id, {
         ...formOf(settings),
@@ -153,7 +153,12 @@ const paletteHost = () => document.querySelector(".xs-view");
         sceneRef: null, // { b64, name }
       });
     }
-    return forms.get(id);
+    const f = forms.get(id);
+    if (mode === "sprites" && !f.pixelChosen) {
+      const concept = sourceConcept(source_id);
+      f.usePixelLora = concept?.seed != null && concept.meta?.lora_file != null && styleIsPixel(concept);
+    }
+    return f;
   }
 
   const pictureKey = (itemId) => `sprite:${itemId}`;
@@ -196,8 +201,8 @@ const paletteHost = () => document.querySelector(".xs-view");
       steps.push({ what, keys: [`inpaint:${key}`], undo: () => go(-1), redo: () => go(1) });
       syncEditBar();
     },
-    entry: ({ group_id, item_id, from_seed, negative, cutout_b64, layer_b64, erase_b64 }) => ({
-      group_id, item_id, from_seed, negative, cutout_b64, layer_b64, erase_b64,
+    entry: ({ group_id, item_id, draft_id, from_seed, negative, cutout_b64, layer_b64, erase_b64 }) => ({
+      group_id, item_id, draft_id, from_seed, negative, cutout_b64, layer_b64, erase_b64,
       ...(layer_b64 ? { url: inpaintPng(layer_b64), eraseUrl: inpaintPng(erase_b64) } : {}),
     }),
   };
@@ -252,10 +257,14 @@ const paletteHost = () => document.querySelector(".xs-view");
     screen: "sprites",
     save: () => ({
       action: "sprite.inpaint_apply",
-      args: (_target, _id, { group_id, item_id, from_seed, prompt, label, negative, seed, pixel_lora_file, palette, imageB64, cutout_b64, layer_b64, erase_b64 }) => ({
-        group_id, item_id, from_seed, prompt, negative, seed, pixel_lora_file, palette,
-        ...(layer_b64 ? { layer_b64, erase_b64, label } : { image_b64: imageB64, cutout_b64 }),
-      }),
+      args: (_target, id, { group_id, item_id, draft_id, from_seed, prompt, label, negative, seed, pixel_lora_file, palette, imageB64, cutout_b64, layer_b64, erase_b64 }, pendingKey) => {
+        // Save as Copy runs alone, without the stroke actions that follow Apply.
+        if (draft_id && !pendingKey) layer_b64 = pictureEditUrl("sprite", id)?.split(",")[1] || layer_b64;
+        return {
+          group_id, item_id, from_seed, prompt, negative, seed, pixel_lora_file, palette,
+          ...(layer_b64 ? { layer_b64, erase_b64, label, draft_id } : { image_b64: imageB64, cutout_b64 }),
+        };
+      },
     }),
     host: () => inpaintHostEl,
     words: form,
@@ -273,6 +282,13 @@ const paletteHost = () => document.querySelector(".xs-view");
       ...(activeGroup().mode !== "layers" && (base.drawn || base.kept) && { base_cutout_b64: base.drawn ? base.drawn.split(",")[1] : base.kept.cutout_b64 }),
     }, base),
     copied: async (out, keys) => {
+      const draft = `new.${out.group_id}`;
+      if (keys.includes(`inpaint:${pictureKey(draft)}`)) {
+        const strokes = ps.pending.keys("sprites", draft);
+        await ps.pending.drop(strokes);
+        pictureDocs.delete(pictureKey(draft));
+        keys.push(...strokes);
+      }
       steps.project(keys);
       selectedItemId = out.item.id;
       await refreshState(true);
@@ -290,7 +306,7 @@ const paletteHost = () => document.querySelector(".xs-view");
     args: async (target, id) => {
       const key = `${target}:${id}`;
       return {
-        item_id: id, paint_b64: await pictureB64(looks.strokesUrl(key)),
+        item_id: spriteTries.entry(key)?.draft_id || id, paint_b64: await pictureB64(looks.strokesUrl(key)),
         outline: looks.outline.cfg(key),
       };
     },
@@ -319,9 +335,12 @@ const paletteHost = () => document.querySelector(".xs-view");
   function pictureConcept() {
     const g = activeGroup();
     const from = (g.mode !== "layers" && selectedItem()?.source_concept_id) || g.source_id;
+    return sourceConcept(from) || data.concepts.items.find((c) => c.id === data.concepts.main_id);
+  }
+
+  function sourceConcept(from) {
     const id = data.groups.find((x) => outfitKey(x) === from)?.source_id || from;
-    const { items, main_id } = data.concepts;
-    return items.find((c) => c.id === id) || items.find((c) => c.id === main_id);
+    return data.concepts.items.find((c) => c.id === id);
   }
 
   const spriteStyle = pictureRestyle({
@@ -346,10 +365,17 @@ const paletteHost = () => document.querySelector(".xs-view");
     },
   });
 
+  function editablePicture() {
+    const it = selectedItem();
+    if (it) return it;
+    const draft = spriteTries.entry(inpaintKey());
+    return draft && { ...draft, id: `new.${draft.group_id}` };
+  }
+
   const hasPendingForItem = (itemId) => ps.pending.keys("sprites", itemId).length > 0;
 
   // The edits that wait for Apply on what is shown: the picked picture's, and its outfit's.
-  const changedKeys = () => [selectedItem(), activeGroup()?.mode === "layers" && activeGroup()].flatMap((x) => (x ? ps.pending.keys("sprites", x.id) : []));
+  const changedKeys = () => [editablePicture(), activeGroup()?.mode === "layers" && activeGroup()].flatMap((x) => (x ? ps.pending.keys("sprites", x.id) : []));
 
   // The picture with what waits for Apply.
   async function shownUrl(it) {
@@ -582,9 +608,10 @@ const paletteHost = () => document.querySelector(".xs-view");
 
   function groupRow(g) {
     const on = g.id === activeGroupId;
-    const row = el("div", `xs-pk sp-group${on ? " sel" : ""}`);
+    const row = el("div", `btn-like ppal-btn sp-group${on ? " sel active" : ""}`);
     row.dataset.group = g.id;
-    row.append(picture(groupUrl(g)));
+    const url = groupUrl(g);
+    if (url) row.append(picture(url));
     if (namingGroup === g.id) {
       row.append(xsNameInput(g.name, (name) => {
         namingGroup = null;
@@ -593,7 +620,7 @@ const paletteHost = () => document.querySelector(".xs-view");
       }));
       return row;
     }
-    row.append(el("span", "sp-group-name", g.name), el("span", "sp-count", String(g.items.length)));
+    row.append(el("span", "ppal-nm", g.name), el("span", "sp-count ppal-n", String(g.items.length)));
     asOption(row, g.name, on, () => openGroup(g.mode, g.id));
     if (on) row.append(xsMenuButton({ id: g.id, label: g.name }, () => groupMenu(g)));
     return row;
@@ -810,7 +837,7 @@ const paletteHost = () => document.querySelector(".xs-view");
     const avoid = textField("Avoid / Exclude", f.negative, AVOID_HINTS[mode], 2, (v) => { f.negative = v; syncAutoTags(); });
     const transparent = (checked, onChange) => ui.checkbox("Transparent background", { checked, onChange });
     const checks = el("div", "row-gap sp-checks");
-    checks.append(ui.checkbox("Pixel Art", { checked: f.usePixelLora, onChange: (on) => { f.usePixelLora = on; syncAutoTags(); } }));
+    checks.append(ui.checkbox("Pixel Art", { checked: f.usePixelLora, onChange: (on) => { f.pixelChosen = true; f.usePixelLora = on; syncAutoTags(); } }));
     if (whole === "sprites") checks.append(transparent(f.removeBg, (on) => { f.removeBg = on; syncAutoTags(); }));
     if (whole === "portraits") checks.append(transparent(f.transparentMode !== "solid_white", (on) => { f.transparentMode = on ? "anima_rgba" : "solid_white"; syncAutoTags(); }));
     const style = ui.select([{ id: "", label: "None" }, ...data.loras.map((l) => ({ id: l.file, label: l.name || l.file }))], {
@@ -829,9 +856,9 @@ const paletteHost = () => document.querySelector(".xs-view");
       area && inpaintHostEl,
       whole === "portraits" && framingRow(),
       whole === "portraits" && expressionRows(g),
-      basePromptField(),
       whole !== "portraits" && describe,
       avoid,
+      basePromptField(),
       (area || mode === "layers") && ui.slider({
         label: "Strength", ends: ["Less", "More"], min: 0.2, max: 1.0, step: 0.05, value: f.denoise,
         onInput: (v) => { f.denoise = v; },
@@ -860,7 +887,7 @@ const paletteHost = () => document.querySelector(".xs-view");
       mp.bind();
     }
     xsSeedInit("sprites", {
-      getPicked: selectedItem,
+      form: f,
       onChange(seed) { f.seed = seed; },
       onCommit(seed) {
         updateGroup({ settings: { seed } }, "Could not save the seed.");
@@ -986,7 +1013,7 @@ const paletteHost = () => document.querySelector(".xs-view");
       rows.push({ at, url: saved ? it.url : shownUrl(it), erase: entry ? entry.eraseUrl : it.erase_url });
     });
     const made = !saved && !selectedItemId && spriteTries.entry(inpaintKey());
-    if (made) rows.push({ at: g.items.length, url: made.url, erase: made.eraseUrl });
+    if (made) rows.push({ at: g.items.length, url: looks.strokesUrl(inpaintKey()), erase: made.eraseUrl });
     return Promise.all(rows.map(async ({ at, url, erase }) => ({ at, bmp: await loadBitmap(await url), erase: await loadBitmap(erase) })));
   }
 
@@ -1057,16 +1084,19 @@ const paletteHost = () => document.querySelector(".xs-view");
   async function renderStage() {
     const seq = ++stageSeq;
     const g = activeGroup();
-    const it = selectedItem();
+    const it = editablePicture();
     const keys = changedKeys();
     const worn = g?.mode === "layers" ? await wornPieces(g) : null;
     const url = worn ? await outfitUrl(g, worn, looks.outline.cfg(outfitKey(g)) || g.settings.outline) : it ? await shownUrl(it) : "";
     let before = null;
-    if (keys.length) before = worn && !DRAW_TOOLS.includes(activeTool) ? await outfitUrl(g, await wornPieces(g, true), g.settings.outline) : await ps.assets.url(it.url).catch(() => null);
+    if (keys.length) {
+      if (worn && !DRAW_TOOLS.includes(activeTool)) before = await outfitUrl(g, await wornPieces(g, true), g.settings.outline);
+      else if (it) before = it.draft_id ? it.url : await ps.assets.url(it.url).catch(() => null);
+    }
     if (seq !== stageSeq) return;
     liveOn = false;
     showPicture(url, `${g?.id}|${it?.id}`);
-    const at = worn && it ? g.items.indexOf(it) : -1;
+    const at = it?.draft_id ? g.items.length : worn && it ? g.items.indexOf(it) : -1;
     const size = worn?.find((p) => p.bmp)?.bmp || { width: 1, height: 1 };
     stack((worn || []).filter((p) => p.at < at), size.width, size.height, underEl);
     stack((worn || []).filter((p) => p.at > at), size.width, size.height, overEl);
@@ -1090,13 +1120,13 @@ const paletteHost = () => document.querySelector(".xs-view");
 
   // The shared tool follows the picked tool and result, and starts again when the saved picture changes.
   async function syncTool() {
-    const it = selectedItem();
+    const it = editablePicture();
     const want = it && DRAW_TOOLS.includes(activeTool) ? `${activeTool}|${it.id}|${it.url}` : null;
     if (openTool === want) return;
     closeTool();
     if (!want) return;
     openTool = want;
-    const [cutout, raw] = await Promise.all([it.url, it.restore_url].map((url) => ps.assets.url(url).catch(() => "")));
+    const [cutout, raw] = it.draft_id ? [it.url, it.url] : await Promise.all([it.url, it.restore_url].map((url) => ps.assets.url(url).catch(() => "")));
     if (openTool !== want) return;
     const opts = { target: "sprite", id: it.id, screen: "sprites", urls: { cutout, raw }, item: { id: it.id, data: { url: cutout }, sprite: it } };
     await (activeTool === "paint" ? frameEl._enterPaintMode(opts) : frameEl._enterCutoutMode(opts));
@@ -1125,6 +1155,7 @@ const paletteHost = () => document.querySelector(".xs-view");
     if (toolId === "inpaint") return !!inpaintKey();
     const outfit = activeGroup()?.mode === "layers";
     if (toolId === "outline") return (outfit || !!selectedItem()) && hasEdge; // without an edge there is nothing to go around
+    if (DRAW_TOOLS.includes(toolId)) return !!editablePicture();
     if (!selectedItem()) return false;
     if (toolId === "style" || toolId === "palette") return data.concepts.concept_enabled; // it draws the way the concept was
     return true;
@@ -1146,7 +1177,7 @@ const paletteHost = () => document.querySelector(".xs-view");
     syncEditBar();
     toolRail.sync({ tool: brushInHand() ? "inpaint" : activeTool, busy: uiState.busy, can: canUse });
 
-    const it = selectedItem();
+    const it = editablePicture();
     const around = activeTool === "outline" && activeGroup().mode === "layers" ? activeGroup() : null;
     const hosts = { paint: paintHostEl, cut: cutHostEl, style: styleHostEl, palette: paletteHostEl, outline: outlineHostEl };
     optionsRow.sync({
@@ -1166,7 +1197,6 @@ const paletteHost = () => document.querySelector(".xs-view");
   async function renderStrip() {
     const seq = ++stripSeq;
     const g = activeGroup();
-    xsSyncSeed("sprites"); // the lock takes the picked result's seed
     const items = await Promise.all((g?.items || []).map(async (it) => ({
       id: it.id,
       label: it.label || it.id,
@@ -1194,7 +1224,10 @@ const paletteHost = () => document.querySelector(".xs-view");
       activeTool = null;
       syncScreen();
       await renderStage(); // the brush is back in hand
-      return spriteInpaint.run();
+      const result = await spriteInpaint.run();
+      if (result) f.generatedSeed = result.seed;
+      xsSyncSeed("sprites");
+      return;
     }
     const args = {
       megapixels: f.megapixels,
@@ -1224,7 +1257,10 @@ const paletteHost = () => document.querySelector(".xs-view");
     } else {
       args.prompt = f.prompt.trim();
       args.remove_bg = f.removeBg;
-      if (!args.prompt) return ps.toast("Enter a prompt first.", true);
+      if (!args.prompt) {
+        sidebarEl.querySelector('[data-field="Describe"]').focus();
+        return ps.toast("Write in Describe first.", true);
+      }
     }
 
     args.group_id = g.id;
@@ -1240,8 +1276,10 @@ const paletteHost = () => document.querySelector(".xs-view");
       if (liveOn && (!res?.ok || res.interrupted)) renderStage();
     }
     if (res?.ok && !res.interrupted) {
-      if (activeGroupId === g.id && Array.isArray(res.generated) && res.generated.length) {
-        selectedItemId = res.generated[res.generated.length - 1].id;
+      const result = res.generated.at(-1);
+      if (result) {
+        f.generatedSeed = result.seed;
+        if (activeGroupId === g.id) selectedItemId = result.id;
       }
       await refreshState(true);
     }
@@ -1265,7 +1303,7 @@ const paletteHost = () => document.querySelector(".xs-view");
 
   // Fills the card with what a picture was made with.
   async function useSettings({ made_with: made, expr }) {
-    Object.assign(form(), formOf(made), { redraw: "whole", ...(expr && { expressions: new Set([expr]) }) });
+    Object.assign(form(), formOf(made), { pixelChosen: true, redraw: "whole", ...(expr && { expressions: new Set([expr]) }) });
     activeTool = null;
     await saveGroupWords(made.base_prompt);
     await updateGroup({ settings: { palette: made.palette } }, "Could not use its palette.");

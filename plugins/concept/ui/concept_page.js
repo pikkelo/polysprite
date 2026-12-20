@@ -117,6 +117,7 @@ async function renderConceptSnapshot(st, current, generated) {
   const conceptUrl = mainIdx >= 0 ? concepts[mainIdx].url : (st.concept_url ? await ps.assets.url(st.concept_url).catch(() => null) : null);
   if (!current()) return;
   const sameProject = st.project?.path === uiState.project.path;
+  if (!sameProject) conceptGen.generatedSeed = null;
   xsRestoreSeeds(st, sameProject ? uiState.lastSnapshot : null);
   uiState.lastSnapshot = st;
   if (!sameProject) uiState.selectedConceptId = undefined;
@@ -193,7 +194,7 @@ window.addEventListener("DOMContentLoaded", () => {
   initImagePage();
   initConceptControls();
   xsSeedInit("concept", {
-    getPicked: () => xsItems(xsDefs.get("concept")).find(item => item.id === xsSelected("concept")),
+    form: conceptGen,
     action: "concept.seed_lock",
   });
   initCollapsibleStageCards();

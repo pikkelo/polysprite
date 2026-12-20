@@ -33,16 +33,15 @@
 .sp-sidebar .ps-card-body { display: flex; flex-direction: column; gap: 8px; }
 .sp-sidebar .tex-row { margin: 0; }
 .sp-tabs { display: flex; }
+.sp-sidebar .ps-card-body:has(.sp-tabs) { gap: 10px; }
 .sp-tabs > button { flex: 1 1 auto; }
 .sp-count { color: var(--ps-text-3); font-weight: 600; font-size: 11.5px; margin-left: 4px; }
-.sp-groups { display: flex; flex-direction: column; gap: 4px; }
+.sp-groups { display: flex; flex-direction: column; gap: 8px; }
 .sp-groups:empty { display: none; }
-.sp-group { height: 36px; flex-direction: row; align-items: center; gap: 8px; padding: 0 4px; }
-.sp-group > .xs-pk-im { flex: none; width: 32px; height: 28px; }
-.sp-group > .hud-btn { flex: none; width: 24px; height: 20px; min-height: 0; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.sp-group, .sp-from { min-height: 42px; }
+:is(.sp-group, .sp-from) > .xs-pk-im { flex: none; width: 32px; height: 32px; }
 .sp-group > .xs-name { flex: 1; }
 :is(.sp-group, .sp-from) > .xs-pk-im img { object-fit: cover; object-position: top; }
-.sp-group-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 700 12.5px/1.3 var(--ps-font-ui); }
 .sp-form-acts { display: flex; justify-content: flex-end; gap: 6px; }
 .sp-form-acts > button { white-space: nowrap; }
 /* the painted area's brush and tries */
@@ -59,8 +58,6 @@
 .sp-ref2 .hud-btn { height: 26px; }
 
 .tex-row > .ppal-btn { flex: 0 1 190px; }
-.sp-from { min-height: 42px; }
-.sp-from > .xs-pk-im { flex: none; width: 32px; height: 32px; }
 .sp-sources { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .ppal-foot > .hud-btn:only-child { margin-left: auto; }
 

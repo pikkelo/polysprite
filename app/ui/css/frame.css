@@ -13,6 +13,10 @@ body {
   background: transparent !important;
 }
 
+textarea {
+  field-sizing: content;
+}
+
 #app {
   color: var(--ps-text);
   font-family: var(--ps-font-ui);

@@ -385,6 +385,7 @@ fn nd_timeout_and_cancel_interrupt_native_work_and_reclaim_arrays() {
             catch (_err) { return 'caught'; }
           },
           allocate() { return nd.ones(8000000,'uint8').get(0).item(); },
+          allocateForever() { for (;;) nd.ones(8000000,'uint8').get(0).item(); },
         });
     "#
         .to_string(),
@@ -398,7 +399,7 @@ fn nd_timeout_and_cancel_interrupt_native_work_and_reclaim_arrays() {
     thread::sleep(Duration::from_millis(10));
     engine.cancel(1);
     assert_eq!(pending.join().unwrap(), Err(EngineError::Cancelled));
-    let timed = engine.call("/allocate", "[]", vec![], 2, Some(1));
+    let timed = engine.call("/allocateForever", "[]", vec![], 2, Some(1));
     assert_eq!(timed.unwrap_err(), EngineError::TimeLimit);
     assert_eq!(invoke(&engine, "/allocate", 3).unwrap(), json!(1));
 }

@@ -474,6 +474,7 @@ impl UndoManager {
     pub fn project_hashes(&self) -> KernelResult<BTreeMap<String, String>> {
         let vdir = self.versions_dir()?;
         let cache_path = vdir.join(HASHES_FILE);
+        let cache_time = fs::metadata(&cache_path).and_then(|m| m.modified()).ok();
         let cache: HashMap<String, (u64, u128, String)> = fs::read_to_string(&cache_path)
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
@@ -487,13 +488,14 @@ impl UndoManager {
             let meta = fs::metadata(&path)
                 .map_err(|e| KernelError::from_io(&e, Some(&path), None))?;
             let size = meta.len();
-            let mtime_ns = meta
-                .modified()
-                .ok()
+            let modified = meta.modified().ok();
+            let mtime_ns = modified
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                 .map(|d| d.as_nanos())
                 .unwrap_or(0);
-            let sha = match cache.get(&rel) {
+            // Writes in the same filesystem tick can share both size and modification time.
+            let older = modified.zip(cache_time).is_some_and(|(file, cache)| file < cache);
+            let sha = match cache.get(&rel).filter(|_| older) {
                 Some((cs, cm, ch)) if *cs == size && *cm == mtime_ns && is_valid_sha256(ch) => {
                     ch.clone()
                 }
@@ -1256,6 +1258,24 @@ mod tests {
         assert!(mgr2.history_status().can_undo);
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn version_keeps_same_size_edit_at_cache_time() {
+        let (tmp, _store, dir) = temp_project("cache_time");
+        let path = dir.join("data/a.bin");
+        let mgr = UndoManager::new(dir);
+        fs::create_dir_all(mgr.versions_dir().unwrap()).unwrap();
+        fs::write(&path, b"old").unwrap();
+        assert!(mgr.keep_version("", false).unwrap().kept);
+        let time = fs::metadata(&path).unwrap().modified().unwrap();
+
+        fs::write(&path, b"new").unwrap();
+        for file in [path, mgr.versions_dir().unwrap().join(HASHES_FILE)] {
+            fs::File::options().write(true).open(file).unwrap().set_modified(time).unwrap();
+        }
+        assert!(mgr.keep_version("", false).unwrap().kept);
+        let _ = fs::remove_dir_all(tmp);
     }
 
     #[test]

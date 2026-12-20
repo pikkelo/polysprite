@@ -49,7 +49,7 @@ export const TPOSE_RESOLUTION = {
   alignment: 32,
   square_alignment: 64,
 };
-export const DEFAULT_TPOSE_ASPECT = "1:1";
+export const DEFAULT_TPOSE_ASPECT = "4:3";
 export const TPOSE_ASPECT_IDS = ["3:2", "4:3", "1:1", "3:4", "2:3"];
 
 export function tposeSize(aspect, megapixels) {

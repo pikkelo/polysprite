@@ -138,6 +138,7 @@ async function loadEditorOptions() {
   TPOSE_ASPECTS = info.tpose_aspects;
   TPOSE_RESOLUTION = info.tpose_resolution;
   DEFAULT_TPOSE_ASPECT = info.default_tpose_aspect;
+  populateSelect($("ref-aspect"), TPOSE_ASPECTS.map(a => a.id), DEFAULT_TPOSE_ASPECT);
   const tposeMp = $("tpose-megapixels");
   if (tposeMp) {
     tposeMp.defaultValue = String(TPOSE_RESOLUTION.default_megapixels);

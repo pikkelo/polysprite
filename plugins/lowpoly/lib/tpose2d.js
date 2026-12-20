@@ -115,7 +115,7 @@ async function planTpose(ctx, args) {
   }
   const q = presetFor(await currentQuality(ctx)).tpose;
   const megapixels = args.megapixels ?? q.megapixels;
-  const [w, h] = tposeSize(args.aspect ?? DEFAULT_TPOSE_ASPECT, megapixels);
+  const [w, h] = tposeSize(args.aspect ?? (prop ? "1:1" : DEFAULT_TPOSE_ASPECT), megapixels);
   const width = args.width ?? w, height = args.height ?? h, steps = args.steps ?? q.steps, cfg = args.cfg ?? 1;
   const seed = args.seed >= 0 ? args.seed
     : swap && args.lock_base_seed !== false && d.variants.default?.tpose_seed != null ? d.variants.default.tpose_seed : randomSeed();
@@ -467,7 +467,7 @@ export const TPOSE_ACTIONS = {
     },
   },
   "tpose.generate": {
-    title: "Generating T-Pose…", doc: "Generate and frame a T-pose or prop Clean View from its reference.",
+    title: "Generating T-Pose…", doc: "Generate and frame a T-pose (4:3 by default) or prop Clean View (square by default) from its reference.",
     http: "POST /tpose/generate", group: "tpose", gpu: true, effect: "project", undo: "snapshot",
     versionLabel: "T-Pose", writes: ["tpose"],
     args: {

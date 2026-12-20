@@ -92,7 +92,7 @@ document.getElementById("app").innerHTML = `
             </span>
             <input type="range" id="ref-extra-lora-strength" min="0" max="2" step="0.05" value="1" />
           </label>
-          ${xsShapeRow("ref-aspect", ["3:2", "4:3", "1:1", "3:4", "2:3"], "1:1")}
+          ${xsShapeRow("ref-aspect", [])}
           ${xsMegapixelsRow("tpose-megapixels", "tpose-size")}
           ${xsSeedRow("tpose", "ref-seed")}
 

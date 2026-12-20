@@ -200,6 +200,15 @@ function applyBakeCfgToInputs(cfg) {
 function applyRefMetaToInputs(rm) {
   // An outfit that saved no choice shows the default, not the previous outfit's.
   if ($("ref-lock-seed")) $("ref-lock-seed").checked = rm?.lock_base_seed !== false;
+  const shape = $("ref-aspect");
+  const fallback = uiState.kind === "prop" ? "1:1" : DEFAULT_TPOSE_ASPECT;
+  for (const option of shape.options) option.defaultSelected = option.value === fallback;
+  const sized = rm?.width && rm?.height;
+  shape.value = sized ? tposeAspectIdForSize(rm.width, rm.height) : fallback;
+  const mp = sized ? rm.megapixels ?? rm.width * rm.height / 1000000 : TPOSE_RESOLUTION.default_megapixels;
+  $("tpose-megapixels").value = Number(Number(mp).toFixed(2));
+  syncTposeSize();
+  xsSyncSegs();
   if (!rm) return;
   if (rm.ref_source) $("ref-source").value = rm.ref_source;
   if (rm.prompt) $("ref-prompt").value = rm.prompt;
@@ -225,12 +234,5 @@ function applyRefMetaToInputs(rm) {
   if (typeof syncStyleStrengthUi === "function") syncStyleStrengthUi(); // UX-SWEEP-B (#5)
   if (rm.ref_strength !== undefined) $("ref-strength").value = rm.ref_strength;
   if (rm.ref_megapixels !== undefined) $("ref-megapixels").value = rm.ref_megapixels;
-  if (rm.width && rm.height && $("ref-aspect")) {
-    $("ref-aspect").value = tposeAspectIdForSize(rm.width, rm.height);
-    const mp = rm.megapixels ?? rm.width * rm.height / 1000000;
-    $("tpose-megapixels").value = Number(Number(mp).toFixed(2));
-    syncTposeSize();
-    if (typeof xsSyncSegs === "function") xsSyncSegs();
-  }
   if (typeof autoGrowAllTextareas === "function") autoGrowAllTextareas();
 }

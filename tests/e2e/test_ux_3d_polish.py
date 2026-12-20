@@ -121,6 +121,7 @@ class PropPillsAndPartsNaming(E2ETest):
         self.reload_app()
         self.goto_3d()
         self.wait_editor("document.querySelectorAll('#outfit-deck-grid .outfit-dot').length >= 3", 10, "prop step pills")
+        self.assertEqual(self.editor.input_value("#ref-aspect"), "1:1")
 
         self.editor_js("() => $('btn-autofill-refine').click()")
         self.wait_editor("$('refine-prompt').value.includes('no humans')")
@@ -316,9 +317,10 @@ class TposeStylesAndPaintSource(E2ETest):
                 noOverflow: Math.max(...rights) <= cardRect.right + 1,
               };
             }""")
-            self.assertEqual(shape_ui["val"], "1:1")
+            self.assertEqual(shape_ui["val"], "4:3")
             self.assertEqual(shape_ui["labels"], ["3:2", "4:3", "1:1", "3:4", "2:3"])
-            self.assertEqual(shape_ui["active"], ["1:1"])
+            self.assertEqual(shape_ui["active"], ["4:3"])
+            self.assertEqual(self.editor.locator("#tpose-size").text_content(), "768 × 576 px")
             self.assertTrue(shape_ui["oneRow"], f"Shape buttons wrapped: {shape_ui}")
             self.assertTrue(shape_ui["noOverflow"], f"Shape buttons overflowed Card 1: {shape_ui}")
             self.assertEqual(self.editor.locator("#ref-aspect").count(), 1)
@@ -411,6 +413,9 @@ class TposeStylesAndPaintSource(E2ETest):
             self.editor_js("() => applyRefMetaToInputs({ width: 832, height: 1216 })")
             self.wait_editor("document.getElementById('ref-aspect').value === '2:3'", 3)
             self.assertTrue(self.editor_js("() => document.querySelector(\"#card-step-tpose .tpose-shapes button[data-v='2:3']\").classList.contains('active')"))
+
+            self.editor_js("() => applyRefMetaToInputs({})")
+            self.assertEqual(self.editor.input_value("#ref-aspect"), "4:3")
 
             # Toggling T-Pose hides its strength slider; toggling Pixel Art updates prompt preview;
             # picking Extra Style shows Extra Style Strength slider.

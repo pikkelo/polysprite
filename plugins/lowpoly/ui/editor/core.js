@@ -3,7 +3,7 @@
 const $ = (id) => document.getElementById(id);
 
 let TPOSE_ASPECTS = [];
-let DEFAULT_TPOSE_ASPECT = "1:1";
+let DEFAULT_TPOSE_ASPECT;
 let TPOSE_RESOLUTION = null;
 
 function tposeAspectById(id) {

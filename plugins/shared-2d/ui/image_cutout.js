@@ -25,10 +25,12 @@ function pictureStrokes(doc) {
 
 function pictureDocRebuild(doc) {
   doc.cur.set(doc.base);
-  for (const { box, after } of pictureStrokes(doc)) {
+  if (doc.mask) doc.mask.cur.set(doc.mask.base);
+  for (const { box, after, underneath } of pictureStrokes(doc)) {
+    const dst = underneath ? doc.mask : doc;
     const w = (box.x1 - box.x0 + 1) * 4;
     for (let y = box.y0, at = 0; y <= box.y1; y++, at += w) {
-      doc.cur.set(after.subarray(at, at + w), (y * doc.W + box.x0) * 4);
+      dst.cur.set(after.subarray(at, at + w), (y * dst.W + box.x0) * 4);
     }
   }
   doc.ver += 1;
@@ -64,16 +66,17 @@ function pictureDocClose(doc) {
 const pictureStrokesValue = (doc, edit) => ({ n: doc.edits[edit].n, doc: doc.versions.indexOf(doc) });
 
 // A finished stroke, already drawn in doc.cur: it drops the tool's undone ones and waits in the edit bar.
-function pictureDocRecord(doc, edit, box, { screen, label, action, args }) {
+function pictureDocRecord(doc, edit, box, { screen, label, action, args, underneath = false }) {
   const e = doc.edits[edit];
+  const src = underneath ? doc.mask : doc;
   const w = (box.x1 - box.x0 + 1) * 4;
   const after = new Uint8ClampedArray(w * (box.y1 - box.y0 + 1));
   for (let y = box.y0, at = 0; y <= box.y1; y++, at += w) {
-    const from = (y * doc.W + box.x0) * 4;
-    after.set(doc.cur.subarray(from, from + w), at);
+    const from = (y * src.W + box.x0) * 4;
+    after.set(src.cur.subarray(from, from + w), at);
   }
   e.log.length = e.n;
-  e.log.push({ box, after, seq: ++pictureStrokeSeq });
+  e.log.push({ box, after, underneath, seq: ++pictureStrokeSeq });
   e.n += 1;
   doc.ver += 1;
   const key = `${edit}:${doc.target}:${doc.id}`;
@@ -93,6 +96,13 @@ function pictureDocRecord(doc, edit, box, { screen, label, action, args }) {
       of.repaint?.();
     },
   });
+}
+
+function pictureMaskB64(key) {
+  const doc = pictureDocs.get(key);
+  if (!doc?.mask || !pictureStrokes(doc).some((stroke) => stroke.underneath)) return undefined;
+  doc.mask.ver = doc.ver;
+  return pictureDocUrl(doc.mask).split(",")[1];
 }
 
 function pictureDocUrl(doc) {
@@ -126,6 +136,7 @@ function pictureDocsForget(keys) {
       return;
     }
     doc.base.set(doc.cur);
+    if (doc.mask) doc.mask.base.set(doc.mask.cur);
     doc.versions.splice(0, Infinity, doc);
     Object.values(doc.edits).forEach((e) => Object.assign(e, { src: "", log: [], n: 0 }));
   });
@@ -875,6 +886,8 @@ function attachInlineZoomPan(
     g2.stroke(path);
   }
 
+  const brushImage = () => cut.underneath ? cut.doc.mask.work : cut.work;
+
   function refreshCutoutCursor(clientX = null, clientY = null, altKey = false) {
     if (cut.pickingColor) { if (cut.cursorEl) cut.cursorEl.hidden = true; return; }
     if (!cut.active || !cut.canvas || !cut.cursorEl) return;
@@ -885,7 +898,7 @@ function attachInlineZoomPan(
     if (cut.lastClientX === null || cut.lastClientY === null) return;
     const fRect = frameEl.getBoundingClientRect();
     const cRect = cut.canvas.getBoundingClientRect();
-    const sx = cRect.width / cut.canvas.width; // screen px per image px
+    const sx = cRect.width / brushImage().width; // screen px per image px
     const g = Math.max(1, cut.grid);
     const cs = g * sx; // screen px per cell
     const R = cutCellRadius();
@@ -897,8 +910,8 @@ function attachInlineZoomPan(
       cut.cursorKey = key;
     }
     // snap to the cell under the pointer, so the outline sits exactly on the cells it will change
-    const ix = ((cut.lastClientX - cRect.left) / cRect.width) * cut.canvas.width;
-    const iy = ((cut.lastClientY - cRect.top) / cRect.height) * cut.canvas.height;
+    const ix = ((cut.lastClientX - cRect.left) / cRect.width) * brushImage().width;
+    const iy = ((cut.lastClientY - cRect.top) / cRect.height) * brushImage().height;
     const [ci, cj] = cutCell(ix, iy);
     const left = cRect.left + (ci - n) * cs - 3 - fRect.left - frameEl.clientLeft;
     const top = cRect.top + (cj - n) * cs - 3 - fRect.top - frameEl.clientTop;
@@ -915,8 +928,7 @@ function attachInlineZoomPan(
   function paintSegments(segs, mode) {
     const c = cut.canvas;
     if (!c || !cut.work || !cut.rawData || !segs.length) return;
-    const W = c.width;
-    const H = c.height;
+    const { width: W, height: H } = brushImage();
     const g = Math.max(1, cut.grid);
     const dst = cut.work.data;
     const raw = cut.rawData.data;
@@ -986,6 +998,10 @@ function attachInlineZoomPan(
           for (let y = j * g; y < yEnd; y++) {
             for (let x = i * g; x < xEnd; x++) {
               const k = (y * W + x) * 4;
+              if (cut.underneath) {
+                if (d2 < R2) cut.doc.mask.cur[k + 3] = mode === "erase" ? 255 : 0;
+                continue;
+              }
               if (cut.ewc && d2 < R2) cut.ewc[y * W + x] = 0; // a plain Erase / Restore makes it ordinary again
               if (d2 >= R2) {
                 // 5px contour-seam heal band for restore: only heals existing semi-transparent rim (0 < a < 255)
@@ -1018,7 +1034,7 @@ function attachInlineZoomPan(
     const b = cut.dirtyBox;
     if (!b || !cut.ctx || !cut.work) return;
     cut.dirtyBox = null;
-    cut.ctx.putImageData(cut.work, 0, 0, b.x0, b.y0, b.x1 - b.x0 + 1, b.y1 - b.y0 + 1);
+    if (!cut.underneath) cut.ctx.putImageData(cut.work, 0, 0, b.x0, b.y0, b.x1 - b.x0 + 1, b.y1 - b.y0 + 1);
     cut.strokeBox = growBox(cut.strokeBox, b.x0, b.y0, b.x1, b.y1);
   }
 
@@ -1057,7 +1073,7 @@ function attachInlineZoomPan(
   }
 
   function beginStroke() {
-    cut.before = cut.work.data.slice(); // a memory copy, much cheaper than reading the canvas back
+    cut.before = cut.doc ? null : cut.work.data.slice(); // a memory copy, much cheaper than reading the canvas back
     cut.strokeBox = null;
   }
 
@@ -1067,10 +1083,10 @@ function attachInlineZoomPan(
       flushStroke();
     }
     const b = cut.strokeBox;
-    if (b && cut.before) {
+    if (b && (cut.doc || cut.before)) {
       const W = cut.canvas.width;
       if (cut.doc) {
-        pictureDocRecord(cut.doc, "cut", b, { screen: cut.screen, label: "Cut Out", action: actions.save,
+        pictureDocRecord(cut.doc, "cut", b, { underneath: cut.underneath, screen: cut.screen, label: "Cut Out", action: actions.save,
           args: actions.args || ((target, id, cutout_b64) => ({ target, id, cutout_b64 })) });
       } else {
         cut.undoStack.push({ box: b, before: cropPixels(cut.before, W, b), after: cropPixels(cut.work.data, W, b) });
@@ -1085,7 +1101,7 @@ function attachInlineZoomPan(
   }
 
   function repaintFromDoc() {
-    if (!cut.active || !cut.ctx || !cut.work) return;
+    if (!cut.active || !cut.ctx || !cut.work || cut.scope) return;
     cut.ctx.putImageData(cut.work, 0, 0);
   }
 
@@ -1142,7 +1158,23 @@ function attachInlineZoomPan(
     if (undoBtnRef) undoBtnRef.disabled = cut.undoStack.length === 0;
     if (redoBtnRef) redoBtnRef.disabled = cut.redoStack.length === 0;
     if (cut.barEl) {
+      if (cut.scope) {
+        pxFillSeg(cut.scope, [["piece", "Piece"], ["under", "Underneath"]], cut.underneath ? "under" : "piece", (value) => {
+          cut.underneath = value === "under";
+          const { width, height } = brushImage();
+          if (cut.canvas.width !== width || cut.canvas.height !== height) {
+            cut.canvas.width = width;
+            cut.canvas.height = height;
+            cut.ctx.imageSmoothingEnabled = false;
+            cut.ctx.drawImage(getImgEl(), 0, 0, width, height);
+          }
+          cut.pickingColor = false;
+          updateCutoutBarState();
+        });
+        if (cut.underneath && cut.tool === "erase_background") cut.tool = "erase";
+      }
       cut.barEl.querySelectorAll("[data-cut-tool]").forEach((b) => {
+        if (b.dataset.cutTool === "erase_background") b.disabled = cut.underneath;
         b.classList.toggle("active", b.dataset.cutTool === cut.tool);
       });
       const tolWrap = cut.barEl.querySelector("[data-cut-tol-wrap]");
@@ -1183,9 +1215,10 @@ function attachInlineZoomPan(
         cutSrc = `data:image/png;base64,${data.cutout_b64}`;
         rawSrc = `data:image/png;base64,${data.raw_b64}`;
       }
-      const [cutImg, rawImg] = await Promise.all([
+      const [cutImg, rawImg, maskImg] = await Promise.all([
         loadImageElement(cutSrc),
         loadImageElement(rawSrc),
+        opts.underneath?.url && loadImageElement(opts.underneath.url),
       ]);
       if (seq !== cut.openSeq) return false;
       const W = data.width || cutImg.naturalWidth;
@@ -1351,10 +1384,28 @@ function attachInlineZoomPan(
       cut.redoStack = [];
       cut.cursorEl = cursorEl;
       cut.barEl = barEl;
+      cut.underneath = false;
+      cut.scope = null;
       cut.screen = opts.screen || null;
       cut.doc = null;
       if (pendingMode) {
         cut.doc = pictureDocOpen("cut", { target: data.target, id: cut.id, src: cutSrc, W, H, pixels: cut.work.data });
+        if (opts.underneath) {
+          cut.scope = document.createElement("span");
+          cut.scope.className = "tex-seg";
+          cut.scope.setAttribute("role", "group");
+          cut.scope.setAttribute("aria-label", "Cut Out");
+          barEl.prepend(cut.scope);
+          if (!cut.doc.mask) {
+            const { width, height } = opts.underneath;
+            rawCanvas.width = width;
+            rawCanvas.height = height;
+            rawCtx.imageSmoothingEnabled = false;
+            if (maskImg) rawCtx.drawImage(maskImg, 0, 0, width, height);
+            const work = rawCtx.getImageData(0, 0, width, height);
+            cut.doc.mask = { W: width, H: height, base: work.data.slice(), cur: work.data, work };
+          }
+        }
         cut.doc.repaint = repaintFromDoc;
         cut.work = new ImageData(cut.doc.cur, W, H); // the tool draws in the document's own pixels
         ctx.putImageData(cut.work, 0, 0);
@@ -1469,8 +1520,8 @@ function attachInlineZoomPan(
         e.stopPropagation();
         frameEl._suppressClick = true;
         const r = cut.canvas.getBoundingClientRect();
-        const px = ((e.clientX - r.left) / r.width) * cut.canvas.width;
-        const py = ((e.clientY - r.top) / r.height) * cut.canvas.height;
+        const px = ((e.clientX - r.left) / r.width) * brushImage().width;
+        const py = ((e.clientY - r.top) / r.height) * brushImage().height;
         if (cut.pickingColor) {
           setTimeout(() => { frameEl._suppressClick = false; }, 120);
           const x = Math.floor(px), y = Math.floor(py);
@@ -1538,8 +1589,8 @@ function attachInlineZoomPan(
     }
     if (cut.active && cut.painting && cut.canvas) {
       const r = cut.canvas.getBoundingClientRect();
-      const px = ((e.clientX - r.left) / r.width) * cut.canvas.width;
-      const py = ((e.clientY - r.top) / r.height) * cut.canvas.height;
+      const px = ((e.clientX - r.left) / r.width) * brushImage().width;
+      const py = ((e.clientY - r.top) / r.height) * brushImage().height;
       const mode = getEffectiveCutTool(e.altKey);
       queueSegment(cut.lastPx, cut.lastPy, px, py, mode); // CUTOUT-UX: painted once per frame
       cut.lastPx = px;

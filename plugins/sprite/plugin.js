@@ -45,6 +45,7 @@ import {
   inpaintSpritePreview,
   outfitPicture,
   previewAutoTags,
+  previewOutfit,
   resolveAnimaInfo,
   resolveGroupBase,
   restyleSpritePreview,
@@ -549,6 +550,23 @@ export const pluginDefinition = {
       },
       run: previewAutoTags,
     },
+    "sprite.outfit_preview": {
+      title: "Preview an outfit with pending edits",
+      http: "POST /outfit-preview",
+      doc: "Draw the worn pieces with pending pictures, masks and outline.",
+      effect: "read",
+      group: "sprite",
+      args: {
+        type: "object", additionalProperties: false, required: ["group_id", "edits"],
+        properties: {
+          group_id: str,
+          edits: { type: "array", items: { type: "object", additionalProperties: false,
+            properties: { item_id: nullableStr, layer_b64: nullableStr, erase_b64: nullableStr } } },
+          outline: { type: "object", additionalProperties: false, properties: OUTLINE_ARGS },
+        },
+      },
+      run: previewOutfit,
+    },
     "sprite.inpaint_preview": {
       title: "Inpainting picture…",
       doc: "Preview masked inpainting on a sprite item or layer stack without modifying project state.",
@@ -686,6 +704,7 @@ export const pluginDefinition = {
           item_id: str,
           cutout_b64: nullableStr,
           paint_b64: nullableStr,
+          erase_b64: nullableStr,
           post_cfg: { type: "object" },
           outline: { anyOf: [{ type: "object", required: ["outline"], additionalProperties: false, properties: OUTLINE_ARGS }, { type: "null" }] },
         },
@@ -773,7 +792,7 @@ export const pluginDefinition = {
     },
     "sprite.export": {
       title: "Export 2D sprites and layers to a ZIP archive",
-      doc: "Package crowned portraits, scenes, free sprites, and paper-doll base/layers/composite PNGs into a ZIP in exports.",
+      doc: "Package crowned portraits, scenes, sprites and outfits. Each sprites/<outfit>/ has 00_base.png, numbered pieces, masks/ with matching filenames, manifest.json with piece order, visibility, masks and outline, and composite.png when worn or outlined.",
       http: "POST /export",
       effect: "project",
       undo: "keep",

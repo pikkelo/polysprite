@@ -68,11 +68,6 @@
   display: none;
 }
 
-/* an outfit's pieces around the one a tool draws on */
-.sp-worn { position: absolute; z-index: 3; transform-origin: 0 0; image-rendering: pixelated; pointer-events: none; }
-.sp-worn.is-over { z-index: 6; }
-.sp-worn[hidden] { display: none; }
-
 .sp-empty-stage {
   position: absolute;
   inset: 0;

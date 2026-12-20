@@ -241,12 +241,12 @@ class UnifiedSpritesWorkbench(E2ETest):
         self.page.keyboard.press("Escape")
 
         # The palette row switches to a Classic palette with swatches, and back to the concept's
-        row = sf.locator(".sp-sidebar .ppal-btn:not(.sp-from)")
+        row = sf.locator(".sp-sidebar button.ppal-btn:not(.sp-from)")
         before = row.inner_text()
         row.click()
         sf.locator('.ppal .ppal-li[data-key^="classic:"]').first.click()
         self.wait_until(
-            lambda: sf.evaluate("document.querySelectorAll('.sp-sidebar .ppal-btn:not(.sp-from) .ppal-sws i').length >= 2"),
+            lambda: row.locator(".ppal-sws i").count() >= 2,
             10,
             "Picked palette shows its swatches",
         )
@@ -592,6 +592,7 @@ class SpriteLooks(E2ETest):
     def test_sprite_keep_edits(self):
         self.click_mode("sprites")
         sf = self.sprites_frame()
+        sf.get_by_label("Pixel Art", exact=True).check()
         sf.locator('textarea[data-field="Describe"]').fill("hero")
         self.worker.queue("/anima/generate", image=Image.open(fixture("concept.png")).convert("RGBA"))
         sf.locator(".stage-action", has_text="Generate").click()
@@ -658,12 +659,15 @@ class SpriteLooks(E2ETest):
             self.wait_until(lambda: sf.locator(".xs-tile").count() == count + 1, 30, "the sprite is made")
             return self.worker.requests("/anima/generate")[-1]
 
+        pixel = sf.get_by_label("Pixel Art", exact=True)
+        pixel.check()
         describe.fill("sword")
         sf.locator(".sp-more summary").click()
         self.wait_until(lambda: "pixel art" in auto.input_value(), 10, "the tags the settings add")
         self.assertIn("sticker border", avoid.input_value())
-        sf.locator(".sp-checks label", has_text="Pixel Art").click()
+        pixel.uncheck()
         self.wait_until(lambda: "pixel art" not in auto.input_value(), 10, "they follow the settings")
+        pixel.check()
         auto.fill("green background")
         sent = make()
         self.assertTrue(sent["prompt"].startswith("green background, "), sent["prompt"])
@@ -672,10 +676,12 @@ class SpriteLooks(E2ETest):
 
         sf.locator("#btn-reset-sp-auto-tags").click()
         self.wait_until(lambda: "grey background" in auto.input_value(), 10, "reset: the settings' tags again")
+        pixel.uncheck()
         describe.fill("potion")
         sf.locator(".xs-tile.sel .xs-tb-menu").click()
         sf.locator(".xs-tmenu-item", has_text="Use its settings").click()
         self.wait_until(lambda: describe.input_value() == "sword" and auto.input_value() == "green background", 10, "the card holds what it was made with")
+        self.assertTrue(pixel.is_checked())
         sf.locator(".xs-tile.sel .xs-tb-menu").click()
         sf.locator(".xs-tmenu-item", has_text="Reuse Its Seed").click()
         again = make()

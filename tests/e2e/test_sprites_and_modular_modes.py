@@ -514,23 +514,32 @@ class SpriteLooks(E2ETest):
 
 
     def test_sprite_pixel_art_follows_concept_until_edited(self):
-        self.worker.queue("/anima/generate", image=Image.new("RGBA", (1024, 1024), "blue"))
+        api("/projects/create", {"kind": "character"})
+        ws_concept()
+        self.worker.queue("/anima/generate", image=Image.open(fixture("concept.png")).convert("RGBA"))
         api("/api/plugins/concept/concept/generate", {"seed": 46, "lora_file": "loras/pixel_art.safetensors"})
         self.click_mode("sprites")
         sf = self.sprites_frame()
-        pixel = sf.locator(".sp-checks input").first
-        sf.locator(".sp-from").click()
+        pixel = sf.get_by_label("Pixel Art", exact=True)
         concepts = sf.locator('.sp-sources[aria-label="Concepts"] .xs-pk')
 
         def choose(label):
             concepts.filter(has_text=label).click()
             self.wait_until(lambda: label in sf.locator(".sp-from").inner_text(), 10, "From changed")
 
-        choose("Concept 1")
-        self.assertFalse(pixel.is_checked())
-        choose("Concept 2")
-        self.assertTrue(pixel.is_checked())
+        self.page.locator(".toast").first.wait_for(state="hidden")
+        for tab in ("Portraits", "Outfits", "Scenes", "Sprites"):
+            self.open_tab(sf, tab)
+            for label, expected in (("Concept 1", False), ("Concept 2", True)):
+                sf.locator(".sp-from").click()
+                choose(label)
+                self.assertEqual(pixel.is_checked(), expected, tab)
+                sf.locator(".ppal-head button[aria-label='Close']").click()
+                sf.locator(".sp-checks").evaluate("el => el.scrollIntoView({block: 'end', behavior: 'instant'})")
+                style = "pixel" if expected else "smooth"
+                self.page.screenshot(path=f"{ARTIFACTS_DIR}/{tab.lower()}-{style}.png")
         pixel.uncheck()
+        sf.locator(".sp-from").click()
         choose("Concept 1")
         choose("Concept 2")
         self.assertFalse(pixel.is_checked())

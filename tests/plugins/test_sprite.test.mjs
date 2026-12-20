@@ -481,7 +481,8 @@ function makeCtx({
         if (!conceptEnabled) throw new MockActionError("Unknown action 'concept.list'", { code: "not_found" });
         return {
           main_id: "c1",
-          items: [{ id: "c1", label: "Main Look", is_main: true, width: 8, height: 8, has_cutout: true, palette: null }],
+          items: [{ id: "c1", label: "Main Look", is_main: true, width: 8, height: 8, has_cutout: true, palette: null,
+            seed: 42, meta: { lora_file: "loras/pixel_art.safetensors" } }],
         };
       }
       if (actionId === "concept.read") {

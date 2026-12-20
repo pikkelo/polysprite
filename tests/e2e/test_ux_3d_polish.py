@@ -444,7 +444,7 @@ class TposeStylesAndPaintSource(E2ETest):
             self.assertEqual(self.editor.get_attribute("#paint-quality-seg .active", "data-paint-quality"), "fast")
             self.assertEqual(self.editor.input_value("#paint-resolution"), "512")
             # a project that never saved a quality shows the app's default quality and size, and opening it saves nothing
-            api("/api/plugins/studio/quality", {"quality": "fast"})
+            api("/api/plugins/studio/quality", {"quality": "standard"})
             try:
                 self.page.goto("about:blank")
                 ws_new()
@@ -454,6 +454,11 @@ class TposeStylesAndPaintSource(E2ETest):
                 self.page.on("request", lambda r: saves.append(r.url) if r.url.endswith("/lowpoly/pixel-config") else None)
                 self.reload_app()
                 self.goto_3d()
+                self.page.click("#btn-open-models")
+                self.page.click("#settings-tab-general")
+                self.assertEqual(self.editor.get_attribute("#paint-quality-seg .active", "data-paint-quality"), "standard")
+                self.page.click("#settings-quality-seg [data-quality=fast]")
+                self.page.click("#btn-close-models")
                 self.wait_editor("document.querySelector('#paint-quality-seg .active')?.dataset.paintQuality === 'fast'", 10, "default quality shown")
                 self.page.wait_for_timeout(600)
                 self.assertEqual(saves, [], "opening a project must not save the default quality into it")

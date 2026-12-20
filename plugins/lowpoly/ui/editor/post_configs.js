@@ -169,16 +169,19 @@ function updateRefineButtonState() {
   if (typeof xsSyncSeed === "function") xsSyncSeed("paint");
 }
 
-// The saved bake and paint settings onto the inputs. The texture shows crisp pixels.
-function applyBakeCfgToInputs(cfg) {
-  if (!cfg) return;
-  syncPaintQualityUi(cfg.paint_quality ?? uiState.defaultPaintQuality);
+function applyPaintSettings(cfg) {
+  syncPaintQualityUi(cfg.paint_quality);
   const painter = uiState.paintBackends.find(b => b.id === cfg.paint_backend);
   if (painter && painter.resolutions.includes(cfg.paint_resolution)) {
     painter.current_res = cfg.paint_resolution;
     $("paint-backend").value = painter.id;
     updatePaintBackendUi();
   }
+}
+
+// The saved bake and paint settings onto the inputs. The texture shows crisp pixels.
+function applyBakeCfgToInputs(cfg) {
+  if (!cfg) return;
   $("tex-nearest").checked = true;
   if (typeof LiteViewer !== "undefined" && LiteViewer.setOption) LiteViewer.setOption("nearestFilter", true);
   if ($("tex-paint-lowpoly")) $("tex-paint-lowpoly").checked = cfg.paint_lowpoly === false;

@@ -99,6 +99,9 @@ async function renderEditorSnapshot(st, current, forceMeshReload) {
   xsRestoreSeeds(st, previous);
   if (typeof syncMeshSeedUi === "function") syncMeshSeedUi();
   if (!keepInputs && changed("bake_cfg")) applyBakeCfgToInputs(st.bake_cfg);
+  if (!keepInputs && (changed("bake_cfg") || changed("paint_defaults"))) {
+    applyPaintSettings({ ...st.paint_defaults, ...st.bake_cfg });
+  }
   if (!keepInputs && changed("refine_cfg")) applyRefineCfgToInputs(st.refine_cfg);
   syncStyleStrengthUi();
   if (typeof schedulePromptPreview === "function") schedulePromptPreview();

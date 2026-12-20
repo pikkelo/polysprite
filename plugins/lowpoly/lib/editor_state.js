@@ -2,8 +2,10 @@ import { DEFAULT_FACES, knifeState, paintLayerTexels } from "./mesh.js";
 import { PROP_CATEGORIES, PROP_SIZE_PRESETS } from "./prop_presets.js";
 import { iconList } from "./prop_icons.js";
 import { rigVariant } from "./rig_files.js";
-import { meshAssetUrl, readBestMeshBlob } from "./common.js";
+import { meshAssetUrl, readBestMeshBlob, workerPolicy } from "./common.js";
 import * as palette from "../shared-2d/palette.js";
+import { savedPaintResolution } from "./texture.js";
+import { currentQuality } from "../shared-2d/generate2d.js";
 import { state2d } from "./state_2d.js";
 
 const PAINT_TEXELS_CACHE_MAX = 32;
@@ -70,6 +72,13 @@ export function variantName(number) {
 
 export async function editorState(ctx) {
   const state = await state2d(ctx);
+  const settings = ctx.me.settings();
+  const quality = await currentQuality(ctx);
+  state.paint_defaults = {
+    paint_quality: quality,
+    paint_backend: settings.paint_backend,
+    paint_resolution: savedPaintResolution(settings, settings.paint_backend, quality === "fast", workerPolicy(ctx).tier),
+  };
   state.next_variant_name = variantName(state.variants.length + 1);
   if (!state.project) {
     return {

@@ -138,7 +138,7 @@ const paletteHost = () => document.querySelector(".xs-view");
 
   // What the open group's card holds: its settings, and the words typed since.
   function form() {
-    const { id, mode, settings, source_id } = activeGroup();
+    const { id, mode, settings, use_pixel_lora } = activeGroup();
     if (!forms.has(id)) {
       forms.set(id, {
         ...formOf(settings),
@@ -149,10 +149,7 @@ const paletteHost = () => document.querySelector(".xs-view");
       });
     }
     const f = forms.get(id);
-    if (mode === "sprites" && !f.pixelChosen) {
-      const concept = sourceConcept(source_id);
-      f.usePixelLora = concept?.seed != null && concept.meta?.lora_file != null && styleIsPixel(concept);
-    }
+    if (!f.pixelChosen) f.usePixelLora = use_pixel_lora;
     return f;
   }
 

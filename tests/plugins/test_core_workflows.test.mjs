@@ -932,6 +932,13 @@ test("2D prompt helpers, LoRA strength, dimensions and PAPify", () => {
   assert.equal(pap.block_size, 4);
 });
 
+test("From Concept removes avoided clothes from the pose and appearance before adding the outfit", () => {
+  const { prompt } = composeTposePrompt("front view, brown boots", "character",
+    { gender_tag: "1girl", appearance_tags: "red hair, blue tunic" }, false, true,
+    { outfit_prompt: "yellow jacket, black shorts, brown boots", outfit_negative: "blue tunic, boots" });
+  assert.equal(prompt, "1girl, red hair, front view, yellow jacket, black shorts, brown boots");
+});
+
 // -------------------------------------------------------------------------------------------------
 // 5. Mesh, CSG Cut, Align, Sculpt & Inspect
 

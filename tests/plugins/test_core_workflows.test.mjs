@@ -718,6 +718,38 @@ test("definePlugin contracts: concept + lowpoly split, primaryScreens [], screen
 // -------------------------------------------------------------------------------------------------
 // 2. Project Initialization & Section 3.5 Generic summarize (Both ON, Concept-only, Lowpoly-only)
 
+test("Make Default exchanges complete outfits and detaches a transferred skin", async () => {
+  const ctx = await makeMockCtx();
+  const swap = lowpolyPlugin.actions["outfits.make_default"];
+  assert.equal(swap.undo, "snapshot");
+  assert.equal(swap.agent, true);
+  const base = ctx.variantData("default"), other = ctx.variantData("winter");
+  base.writeText("rigged_mesh.glb", "original");
+  other.writeText("rigged_mesh.glb", "transferred");
+  other.writeText("views/refined/view_0.png", "front");
+  base.writeText("weight_fixes.npz", "weights");
+  ctx.project.createVariant("coat");
+  const coat = { id: "coat", outfit_kind: "garment", skeleton_source: "default", rig_info: { base_skeleton_sig: "old" } };
+  const original = { id: "default", name: "Summer", rig_info: { preset: "free" } };
+  const winter = { id: "winter", name: "Snow", tpose_build: { height: 1 }, tpose_seed: 42,
+    rig_mode: "base", skeleton_source: "default", rig_info: { preset: "free", skeleton_source: "default", base_skeleton_sig: "old" } };
+  ctx.project.setData({ variants: { default: original, winter, coat } });
+  assert.throws(() => swap.run(ctx, { variant: "coat" }), /full outfit/);
+  assert.throws(() => swap.run(ctx, { variant: "default" }), /full outfit/);
+  const state = await swap.run(ctx, { variant: "winter" });
+  assert.equal(state.variants.find(row => row.id === "coat").base_skeleton_stale, true);
+  assert.equal(ctx.project.activeVariant(), "winter");
+  assert.deepEqual(ctx.project.data().variants, {
+    default: { ...winter, id: "default", rig_mode: "free", skeleton_source: null, rig_info: { preset: "free" } },
+    winter: { ...original, id: "winter" }, coat,
+  });
+  assert.equal(base.readText("rigged_mesh.glb"), "transferred");
+  assert.equal(other.readText("rigged_mesh.glb"), "original");
+  assert.equal(base.readText("views/refined/view_0.png"), "front");
+  assert.equal(other.readText("weight_fixes.npz"), "weights");
+  assert.ok(!base.exists("weight_fixes.npz") && !other.exists("views/refined/view_0.png"));
+});
+
 test("character & prop initData/initVariant and Section 3.5 summarize manifest", async () => {
   const ctx = await makeMockCtx({ owner: "lowpoly", kind: "character" });
   const charInit = ctx.project.data();

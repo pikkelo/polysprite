@@ -80,6 +80,48 @@ export function createOutfit(ctx, args) {
   return id;
 }
 
+function independentRig(row, info, basePreset) {
+  if (info?.preset === "base") info.preset = basePreset;
+  if (row.rig_mode === "base") row.rig_mode = info?.preset || basePreset;
+  if (row.skeleton_source === "default") row.skeleton_source = null;
+  if (!info || info.skeleton_source !== "default" && !info.base_skeleton_sig) return;
+  delete info.skeleton_source;
+  delete info.base_skeleton_sig;
+}
+
+function makeDefault(ctx, { variant: id }) {
+  if (!ctx.project.listVariants().includes(id)) throw missing(id);
+  const variants = ctx.project.data().variants;
+  const promoted = variants[id], previous = variants.default;
+  if (ctx.project.info().kind !== "character" || id === "default" || promoted.outfit_kind === "garment") {
+    throw actionError("Choose a full outfit variant.", "bad_request", { field: "variant" });
+  }
+  // Exchange the whole file trees, including one-sided files and nested view layouts.
+  const base = ctx.variantData("default"), other = ctx.variantData(id);
+  for (const name of new Set([...base.list(), ...other.list()])) {
+    const a = base.exists(name) && base.readBlob(name);
+    const b = other.exists(name) && other.readBlob(name);
+    if (b) base.writeBlob(name, b);
+    else base.remove(name);
+    if (a) other.writeBlob(name, a);
+    else other.remove(name);
+    if (a) ctx.blobs.drop(a);
+    if (b) ctx.blobs.drop(b);
+  }
+  // Match Base already baked the skeleton into this outfit's skin and preview.
+  const preset = previous.rig_info?.preset || "mixamo_22";
+  independentRig(promoted, promoted.rig_info, preset);
+  const candidate = promoted.rig_candidate;
+  if (candidate) independentRig(candidate, candidate.info, preset);
+  if (promoted.rerig_pending?.preset === "base") promoted.rerig_pending.preset = preset;
+  variants.default = { ...promoted, id: "default" };
+  variants[id] = { ...previous, id };
+  ctx.project.setData({ variants });
+  const active = ctx.project.activeVariant();
+  if (active === id || active === "default") ctx.project.setActiveVariant(active === id ? "default" : id);
+  return editorState(ctx);
+}
+
 const OUTFIT_GENERATED_FILES = [
   "tpose.png",
   "hp_mesh.glb",
@@ -324,6 +366,15 @@ export function buildOutfitActions() {
       createOutfit(ctx, args);
       return editorState(ctx);
     }),
+    "outfits.make_default": {
+      ...action("POST /variants/make-default", "Swap a full variant with the Default Outfit",
+        { variant: string }, ["variant"], makeDefault),
+      agent: true, kinds: ["character"], writes: ["variants"],
+      asksFirst(ctx) {
+        return Object.values(data2d(ctx).variants).some(o => o.outfit_kind === "garment")
+          ? "change the Default Outfit and leave garments fitted to the previous body" : null;
+      },
+    },
     "outfits.delete": {
       ...action("DELETE /variants/{variant}", "Delete an outfit", { variant: string }, ["variant"], deleteOutfit),
       versionLabel: "Delete Outfit", writes: ["variants"],

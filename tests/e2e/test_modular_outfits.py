@@ -189,6 +189,18 @@ class OutfitManagement(E2ETest):
     def prepare(self):
         ws_import()
 
+    def test_make_default_and_undo(self):
+        self.goto_3d()
+        self.editor.click("#btn-new-outfit")
+        self.wait_editor("uiState.activeOutfit !== 'default' && !uiState.busy")
+        variant = self.editor_js("uiState.activeOutfit")
+        self.editor.get_by_role("button", name="Make Default", exact=True).click()
+        self.wait_editor("uiState.activeOutfit === 'default' && !uiState.busy")
+        self.assertFalse(self.editor_js("getBaseOutfitObj().has_lp_mesh"))
+        self.editor.click("#btn-edit-undo")
+        self.wait_editor(f"uiState.activeOutfit === {variant!r} && !uiState.busy")
+        self.assertTrue(self.editor_js("getBaseOutfitObj().has_lp_mesh"))
+
     def test_undo_redo_empty_outfit_deletion_with_another_selected(self):
         self.goto_3d()
         self.editor.click("#btn-new-outfit")

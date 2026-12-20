@@ -24,6 +24,10 @@
   color: var(--ps-text);
 }
 
+#outfit-deck-grid .outfit-card {
+  min-width: 0;
+}
+
 #outfit-deck-grid :is(.outfit-card-eye, .outfit-card-del) {
   min-height: 0;
 }

@@ -1,4 +1,4 @@
-//! Plugin manifest and engine-file fixtures from main.
+//! Plugin manifest and engine-file validation.
 
 use polysprite_studio_kernel::plugins::manifest::{
     load_manifest, permission_line, scan_plugin_files, ALLOWED_PERMISSIONS, MAX_ENGINE_FILES,
@@ -35,7 +35,7 @@ struct Fixture(PathBuf);
 impl Fixture {
     fn new(tag: &str) -> Self {
         let root = std::env::temp_dir()
-            .join(format!("f2b-manifest-{}-{tag}", std::process::id()))
+            .join(format!("ps-manifest-{}-{tag}", std::process::id()))
             .join("png-tool");
         fs::create_dir_all(&root).unwrap();
         let fixture = Self(root);
@@ -103,7 +103,6 @@ fn test_a_good_manifest() {
 
 #[test]
 fn test_permission_descriptions() {
-    // Public project writes and acting as an agent are owner decisions 9 and 15.
     let permissions = [
         ("library", "Reads your other projects"),
         (
@@ -415,33 +414,14 @@ fn test_refusals_in_plain_words() {
 }
 
 #[test]
-fn test_plugin_ignores_python_cache_directories() {
-    let fixture = Fixture::new("old-caches");
-    fixture.write("lib/a.js", b"export const a = 1;\n");
+fn test_plugin_refuses_python_bytecode_in_cache_directories() {
+    let fixture = Fixture::new("python-bytecode");
     let manifest = load_manifest(&fixture.0, true).unwrap();
-    let caches = ["__pycache__", "png_tool/__pycache__", "lib/__pycache__"];
-    for cache in caches {
-        fixture.write(&format!("{cache}/store.cpython-312.pyc"), b"\x00\x01");
-    }
-    let loaded = scan_plugin_files(&manifest);
-    if let Ok(scan) = &loaded {
-        let mut names: Vec<_> = scan.js_files.keys().map(String::as_str).collect();
-        names.sort_unstable();
-        assert_eq!(names, ["lib/a.js", "plugin.js"]);
-    }
-    for cache in caches {
-        fs::remove_dir_all(fixture.0.join(cache)).unwrap();
-    }
-    fixture.write("png_tool/old.pyc", b"\x00");
-    assert!(scan_plugin_files(&manifest)
-        .unwrap_err()
-        .message
-        .contains("can't hold"));
-    if let Err(error) = loaded {
-        let msg = error.message;
-        if msg.contains("can't hold") && msg.contains("store.cpython-312.pyc") {
-            panic!("standard Python cache directories are refused: {msg}");
-        }
-        panic!("unexpected scan refusal: {msg}");
+    for dir in ["__pycache__", "png_tool/__pycache__", "lib/__pycache__", "png_tool"] {
+        let file = format!("{dir}/store.cpython-312.pyc");
+        fixture.write(&file, b"\x00");
+        let message = scan_plugin_files(&manifest).unwrap_err().message;
+        assert!(message.contains("can't hold") && message.contains(&file), "{message}");
+        fs::remove_file(fixture.0.join(file)).unwrap();
     }
 }

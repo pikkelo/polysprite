@@ -15,7 +15,7 @@ from test_mesh_project import sphere
 from test_projects_manage import LOWPOLY, LITE, MESH, api, open_path, stage_project
 
 APPLY = LITE + "/edits/apply"
-AUDIT = "/api/plugins/f2-rebuild-audit/texture-post"
+AUDIT = "/api/plugins/probe-rebuild-audit/texture-post"
 
 
 @pytest.fixture
@@ -28,8 +28,8 @@ def apply_project(history_host):
 
 def apply_edits(server, surface, joints, *, joint_action="joints", status=200):
     return api(server, "POST", LITE + "/edits/apply", {"edits": [
-        {"action": "f2_history.surface", "args": surface, "plugin": "f2-history"},
-        {"action": f"f2_history.{joint_action}", "args": joints, "plugin": "f2-history"},
+        {"action": "probe_history.surface", "args": surface, "plugin": "probe-history"},
+        {"action": f"probe_history.{joint_action}", "args": joints, "plugin": "probe-history"},
     ]}, status=status)
 
 
@@ -63,8 +63,8 @@ def test_apply_order_and_history_are_shared_with_direct_calls(apply_project):
     assert history(server)["can_undo"]
 
 
-def tagged_mark(value, owner="f2-history"):
-    edit = {"action": "f2_history.mark", "args": {"v": value}}
+def tagged_mark(value, owner="probe-history"):
+    edit = {"action": "probe_history.mark", "args": {"v": value}}
     if owner is not None:
         edit["plugin"] = owner
     return edit
@@ -73,21 +73,21 @@ def tagged_mark(value, owner="f2-history"):
 def test_apply_runs_a_tagged_edit_of_the_plugin_that_owns_it(apply_project):
     studio, marker = apply_project
     result = api(studio, "POST", APPLY, {"edits": [tagged_mark(2)]})
-    assert [entry["action"] for entry in result["applied"]] == ["f2_history.mark"]
+    assert [entry["action"] for entry in result["applied"]] == ["probe_history.mark"]
     assert api(studio, "GET", PLUGIN + "/apply-calls")["calls"] == [{"v": 2, "variant": "default"}]
     assert marker.read_text(encoding="utf-8") == "before"
 
 
 @pytest.mark.parametrize(("edit", "detail", "observed", "executions"), [
-    (tagged_mark(1, None), "The edit 'f2_history.mark' doesn't say which plugin queued it.", (200, None, None), 2),
+    (tagged_mark(1, None), "The edit 'probe_history.mark' doesn't say which plugin queued it.", (200, None, None), 2),
     (tagged_mark(1, "other"), "This edit names an action that isn't other's.", (200, None, None), 2),
-    ({"action": "rig.accept", "args": {"candidate_id": "x"}, "plugin": "f2-history"},
-     "This edit names an action that isn't f2-history's.",
+    ({"action": "rig.accept", "args": {"candidate_id": "x"}, "plugin": "probe-history"},
+     "This edit names an action that isn't probe-history's.",
      (409, "stale", "That rig preview is no longer available. Generate it again."), 1),
-    ({"action": "texture.bake", "args": {}, "plugin": "f2-history"},
-     "This edit names an action that isn't f2-history's.", (400, "bad_request", "No low-poly mesh loaded."), 1),
-    ({"action": "nope.none", "args": {}, "plugin": "f2-history"},
-     "This edit names an action that isn't f2-history's.", (404, "not_found", "Unknown tool 'nope.none'."), 0),
+    ({"action": "texture.bake", "args": {}, "plugin": "probe-history"},
+     "This edit names an action that isn't probe-history's.", (400, "bad_request", "No low-poly mesh loaded."), 1),
+    ({"action": "nope.none", "args": {}, "plugin": "probe-history"},
+     "This edit names an action that isn't probe-history's.", (404, "not_found", "Unknown tool 'nope.none'."), 0),
 ])
 def test_apply_refuses_an_edit_its_plugin_doesnt_own(apply_project, edit, detail, observed, executions):
     studio, marker = apply_project
@@ -97,7 +97,7 @@ def test_apply_refuses_an_edit_its_plugin_doesnt_own(apply_project, edit, detail
     received = (status, result.get("code"), result.get("detail"))
     if received == observed and calls == [{"v": 1, "variant": "default"}] * executions:
         if status == 200:
-            assert [entry["action"] for entry in result["applied"]] == ["f2_history.mark", "f2_history.mark"]
+            assert [entry["action"] for entry in result["applied"]] == ["probe_history.mark", "probe_history.mark"]
         raise ExpectedRegression("Grouped Apply ignores the plugin tag on the individual edit")
     assert received == (403, "forbidden", detail), result
     assert calls == []
@@ -107,11 +107,11 @@ def test_apply_refuses_an_edit_its_plugin_doesnt_own(apply_project, edit, detail
 def rebuild_project(host):
     def start(*, painted, existing_bake=False):
         def prepare(server):
-            fixture = Path(__file__).parent / "fixtures/f2-rebuild-audit"
+            fixture = Path(__file__).parent / "fixtures/probe-rebuild-audit"
             shutil.copytree(fixture, server.data_dir / "plugins-dev" / fixture.name)
 
         studio = host(prepare=prepare, extra_env={"POLYSPRITE_DEV": "1"})
-        assert api(studio, "POST", LITE + "/plugins/enable", {"name": "f2-rebuild-audit"})["state"] == "on"
+        assert api(studio, "POST", LITE + "/plugins/enable", {"name": "probe-rebuild-audit"})["state"] == "on"
         view = "views/painted/view_0.png"
         before = sphere(8)
         files = {
@@ -159,7 +159,7 @@ def test_clear_paint_layer_untextured_and_textured(rebuild_project):
     assert studio.raw("GET", redrawn["mesh_url"])[2] == final
 
     layer.write_bytes(b"x")
-    marker = studio.data_dir / "plugin-data/f2-rebuild-audit/fail-texture-post.txt"
+    marker = studio.data_dir / "plugin-data/probe-rebuild-audit/fail-texture-post.txt"
     marker.touch()
     status, _, failure = studio.json("POST", patch, {"reset": True})
     assert [call["variant"] for call in api(studio, "GET", AUDIT)["calls"]] == ["default", "default"]

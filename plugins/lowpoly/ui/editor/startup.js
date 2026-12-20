@@ -100,7 +100,7 @@ async function renderEditorSnapshot(st, current, forceMeshReload) {
   if (typeof syncMeshSeedUi === "function") syncMeshSeedUi();
   if (!keepInputs && changed("bake_cfg")) applyBakeCfgToInputs(st.bake_cfg);
   if (!keepInputs && changed("refine_cfg")) applyRefineCfgToInputs(st.refine_cfg);
-  syncStyleStrengthUi(); // ==== CONCEPT-UX ====
+  syncStyleStrengthUi();
   if (typeof schedulePromptPreview === "function") schedulePromptPreview();
   syncAutoRefinePrompt(uiState.defaultRefinePrompt);
 
@@ -156,7 +156,7 @@ async function renderEditorSnapshot(st, current, forceMeshReload) {
   renderAnimPackUI();
   renderViewsGrid(); // TEXTURE-VIEWS
   await syncViewportAndMeshUI(st, forceMeshReload, current);
-  if (!current()) return; // BUGBASH-F2: a newer snapshot started meanwhile: this one is stale
+  if (!current()) return; // a newer snapshot started meanwhile: this one is stale
   if (window.PropsUI) window.PropsUI.apply(st); // props: Object card, View / Front & Size / Icons (props.js)
   if (typeof autoGrowAllTextareas === "function") autoGrowAllTextareas();
 }
@@ -176,7 +176,7 @@ async function initializeEditor() {
     viewControls.refreshLight();
   };
   LiteViewer.onEditMessage = (msg) => toast(msg, true);
-  LiteViewer.onEditNotice = (msg) => toast(msg); // POLISH-B (B25): informational, not an error
+  LiteViewer.onEditNotice = (msg) => toast(msg); // informational, not an error
 
   // Shared view settings and camera navigation.
   await viewControls.init();

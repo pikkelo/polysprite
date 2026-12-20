@@ -941,7 +941,7 @@ async function cutsSuggest() {
 }
 
 function cutsApply() {
-  return guardInFlight("cutsApply", cutsApplyRun); // BUGBASH-F12: awaits before cutsUi.applying / busy
+  return guardInFlight("cutsApply", cutsApplyRun); // awaits before cutsUi.applying / busy
 }
 async function cutsApplyRun() {
   const res = cutsUi.res;
@@ -959,7 +959,7 @@ async function cutsApplyRun() {
     });
     if (!pick) return;
   }
-  if (!(await confirmMeshReplace("Applying cuts", { rebuildsLp: true, applies: ["app:knife"] }))) return; // SAFE-OPS-UI (C2)
+  if (!(await confirmMeshReplace("Applying cuts", { rebuildsLp: true, applies: ["app:knife"] }))) return;
   cutsUi.applying = true;
   cutsUi.step = "Cutting mesh…";
   renderSuggestCuts();

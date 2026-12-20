@@ -1,4 +1,4 @@
-/* ==== UX-A: Export card (step 5) ==== */
+/* ==== Export card (step 5) ==== */
 function outfitBestKind(o) {
   if (!o) return null;
   if (o.has_rigged_mesh) return "rigged";
@@ -144,10 +144,10 @@ function exportZip() {
   } else if (ids.length >= 2 && uiState.exportBundle === "merged") {
     q.merge_outfits = true;
   }
-  return exportSaveZip(ids, q); // POLISH-B (B27, B33)
+  return exportSaveZip(ids, q);
 }
 
-// ==== POLISH-B (B27, B33): Export first says what is out of date (plugins' parts the export leaves
+// ==== Export first says what is out of date (plugins' parts the export leaves
 // out), then writes the zip into the app's exports folder (POST /export/save) so the card can name the
 // file and offer Show in Folder.
 async function exportStaleParts(ids) {
@@ -162,7 +162,7 @@ async function exportStaleParts(ids) {
 }
 
 function exportSaveZip(ids, q) {
-  return guardInFlight("exportSaveZip", () => exportSaveZipRun(ids, q)); // BUGBASH-F12
+  return guardInFlight("exportSaveZip", () => exportSaveZipRun(ids, q));
 }
 async function exportSaveZipRun(ids, q) {
   if (uiState.busy) return toast("A job is running: export when it finishes.", true);
@@ -212,7 +212,6 @@ function renderLastExport() {
   $("export-last-file").textContent = r.file;
   $("export-last-file").title = `${r.path}\n${(r.files || []).length} files inside`;
 }
-// ==== /POLISH-B ====
 
 async function initExportCard() {
   if (!$("btn-export-zip")) return;
@@ -238,7 +237,7 @@ async function initExportCard() {
       renderExportCard();
     };
   });
-  if ($("btn-export-show")) $("btn-export-show").onclick = () => uiState.lastExport && ps.assets.revealExport(uiState.lastExport.file); // POLISH-B (B33)
+  if ($("btn-export-show")) $("btn-export-show").onclick = () => uiState.lastExport && ps.assets.revealExport(uiState.lastExport.file);
   try {
     const eng = await ps.preferences.get("exportEngine");
     if (eng && $("export-engine").querySelector(`option[value="${eng}"]`)) $("export-engine").value = eng;

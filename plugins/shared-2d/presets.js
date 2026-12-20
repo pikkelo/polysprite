@@ -14,8 +14,7 @@ export const DEFAULT_PIXEL_TAE = "pixel_tae.safetensors";
 export const DEFAULT_PIXEL_ALPHA_TAE = "pixel_alpha_tae.safetensors";
 export const DEFAULT_HY_PREVIEW_TAE = "hy3d_paint/preview_tae.safetensors";
 
-// Quality presets. B2 keeps the concept and tpose rows, B3 the mesh and
-// texture rows. Explicit request arguments override them.
+// Explicit request arguments override the quality presets.
 export const QUALITY_PRESETS = {
   standard: {
     concept: { steps: 8, remove_bg: true },

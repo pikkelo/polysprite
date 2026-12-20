@@ -1,14 +1,13 @@
 """E2E smoke-suite harness: sandbox engine, HTTP helpers, Playwright browser, test base class.
 
 No pytest: plain `unittest` + Playwright (sync API). `tests/e2e/run.py` starts isolated workers, each with its own sandbox,
-engine, fixtures and browser, to run the `test_*.py` modules in this folder; see README.md "Tests".
+engine, fixtures and browser, to run the `test_*.py` modules in this folder; see tests/README.md.
 
 Rules the harness enforces:
   * the engine runs on a free port (never 7865) with its own temp data / projects / logs / exports /
     settings (POLYSPRITE_* env vars), no GPU (CUDA_VISIBLE_DEVICES=-1) and no network (HF offline);
-  * the models folder is only read: in developer mode the app's own data folder is used when the bundled
-    add-ons are already in it (so the engine's start-up copy is a no-op), otherwise an empty
-    sandbox models folder;
+  * in developer mode with data/models present, the sandbox reads the app's models;
+    otherwise it uses an empty sandbox models folder;
   * every test gets a fresh browser context and a new empty project (POST /projects/create);
   * any console.error / pageerror fails the test unless the test allowed it (`allow_console`);
   * a failing test leaves its screenshot and console log in its run/worker artifact directory.
@@ -45,20 +44,6 @@ ARTIFACTS_DIR = os.path.join(E2E_DIR, "_artifacts")
 APP_PORT = 7865  # the desktop app's port: never used by the suite
 
 # ----------------------------------------------------------------------------- dev mode
-
-
-def read_dev_local():
-    out = {}
-    try:
-        with open(os.path.join(ROOT, "dev.local"), encoding="utf-8-sig") as f:
-            for line in f:
-                line = line.strip()
-                if line and not line.startswith("#") and "=" in line:
-                    k, v = line.split("=", 1)
-                    out[k.strip().lower()] = v.strip().strip('"')
-    except OSError:
-        pass
-    return out
 
 
 def dev_mode():
@@ -110,9 +95,9 @@ class Engine:
         assert port != APP_PORT
 
     def env(self):
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("POLYSPRITE_", "CHARGEN_"))}
-        # Preserve developer mode and the configured runtime and model directories.
-        for keep in ("POLYSPRITE_DEV", "POLYSPRITE_ORT_DIR", "POLYSPRITE_PLUGIN_MODELS"):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("POLYSPRITE_")}
+        # Preserve developer mode and the configured runtime directory.
+        for keep in ("POLYSPRITE_DEV", "POLYSPRITE_ORT_DIR"):
             if keep in os.environ:
                 env[keep] = os.environ[keep]
         # the tests' own checkout unless set; checkout_env.check_root refuses any other

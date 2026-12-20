@@ -121,7 +121,7 @@ export function invalidateArtifacts(ctx, ids, vid) {
 }
 
 /** Write an artifact's files (`{name: blob}`, relative to `lowpoly/` for this plugin's artifacts) and data
- * keys through the kernel (CONTRACTS §28): everything downstream of it is invalidated, the artifact's
+ * keys through the kernel: everything downstream of it is invalidated, the artifact's
  * other files stay. */
 export function writeArtifact(ctx, id, { files = {}, data = {} } = {}, vid = null) {
   const named = {};
@@ -223,39 +223,10 @@ export function readBestMeshBlob(ctx, vid, preference = ["rigged", "textured", "
   return { ...hit, blob: vdata.readBlob(hit.file) };
 }
 
-export function stageLabel(stage) {
-  const map = {
-    rigged: "Rigged",
-    textured: "Textured",
-    baked: "Baked",
-    uv: "UV Unwrapped",
-    base: "Mesh",
-    tpose: "T-Pose",
-    concept: "Concept",
-  };
-  return map[stage] || "Empty";
-}
-
 export function modelToken(ctx, modelId, relFile = "") {
   const info = ctx.me.modelPath(modelId);
   if (!info || !info.token) return null;
   const base = info.token.replace(/\/+$/, "");
-  return relFile ? `${base}/${relFile.replace(/^\/+/, "")}` : base;
-}
-
-export function resolveModelFile(ctx, modelId, relFile, { required = false, label = modelId } = {}) {
-  const info = ctx.me.modelPath(modelId);
-  if (!info || !info.installed) {
-    if (required) {
-      throw actionError(
-        `${label} is not installed. Download '${modelId}' in Setup first.`,
-        "unavailable",
-        { status: 400 },
-      );
-    }
-    return null;
-  }
-  const base = String(info.token || "").replace(/\/+$/, "");
   return relFile ? `${base}/${relFile.replace(/^\/+/, "")}` : base;
 }
 

@@ -281,7 +281,7 @@ function syncContextualBusyButtons() {
   syncPipelineState();
 }
 
-/* ==== UX-A: pipeline state (status line per step card, one primary "next" button) ==== */
+/* ==== pipeline state (status line per step card, one primary "next" button) ==== */
 const fmtInt = (n) => Math.round(Number(n) || 0).toLocaleString("en-US");
 
 // What is done / locked / next for the active outfit. Steps: tpose → mesh → texture → rig → export.
@@ -369,7 +369,7 @@ function syncPipelineState() {
     }
     // The engine found 2+ figures in this outfit's T-pose: the user erases the extras or re-rolls.
     const tposeWarn = key === "tpose" && !st.lock ? (getActiveOutfitObj() || {}).tpose_warning : null;
-    // RB-27: the last texture run couldn't put the touch-ups / face back on
+    // the last texture run couldn't put the touch-ups / face back on
     const texWarn = key === "texture" && st.done && !st.lock ? (getActiveOutfitObj() || {}).texture_warning : null;
     // Existing texture readiness is independent of the reference required to generate another.
     const texture = key === "texture" ? getActiveOutfitObj() : null;

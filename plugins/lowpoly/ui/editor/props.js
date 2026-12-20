@@ -133,8 +133,8 @@
 
   async function propAlign(body, label) {
     if (!hasMesh()) return toast("Build or import the 3D mesh first.", true);
-    if (uiState.busy) return; // BUGBASH-F6: e.g. the size preset select fires while a job runs
-    // BUGBASH-F15: moving the mesh drops its rigged copy (baked clips): say so first
+    if (uiState.busy) return; // e.g. the size preset select fires while a job runs
+    // moving the mesh drops its rigged copy (baked clips): say so first
     const o = getActiveOutfitObj();
     if (o && o.has_rigged_mesh) {
       const pick = await askChoice({
@@ -147,7 +147,7 @@
       });
       if (!pick) return;
     }
-    if (!(await confirmMeshReplace("Front & Size"))) return; // BUGBASH-F5: the reload drops unsaved touch-ups
+    if (!(await confirmMeshReplace("Front & Size"))) return; // the reload drops unsaved touch-ups
     setBusy(true, label);
     try {
       const mirrorBounds = LiteViewer.getMirrorResizeBounds();

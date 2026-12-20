@@ -1,7 +1,8 @@
-name = "f2-rebuild-audit"
-title = "F2 rebuild audit"
+name = "probe-mesh-kernels"
+title = "Mesh kernel fixture"
 version = "1.0.0"
 api = "1"
 main = "plugin.js"
 default = "on"
+requires = ["shared-2d"]
 permissions = ["projects"]

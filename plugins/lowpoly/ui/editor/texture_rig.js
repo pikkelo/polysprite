@@ -390,7 +390,7 @@ async function uploadAnimFile(file) {
 }
 
 async function autoSeedWiggle() {
-  // ==== SAFE-OPS-UI (H4): the seed overwrites saved (hand-painted) wiggle on every mesh ====
+  // ==== the seed overwrites saved (hand-painted) wiggle on every mesh ====
   const wo = getActiveOutfitObj();
   if (wo && wo.rig_info && wo.rig_info.has_wiggle) {
     const pick = await askChoice({
@@ -403,7 +403,6 @@ async function autoSeedWiggle() {
     });
     if (!pick) return;
   }
-  // ==== /SAFE-OPS-UI ====
   if (!(await confirmMeshReplace("Auto-Seed Wiggle"))) return;
   setBusy(true, "Setting jiggle weights…");
   try {

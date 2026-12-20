@@ -180,7 +180,7 @@
     const actions = document.createElement("div");
     actions.className = "boxed-actions";
     if (info.file && typeof window.openAppFolder === "function") {
-      actions.appendChild(button("Show in Folder", "small primary", () => window.openAppFolder("exports", info.file))); // POLISH-B (B33)
+      actions.appendChild(button("Show in Folder", "small primary", () => window.openAppFolder("exports", info.file)));
     }
     actions.appendChild(button("Close", "small", closeBoxed));
     const opt = document.createElement("label");

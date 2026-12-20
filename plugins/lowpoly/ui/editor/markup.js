@@ -54,7 +54,7 @@ document.getElementById("app").innerHTML = `
             </div>
           </div>
 
-          <!-- UX-SWEEP-B (#9): style toggles + extra style + transparency up front -->
+          <!-- style toggles + extra style + transparency up front -->
           <div class="grid2 tpose-style-toggles">
             <label class="check-row" title="Generate a front T-pose">
               <input type="checkbox" id="ref-use-tpose-lora" checked />
@@ -227,7 +227,7 @@ document.getElementById("app").innerHTML = `
               </label>
             </div>
             <div class="btn-row">
-              <select id="prop-size-preset" data-lock-busy title="Real-world size presets"><!-- BUGBASH-F6 -->
+              <select id="prop-size-preset" data-lock-busy title="Real-world size presets">
                 <option value="">Size preset…</option>
               </select>
             </div>
@@ -702,7 +702,7 @@ document.getElementById("app").innerHTML = `
             <input type="checkbox" id="export-include-outline" checked />
             Include 3D outline
           </label>
-          <!-- POLISH-B (B33): where the last export went -->
+          <!-- where the last export went -->
           <div id="export-last" class="export-last" hidden>
             <span class="mono-dim">Saved</span>
             <span id="export-last-file" class="export-last-file"></span>
@@ -1320,7 +1320,7 @@ document.getElementById("app").innerHTML = `
               <details class="opt-more opt-tail">
                 <summary class="hud-btn">More &#9662;</summary>
                 <div class="hud-popover opt-more-pop">
-                  <button type="button" class="hud-btn wp-mode-btn" data-wp-mode="part" title="Give a whole piece to the bone">Part</button><!-- WEIGHTS-POLISH -->
+                  <button type="button" class="hud-btn wp-mode-btn" data-wp-mode="part" title="Give a whole piece to the bone">Part</button>
                   <button type="button" id="btn-wp-lock" class="hud-btn" title="Strokes on other bones leave it alone">Lock</button>
                   <button type="button" id="btn-wp-flex" class="hud-btn" title="Bend the bone back and forth">Flex</button>
                   <button type="button" id="btn-wp-smooth-bone" class="hud-btn">Smooth Bone</button>

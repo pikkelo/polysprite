@@ -434,7 +434,7 @@ def test_source_files_watches_js_css_and_open_folder_supports_plugins(tmp_path):
 
 
 # ---------------------------------------------------------------------------------------------
-# Wave 2: JS syntax check, ranged read, search, patch, fork & unfork
+# JS syntax check, ranged read, search, patch, fork & unfork
 
 
 def test_new_routes_double_lock_and_unfork_agent_gate(tmp_path):

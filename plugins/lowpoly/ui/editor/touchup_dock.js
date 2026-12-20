@@ -2,9 +2,8 @@
 // 3D Touch-Up Dock (Paint, Eyedropper & Vertex Sculpt)
 // =========================================================================
 
-// ==== POLISH-B (B25): swatches keep their spot. A color already shown stays where it is (picking
-// it or painting with it no longer moves it to the front under the cursor); a new color takes the
-// place of one that left the row, else goes at the end. ====
+// Picking or painting with a swatch keeps it in place. A new color fills a vacant
+// spot or goes at the end of the row.
 function stableSwatchOrder(colors) {
   const want = new Set(colors);
   const slots = (uiState.swatchSlots || []).map((c) => (want.has(c) ? c : null));
@@ -14,7 +13,6 @@ function stableSwatchOrder(colors) {
   uiState.swatchSlots = out;
   return out;
 }
-// ==== /POLISH-B ====
 
 const RECENT_SWATCH_LIMIT = 8;
 let _brushPaletteRenderedKey = "";
@@ -197,7 +195,7 @@ function renderRecentSwatches() {
     wrap.hidden = colors.length === 0;
     if (colors.length > 0) {
       const doc = wrap.ownerDocument || document;
-      stableSwatchOrder(colors).forEach((hex) => { // POLISH-B (B25): same color, same spot
+      stableSwatchOrder(colors).forEach((hex) => { // same color, same spot
         const b = doc.createElement("button");
         b.type = "button";
         b.className = "swatch-btn" + (hex === cur ? " active" : "");
@@ -1048,8 +1046,8 @@ async function applyEditsRun() {
   const rebuild = p.knife || p.detail;
   // Nothing is lost silently: a rebuild says what it redoes and drops, and asks first
   if (rebuild) {
-    if (!(await confirmRebuildStalesFaces(maxFaces))) return false; // POLISH-B (B26)
-    const loss = meshReplaceLosses(getActiveOutfitObj(), { fresh: false }); // SAFE-OPS-UI (C2 / H3)
+    if (!(await confirmRebuildStalesFaces(maxFaces))) return false;
+    const loss = meshReplaceLosses(getActiveOutfitObj(), { fresh: false });
     if (loss.lost.length) {
       const pick = await askChoice({
         title: "Rebuild the mesh?",

@@ -110,7 +110,8 @@ request and redirect; a plugin can't add hosts.
 
 A plugin's folder may hold any file except programs, scripts, shortcuts, installers, native libraries and
 macro documents (`NEVER_TYPES` in `crates/studio-kernel/src/storage.rs`); those are refused when it's added and
-when it loads. The engine runs only its `.js` and `.wasm`, and its pages are served only the types they can use.
+when it loads. The scan includes `__pycache__` folders and rejects `.pyc` files there too.
+The engine runs only its `.js` and `.wasm`, and its pages are served only the types they can use.
 
 ## What a plugin can declare
 

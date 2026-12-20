@@ -14,8 +14,8 @@
   const WP_MAX_INF = 4;
   const WP_EPS = 1e-4;
   const WP_DAB_SPACING = 0.3;
-  const WP_SMOOTH_SEED_W = 0.5; // WEIGHTS-POLISH: Smooth keeps support (weightpaint.SMOOTH_SEED_W)
-  let wpSmoothMax = null; // WEIGHTS-POLISH: scratch row for wpNeighbourMean's maxOut
+  const WP_SMOOTH_SEED_W = 0.5; // Smooth keeps support (weightpaint.SMOOTH_SEED_W)
+  let wpSmoothMax = null; // scratch row for wpNeighbourMean's maxOut
   const WP_FRIENDLY = {
     Hips: "Hips", Spine: "Spine", Spine1: "Spine 2", Spine2: "Chest", Neck: "Neck", Head: "Head",
     Shoulder: "Shoulder", Arm: "UpperArm", ForeArm: "Forearm", Hand: "Hand",
@@ -32,9 +32,9 @@
     markers: null,
     selMarker: null,
     hoverKey: "",
-    partKey: "", // WEIGHTS-POLISH: what the Part hover preview shows now
+    partKey: "", // what the Part hover preview shows now
   };
-  // BUGBASH-F11: New / Load starts another project: forget the bone pick and locks kept across reloads
+  // New / Load starts another project: forget the bone pick and locks kept across reloads
   function resetWeightPaintSession() {
     wpState.selName = null;
     wpState.lockedNames.clear();
@@ -134,7 +134,7 @@
         const heat = new THREE.BufferAttribute(new Float32Array(rec.vertexCount), 1);
         g.setAttribute("_wheat", heat);
         rec.wpHeat = heat;
-        // WEIGHTS-POLISH: Part hover preview (1 = the click would take this vertex)
+        // Part hover preview (1 = the click would take this vertex)
         const selA = new THREE.BufferAttribute(new Float32Array(rec.vertexCount), 1);
         g.setAttribute("_wsel", selA);
         rec.wpSel = selA;
@@ -206,7 +206,7 @@
       }
     }
     wpState.hoverKey = "";
-    wpState.partKey = ""; // WEIGHTS-POLISH
+    wpState.partKey = "";
   }
 
   function wpReady(model = editModel) {
@@ -374,7 +374,7 @@
 
   function setWeightOptions(opts = {}) {
     if (opts && ["add", "subtract", "replace", "smooth", "blur", "part"].includes(opts.mode)) wpState.mode = opts.mode;
-    if (wpState.mode !== "part") wpClearPartPreview(); // WEIGHTS-POLISH
+    if (wpState.mode !== "part") wpClearPartPreview();
     if (opts && opts.value !== undefined && Number.isFinite(Number(opts.value))) wpState.value = Math.max(0, Math.min(1, Number(opts.value)));
     if (brush.tool === "weights" && brushRing && brushRing.material) brushRing.material.color.setHex(WP_MODE_COLORS[wpState.mode] || 0xef4444);
     return getWeightInfo();
@@ -484,7 +484,7 @@
     d[b] = t;
   }
 
-  // WEIGHTS-POLISH: `maxOut` (optional) gets each bone's strongest weight among the neighbours
+  // `maxOut` (optional) gets each bone's strongest weight among the neighbours
   function wpNeighbourMean(model, c, rings, scratch, out, maxOut = null) {
     out.fill(0);
     if (maxOut) maxOut.fill(0);
@@ -516,7 +516,7 @@
   function wpOpRow(model, c, mode, b, rate, d, tmpA, tmpB) {
     const locked = model.wp.locked;
     if (mode === "smooth") {
-      // WEIGHTS-POLISH: support-preserving. A bone only gains weight on a row that has it already
+      // support-preserving. A bone only gains weight on a row that has it already
       // or that touches a row where it leads (>= WP_SMOOTH_SEED_W): a hard seam still softens by
       // a ring, but repeated dabs no longer creep a bone ring by ring over the body (the agent
       // tools' smoothing does the same)
@@ -635,7 +635,7 @@
     return changed;
   }
 
-  /* ==== WEIGHTS-POLISH: Part on a welded mesh ==== */
+  /* ==== Part on a welded mesh ==== */
   // Generated characters are one welded surface, so a hat / hair / tail is not a loose piece. Then
   // Part takes the same-colored surface under the click inside the brush sphere: from the triangle
   // under the cursor it grows over shared edges while the texture color stays close to the
@@ -821,7 +821,6 @@
     for (const [sel] of wpPartJobs(model, pLocal, radius, wpState.sel)) if (sel) clusters.push(...sel.clusters);
     wpWriteSelection(model, clusters);
   }
-  /* ==== /WEIGHTS-POLISH ==== */
 
   function wpNearestCluster(model, p) {
     let best = -1;
@@ -872,7 +871,7 @@
   }
 
   function wpHover(hit, e) {
-    wpPartPreview(hit); // WEIGHTS-POLISH: what a Part click would take
+    wpPartPreview(hit); // what a Part click would take
     if (typeof LiteViewer.onWeightHover !== "function") return;
     const model = editModel;
     if (brush.tool !== "weights" || !hit || !wpReady(model)) {
@@ -947,7 +946,7 @@
       return null;
     }
     if (mode === "part") {
-      // WEIGHTS-POLISH: a loose piece whole; on a welded body the same-colored surface inside the
+      // a loose piece whole; on a welded body the same-colored surface inside the
       // brush (wpPartSelection, previewed on hover)
       const { pLocal } = hitToGlbSpace(hit);
       const radius = Math.max(0.004, computeWorldBrushRadius(hit.distance));
@@ -1116,7 +1115,7 @@
   function wpPatchShader(shader) {
     shader.uniforms.uWeightHeatmap = weightHeatmapUniform;
     if (!shader.vertexShader.includes("vWHeat")) {
-      // WEIGHTS-POLISH: _wsel = Part hover preview
+      // _wsel = Part hover preview
       shader.vertexShader =
         "attribute float _wheat;\nattribute float _wsel;\nvarying float vWHeat;\nvarying float vWSel;\n" +
         shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvWHeat = _wheat;\nvWSel = _wsel;");
@@ -1136,7 +1135,7 @@
             "  float wLum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));\n" +
             "  vec3 wDim = vec3(wLum) * 0.7 + 0.06;\n" +
             "  gl_FragColor.rgb = mix(wDim, wc, wh > 0.002 ? 0.78 : 0.38);\n" +
-            "  if (vWSel > 0.5) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.91, 0.47, 0.98), 0.62);\n" + // WEIGHTS-POLISH
+            "  if (vWSel > 0.5) gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.91, 0.47, 0.98), 0.62);\n" +
             "}"
         );
     }

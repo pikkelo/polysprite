@@ -25,7 +25,7 @@ gui = ["dep:tauri", "dep:tauri-build", "dep:webview2-com"]
 tauri-build = { version = "2", features = [], optional = true }
 
 [dependencies]
-# BUGBASH-S (r2): custom-protocol = a production build (what `tauri build` turns on). Without it a plain
+# custom-protocol = a production build (what `tauri build` turns on). Without it a plain
 # `cargo build --release` is a Tauri "dev" build, which compiles this folder's absolute path into the exe.
 tauri = { version = "2", features = ["custom-protocol"], optional = true }
 serde = { version = "1", features = ["derive"] }

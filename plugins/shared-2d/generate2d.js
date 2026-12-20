@@ -260,24 +260,9 @@ export function processConcept(ctx, raw, cut, cfg, { manualCutout = false, alrea
   return renderPixelGrid(ctx, raw, cut || null, kernelCfg(cfg), { manualCutout, already1x: already1x === true, kw });
 }
 
-export function withExtraColors(ctx, draw, pal, extra) {
-  const kw = paletteKw(pal);
-  if (!Object.keys(kw).length || !extra) return draw(kw);
-  const base = draw({});
-  const opaque = ctx.kernels.image_info({ image: base }).has_alpha;
-  const more = ctx.kernels.palette_extract({ image: base, colors: Number(extra), opaque_only: opaque }).colors;
-  const out = {};
-  for (const [key, list] of Object.entries(kw)) out[key] = [...list, ...more];
-  return draw(out);
-}
-
 export function stopped(ctx, err) {
   if (err && err.code === "cancelled") return true;
   return ctx.cancelled() === true;
-}
-
-export function blobFile(blob) {
-  return { $blob_file: blob, ext: ".png" };
 }
 
 // Word sliders run to +-2.5; past a strength of about 1.5 a direction stops restyling

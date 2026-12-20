@@ -21,7 +21,6 @@ HOST_ROUTES = frozenset({
     ("GET", "/lite"),
     ("GET", "/favicon.ico"),
     ("GET", "/static/{*path}"),
-    ("GET", "/apps/chargen_lite/static/{*path}"),
     ("GET", "/api/health"),
     ("POST", "/api/setup/pick-folder"),
     ("POST", "/api/setup/models-root"),

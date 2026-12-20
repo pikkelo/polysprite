@@ -1,9 +1,6 @@
 """Paint-and-bake model inputs and persistence against a CPU worker stand-in."""
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
-from http.client import HTTPConnection
 import io
-import json
 from pathlib import Path
 import shutil
 from threading import Event
@@ -132,7 +129,7 @@ def painter(host, _server_registry):
             def prepare(studio):
                 stage_paint_models(studio)
                 if history_plugin:
-                    plugin = Path(__file__).parent / "fixtures/f2-history"
+                    plugin = Path(__file__).parent / "fixtures/probe-history"
                     shutil.copytree(plugin, studio.data_dir / "plugins-dev" / plugin.name)
 
             env = {"POLYSPRITE_GPU_MEMORY_TIER": "8"}
@@ -140,7 +137,7 @@ def painter(host, _server_registry):
                 env["POLYSPRITE_DEV"] = "1"
             studio = host(worker=worker, prepare=prepare, extra_env=env)
             if history_plugin:
-                assert api(studio, "POST", LITE + "/plugins/enable", {"name": "f2-history"})["state"] == "on"
+                assert api(studio, "POST", LITE + "/plugins/enable", {"name": "probe-history"})["state"] == "on"
         files = {MESH: cube_glb()} if mesh else {MESH.with_name("fixture.txt"): b""}
         identity = {"character_name": "Hero", "gender_tag": "1girl", "appearance_tags": "blue cape",
                     "notes": "", "category": "other", "view": "auto"}
@@ -176,13 +173,13 @@ def test_rebake_happy_path_and_unrecorded_when_apply_busy(painter):
     assert_baked(api(studio, "POST", REBAKE, {"bake_cfg": {}}))
     after_rebake = api(studio, "GET", LITE + "/history")
     assert after_rebake["undo_count"] == 1
-    fixture_data = studio.data_dir / "plugin-data/f2-history"
+    fixture_data = studio.data_dir / "plugin-data/probe-history"
     release = fixture_data / "apply-release.txt"
     fixture_data.mkdir(parents=True, exist_ok=True)
     started = fixture_data / "apply-entered.txt"
     with ThreadPoolExecutor(max_workers=1) as executor:
         pending = executor.submit(api, studio, "POST", LITE + "/edits/apply", {
-            "edits": [{"action": "f2_history.hold_apply", "args": {}, "plugin": "f2-history"}],
+            "edits": [{"action": "probe_history.hold_apply", "args": {}, "plugin": "probe-history"}],
         })
         try:
             deadline = monotonic() + 5
@@ -196,7 +193,7 @@ def test_rebake_happy_path_and_unrecorded_when_apply_busy(painter):
             during = api(studio, "GET", job_path + "?wait=2")
         finally:
             release.touch()
-        assert pending.result(timeout=10)["applied"] == [{"action": "f2_history.hold_apply", "result": {"ok": True}}]
+        assert pending.result(timeout=10)["applied"] == [{"action": "probe_history.hold_apply", "result": {"ok": True}}]
     after = wait_job_done(studio, job["id"])
     assert after["status"] == "succeeded", after
     assert_baked(after["result"])
@@ -246,17 +243,6 @@ def test_mvpaint_and_refine_with_palette_send_papify(painter):
     assert variant()["tex_cfg"]["palette_swap"]["origin"] == pico
 
 
-def wait_for_paint_turn(studio, job_path):
-    deadline = monotonic() + 25
-    while monotonic() < deadline:
-        current = api(studio, "GET", job_path)
-        assert current["status"] in {"queued", "running"}, current
-        if current["progress"]["stage"] == "Paint" and any((studio.data_dir / "tmp").glob("gpu-call-*")):
-            return
-        sleep(0.02)
-    pytest.fail("Paint never reached the held worker turn")
-
-
 def wait_job_done(studio, job_id, timeout_s=180):
     deadline = monotonic() + timeout_s
     while True:
@@ -264,43 +250,6 @@ def wait_job_done(studio, job_id, timeout_s=180):
         state = api(studio, "GET", LITE + f"/jobs/{job_id}?wait={remaining}")
         if state["status"] not in {"queued", "running"} or monotonic() >= deadline:
             return state
-
-
-def stop_while_turn_held(studio, worker, args):
-    with closing(HTTPConnection("127.0.0.1", studio.port, timeout=15)) as connection:
-        connection.request("GET", LITE + "/events", headers={"Accept": "text/event-stream"})
-        with connection.getresponse() as stream, ThreadPoolExecutor(max_workers=1) as executor:
-            assert stream.status == 200
-            blocking = executor.submit(api, studio, "POST", LITE + "/unload", {})
-            try:
-                assert worker.unloading.wait(10), "The native unload never took the worker turn"
-                job = api(studio, "POST", LITE + "/jobs?wait=0", {"tool": "texture.paint", "args": args})
-                job_path = LITE + f"/jobs/{job['id']}"
-                wait_for_paint_turn(studio, job_path)
-                assert len(worker.requests(MVPAINT)) == 1
-                assert api(studio, "POST", LITE + "/jobs/stop", {})["stopping"]
-                stopped_while_held = api(studio, "GET", job_path + "?wait=2")
-            finally:
-                worker.release_unload.set()
-            assert blocking.result(timeout=10)["ok"]
-            terminal = api(studio, "GET", job_path + "?wait=15")
-            assert terminal["status"] == "cancelled" and terminal["error"]["code"] == "cancelled", terminal
-
-            marker = api(studio, "POST", LITE + "/jobs?wait=0", {"action": "character.state", "args": {}})
-            aborts = []
-            for line in stream:
-                if line.startswith(b"data:"):
-                    event = json.loads(line.removeprefix(b"data:"))
-                    if event["kind"] == "job":
-                        data = event["data"]
-                        if data["id"] == marker["id"] and data["status"] == "succeeded":
-                            break
-                        if data["id"] == job["id"] and data["status"] in {"succeeded", "failed", "cancelled"}:
-                            aborts.append(data["status"])
-            else:
-                pytest.fail("The event stream closed before the following read finished")
-            assert aborts == ["cancelled"]
-    return stopped_while_held["status"]
 
 
 def test_fast_quality_defaults_paint_res_and_steps(painter):

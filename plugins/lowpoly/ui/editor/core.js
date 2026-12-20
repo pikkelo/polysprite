@@ -57,7 +57,7 @@ const uiState = {
   conceptSize: null,
   lastSeed: null,
 
-  character: { character_name: "", gender_tag: "1other", appearance_tags: "", notes: "" }, // POLISH-A (B1): neutral body type
+  character: { character_name: "", gender_tag: "1other", appearance_tags: "", notes: "" }, // neutral body type
 
   activeOutfit: "default",
   outfits: [],
@@ -204,7 +204,7 @@ async function confirmMeshReplace(action, { dropsShapeEdits = false, rebuildsLp 
   const o = getActiveOutfitObj();
   const cuts = dropsShapeEdits && o && o.knife_cuts > 0 ? o.knife_cuts : 0;
   const texels = dropsShapeEdits && o ? o.paint_layer_texels || 0 : 0;
-  // ==== SAFE-OPS-UI (C2 / H3): everything else the rebuild / new shape drops ====
+  // ==== everything else the rebuild / new shape drops ====
   const loss = dropsShapeEdits || rebuildsLp ? meshReplaceLosses(o, { fresh: dropsShapeEdits }) : { lost: [], notes: [] };
   if (dropsShapeEdits || rebuildsLp) {
     const ext = await outfitWarnings("mesh"); // what plugins keep on this outfit
@@ -212,7 +212,6 @@ async function confirmMeshReplace(action, { dropsShapeEdits = false, rebuildsLp 
     if (ext.stale.length) loss.notes.push(`Out of date after this: ${ext.stale.join(", ")}.`);
   }
   if (!hasEdits && !cuts && !texels && !loss.lost.length) return true;
-  // ==== /SAFE-OPS-UI ====
 
   const lines = [];
   const thing = uiState.kind === "prop" ? "object" : "outfit";
@@ -220,16 +219,15 @@ async function confirmMeshReplace(action, { dropsShapeEdits = false, rebuildsLp 
     const lost = [];
     if (cuts) lost.push(`${cuts} knife cut${cuts === 1 ? "" : "s"}`);
     if (texels) lost.push(`the paint layer (${Number(texels).toLocaleString("en-US")} touched-up texels)`);
-    lost.push(...loss.lost); // SAFE-OPS-UI (H3)
+    lost.push(...loss.lost);
     const list = lost.length > 1 ? `${lost.slice(0, -1).join(", ")} and ${lost[lost.length - 1]}` : lost[0];
     lines.push(`${action} builds a brand-new shape for this ${thing} and discards ${list}.`);
   }
-  // ==== SAFE-OPS-UI (C2): rebuild of the low-poly mesh from the high-poly one ====
+  // ==== rebuild of the low-poly mesh from the high-poly one ====
   if (rebuildsLp && loss.lost.length) {
     lines.push(`${action} rebuilds the low-poly mesh from the high-poly one. Lost: ${loss.lost.join("; ")}.`);
   }
   if (loss.lost.length) lines.push(...loss.notes);
-  // ==== /SAFE-OPS-UI ====
   if (hasEdits) {
     const prefix = cuts || texels ? "You also have" : "You have";
     if (has3dTouchups && !hasTune && !hasPluginEdits) {
@@ -254,7 +252,7 @@ async function confirmMeshReplace(action, { dropsShapeEdits = false, rebuildsLp 
   let choices;
   if (dropsShapeEdits || !hasEdits) {
     // Saving touch-ups first is pointless: the new shape replaces them anyway.
-    // SAFE-OPS-UI (C2): no unsaved edits, only rebuild losses -> plain go / cancel.
+    // no unsaved edits, only rebuild losses -> plain go / cancel.
     choices = [CHOICE_CANCEL, { id: "continue", label: `${action} Anyway`, danger: true, primary: true }];
   } else {
     choices = [
@@ -270,7 +268,7 @@ async function confirmMeshReplace(action, { dropsShapeEdits = false, rebuildsLp 
       : "Unsaved changes";
   const discardOnSwitch = switchingOutfits && await ps.preferences.get("skipSwitchOutfit").catch(() => null) === "1";
   const pick = discardOnSwitch ? "discard" : await askChoice({
-    // SAFE-OPS-UI (C2 / H3): title covers the rebuild losses too
+    // title covers the rebuild losses too
     title: dropsShapeEdits && (cuts || texels || loss.lost.length) ? `Replace this ${thing}'s mesh?` : loss.lost.length ? "Rebuild the mesh?" : unsavedTitle,
     message: lines,
     choices,
@@ -284,7 +282,7 @@ async function confirmMeshReplace(action, { dropsShapeEdits = false, rebuildsLp 
     }
   }
   if (hasEdits && pick !== "save") await discardPendingEdits();
-  if (dropsShapeEdits && o) SAFE_OPS_SCULPTED.delete(o.id); // SAFE-OPS-UI (C2) / DATA-SAFETY: only a new shape drops it
+  if (dropsShapeEdits && o) SAFE_OPS_SCULPTED.delete(o.id); // only a new shape drops it
   return true;
 }
 
@@ -298,7 +296,7 @@ async function outfitWarnings(change, oid = uiState.activeOutfit || "default") {
   }
 }
 
-// ==== SAFE-OPS-UI (C2 / H3): what a low-poly rebuild (`fresh` = false) or a brand-new shape
+// ==== what a low-poly rebuild (`fresh` = false) or a brand-new shape
 // (Generate 3D Mesh / Import GLB, `fresh` = true) drops, from what the UI already knows.
 // Returns { lost: [...phrases], notes: [...sentences] }; only items that apply.
 const SAFE_OPS_SCULPTED = new Set(); // outfit ids with sculpt saved this session (save-edits sent positions)
@@ -308,7 +306,7 @@ function meshReplaceLosses(o, { fresh = false } = {}) {
   if (!o) return { lost, notes };
   const textured = !!(o.has_final_mesh || o.has_baked_mesh);
   const rigged = !!o.has_rigged_mesh;
-  // DATA-SAFETY: saved sculpt is stored as a sculpt layer and carried onto a rebuilt low-poly mesh;
+  // saved sculpt is stored as a sculpt layer and carried onto a rebuilt low-poly mesh;
   // only a brand-new shape (or a sculpt saved before the layer existed) loses it
   const sculptCarried = !!o.sculpt_layer || SAFE_OPS_SCULPTED.has(o.id);
   const sculpted = !!o.sculpted || sculptCarried;
@@ -327,7 +325,6 @@ function meshReplaceLosses(o, { fresh = false } = {}) {
   }
   return { lost, notes };
 }
-// ==== /SAFE-OPS-UI ====
 
 async function confirmDelete({ title, lines = [], label = "Delete" }) {
   const pick = await askChoice({

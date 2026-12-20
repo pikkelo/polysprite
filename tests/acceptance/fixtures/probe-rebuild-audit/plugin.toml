@@ -1,5 +1,5 @@
-name = "f2-history"
-title = "F2 history fixture"
+name = "probe-rebuild-audit"
+title = "Rebuild audit"
 version = "1.0.0"
 api = "1"
 main = "plugin.js"

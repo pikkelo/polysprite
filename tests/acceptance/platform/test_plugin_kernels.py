@@ -134,8 +134,7 @@ def test_glbs_must_hold_their_textures(kernel_probe):
     doc = json.dumps({"asset": {"version": "2.0"}, "images": [{"uri": "outside.png"}]}).encode()
     doc += b" " * (-len(doc) % 4)
     glb = struct.pack("<4sIII4s", b"glTF", 2, 20 + len(doc), len(doc), b"JSON") + doc
-    # The native reader drops external material references instead of loading
-    # them. Whether to refuse such meshes instead is an open owner decision.
+    # The native reader drops external material references without loading them.
     assert run(kernel_probe, "mesh_base_texture", {"mesh": binary(glb)}) == {"blob": None, "body": None}
 
 

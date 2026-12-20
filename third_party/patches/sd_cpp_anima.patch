@@ -618,7 +618,7 @@ index 2bac51b..af556f3 100644
 +                    pipeline.full_subgroups         = d.info.full_subgroups;
 +                }
 +                // Panels of 4 weight-column tiles: on the Steam Deck (1 MB L2, power-bound) this cuts DRAM
-+                // re-reads of the weights; 1 and 2 were slower, all columns (the old order) about 1% slower.
++                // re-reads by reusing cached weights across tiles.
 +                static const uint32_t group = [] {
 +                    const char* v = getenv("SD_VK_I8_GROUP");
 +                    return v ? uint32_t(atoi(v)) : 4u;

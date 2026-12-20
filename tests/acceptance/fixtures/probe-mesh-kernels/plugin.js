@@ -23,7 +23,7 @@ function meshPositions(ctx, mesh) {
 }
 
 export default definePlugin({ actions: {
-  "f2_mesh_kernels.outline_hull": {
+  "probe_mesh_kernels.outline_hull": {
     title: "Build an inverted hull",
     http: "POST /outline-hull",
     effect: "read",
@@ -36,7 +36,7 @@ export default definePlugin({ actions: {
       return { mesh: bytesToBase64(ctx.blobs.read(result.blob)) };
     },
   },
-  "f2_mesh_kernels.read_glb": {
+  "probe_mesh_kernels.read_glb": {
     title: "Inspect the material and atlas",
     http: "POST /read-glb",
     effect: "read",
@@ -48,7 +48,7 @@ export default definePlugin({ actions: {
       return { cutout, atlas: result?.blob ? bytesToBase64(ctx.blobs.read(result.blob)) : null };
     },
   },
-  "f2_mesh_kernels.texture_post": {
+  "probe_mesh_kernels.texture_post": {
     title: "Process a raw atlas through the variant texture action",
     http: "POST /texture-post",
     effect: "read",
@@ -61,7 +61,7 @@ export default definePlugin({ actions: {
       return { image: bytesToBase64(ctx.blobs.read(result)) };
     },
   },
-    "f2_mesh_kernels.patch_atlas": {
+    "probe_mesh_kernels.patch_atlas": {
       title: "Replace a GLB atlas while retaining its source mask",
       http: "POST /patch-atlas",
       effect: "read",
@@ -76,7 +76,7 @@ export default definePlugin({ actions: {
         return { mesh: bytesToBase64(ctx.blobs.read(patched)) };
       },
     },
-  "f2_mesh_kernels.atlas_is_nonmetallic": {
+  "probe_mesh_kernels.atlas_is_nonmetallic": {
     title: "Check whether the material rewrite would alter the textured mesh",
     http: "POST /atlas-is-nonmetallic",
     effect: "read",
@@ -86,7 +86,7 @@ export default definePlugin({ actions: {
       return { unchanged: nonmetallicAtlas(bytes) === bytes };
     },
   },
-  "f2_mesh_kernels.read_rig": {
+  "probe_mesh_kernels.read_rig": {
     title: "Inspect the learned skin and bones",
     http: "POST /read-rig",
     effect: "read",
@@ -95,7 +95,7 @@ export default definePlugin({ actions: {
       return ctx.kernels.mesh_rig_read({ mesh: ctx.blobs.create(readMesh(mesh)), weights: true });
     },
   },
-  "f2_mesh_kernels.rig_prepare": {
+  "probe_mesh_kernels.rig_prepare": {
     title: "Prepare the original mesh for binding",
     http: "POST /rig-prepare",
     effect: "read",
@@ -105,7 +105,7 @@ export default definePlugin({ actions: {
       return { mesh: bytesToBase64(ctx.blobs.read(blob)) };
     },
   },
-  "f2_mesh_kernels.rig_transfer": {
+  "probe_mesh_kernels.rig_transfer": {
     title: "Transfer weights from the supplied skeleton",
     http: "POST /rig-transfer",
     effect: "read",
@@ -119,7 +119,7 @@ export default definePlugin({ actions: {
       return { mesh: bytesToBase64(ctx.blobs.read(blob)) };
     },
   },
-  "f2_mesh_kernels.rig_assemble": {
+  "probe_mesh_kernels.rig_assemble": {
     title: "Assemble the CPU rig with exact inputs",
     http: "POST /rig-assemble",
     effect: "read",
@@ -138,7 +138,7 @@ export default definePlugin({ actions: {
       return { mesh: bytesToBase64(ctx.blobs.read(result.blob)), info: result.info, wiggle: wiggle.info };
     },
   },
-  "f2_mesh_kernels.rig_scaffold": {
+  "probe_mesh_kernels.rig_scaffold": {
     title: "Validate the joint override shape",
     http: "POST /rig-scaffold",
     effect: "read",
@@ -151,7 +151,7 @@ export default definePlugin({ actions: {
       return { joint_positions: result.joint_positions, changed: result.changed };
     },
   },
-  "f2_mesh_kernels.rig_retarget": {
+  "probe_mesh_kernels.rig_retarget": {
     title: "Retarget the original clip and read its metadata",
     http: "POST /rig-retarget",
     effect: "read",
@@ -164,7 +164,7 @@ export default definePlugin({ actions: {
       return { meta, clips: clips.map(({ blob, ...clip }) => ({ ...clip, npz: bytesToBase64(ctx.blobs.read(blob)) })) };
     },
   },
-  "f2_mesh_kernels.weight_probe": {
+  "probe_mesh_kernels.weight_probe": {
     title: "Observe assigned weights and their persisted fixes",
     http: "POST /weight-probe",
     effect: "read",
@@ -194,7 +194,7 @@ export default definePlugin({ actions: {
         again: { mesh: encode(again.blob), info: again.info }, unedited: encode(unedited.blob), moved: encode(moved) };
     },
   },
-  "f2_mesh_kernels.weight_commit": {
+  "probe_mesh_kernels.weight_commit": {
     title: "Validate the original weight-row saves",
     http: "POST /weight-commit",
     effect: "read",
@@ -213,7 +213,7 @@ export default definePlugin({ actions: {
       return { report };
     },
   },
-  "f2_mesh_kernels.parts_probe": {
+  "probe_mesh_kernels.parts_probe": {
     title: "Observe native parts detection and baking",
     http: "POST /parts-probe",
     effect: "read",
@@ -237,7 +237,7 @@ export default definePlugin({ actions: {
         skinned: { mesh: encode(skinned.blob), info: skinned.info }, nodes: { mesh: encode(nodes.blob), info: nodes.info } };
     },
   },
-  "f2_mesh_kernels.icon_probe": {
+  "probe_mesh_kernels.icon_probe": {
     title: "Observe CPU icon pixels and part coverage",
     http: "POST /icon-probe",
     effect: "read",
@@ -259,7 +259,7 @@ export default definePlugin({ actions: {
       }) };
     },
   },
-  "f2_mesh_kernels.parts_edits": {
+  "probe_mesh_kernels.parts_edits": {
     title: "Observe native parts update, merge and split",
     http: "POST /parts-edits",
     effect: "read",
@@ -291,7 +291,7 @@ export default definePlugin({ actions: {
         choices: partsChoices };
     },
   },
-  "f2_mesh_kernels.read_skin": {
+  "probe_mesh_kernels.read_skin": {
     title: "Read the weight editor's skin",
     http: "POST /read-skin",
     effect: "read",
@@ -304,7 +304,7 @@ export default definePlugin({ actions: {
       return { ...skin, positions: meshPositions(ctx, input) };
     },
   },
-  "f2_mesh_kernels.positions": {
+  "probe_mesh_kernels.positions": {
     title: "Read the mesh's vertex positions",
     http: "POST /positions",
     effect: "read",
@@ -313,7 +313,7 @@ export default definePlugin({ actions: {
       return { positions: meshPositions(ctx, ctx.blobs.create(readMesh(mesh))) };
     },
   },
-  "f2_mesh_kernels.align": {
+  "probe_mesh_kernels.align": {
     title: "Inspect the expected alignment matrix",
     http: "POST /align",
     effect: "read",
@@ -326,7 +326,7 @@ export default definePlugin({ actions: {
         : ctx.kernels.mesh_align_canonical({ mesh: input, target_height });
     },
   },
-  "f2_mesh_kernels.align_prop": {
+  "probe_mesh_kernels.align_prop": {
     title: "Read the canonical Prop alignment matrix",
     http: "POST /align-prop",
     effect: "read",
@@ -339,7 +339,7 @@ export default definePlugin({ actions: {
       return ctx.kernels.mesh_align_object({ mesh: ctx.blobs.create(readMesh(mesh)), ...options });
     },
   },
-  "f2_mesh_kernels.transform": {
+  "probe_mesh_kernels.transform": {
     title: "Transform the mesh with a matrix",
     http: "POST /transform",
     effect: "read",
@@ -351,7 +351,7 @@ export default definePlugin({ actions: {
       return { mesh: bytesToBase64(ctx.blobs.read(result.blob)) };
     },
   },
-  "f2_mesh_kernels.clean": {
+  "probe_mesh_kernels.clean": {
     title: "Clean the high-poly mesh",
     http: "POST /clean",
     effect: "read",
@@ -362,7 +362,7 @@ export default definePlugin({ actions: {
         mesh: bytesToBase64(ctx.blobs.read(result.blob)) };
     },
   },
-  "f2_mesh_kernels.carry_wiggle": {
+  "probe_mesh_kernels.carry_wiggle": {
     title: "Carry nearest vertex wiggle weights",
     http: "POST /carry-wiggle",
     effect: "read",
@@ -376,7 +376,7 @@ export default definePlugin({ actions: {
       return { mesh: bytesToBase64(ctx.blobs.read(blob)) };
     },
   },
-  "f2_mesh_kernels.knife_finish": {
+  "probe_mesh_kernels.knife_finish": {
     title: "Read which applied cuts separated the mesh",
     http: "POST /knife-finish",
     effect: "read",
@@ -389,7 +389,7 @@ export default definePlugin({ actions: {
       return finishKnifeCut(ctx, read(mesh), cuts.filter(cut => cut.enabled));
     },
   },
-  "f2_mesh_kernels.suggest_cuts": {
+  "probe_mesh_kernels.suggest_cuts": {
     title: "Suggest cuts for the mesh",
     http: "POST /suggest-cuts",
     effect: "read",
@@ -401,7 +401,7 @@ export default definePlugin({ actions: {
         band_frac: 0.02, tiny_frac: 0.04 });
     },
   },
-  "f2_mesh_kernels.carry_removed": {
+  "probe_mesh_kernels.carry_removed": {
     title: "Carry the removed geometry through a rebuild",
     http: "POST /carry-removed",
     effect: "read",
@@ -413,7 +413,7 @@ export default definePlugin({ actions: {
       return { mesh: bytesToBase64(ctx.blobs.read(result.blob)), dropped: result.dropped };
     },
   },
-  "f2_mesh_kernels.carry_sculpt": {
+  "probe_mesh_kernels.carry_sculpt": {
     title: "Carry the sculpt through a rebuild",
     http: "POST /carry-sculpt",
     effect: "read",
@@ -425,7 +425,7 @@ export default definePlugin({ actions: {
       return { positions: meshPositions(ctx, result.mesh_blob), applied: result.applied };
     },
   },
-  "f2_mesh_kernels.knife": {
+  "probe_mesh_kernels.knife": {
     title: "Inspect the cut source, transform and worker payload",
     http: "POST /knife",
     effect: "read",
@@ -443,7 +443,7 @@ export default definePlugin({ actions: {
       return { ...next, matrix: plan.matrix, cuts_raw: plan.cuts_raw };
     },
   },
-  "f2_mesh_kernels.cameras": {
+  "probe_mesh_kernels.cameras": {
     title: "Read camera choices and their ViewKit indices",
     http: "POST /cameras",
     effect: "read",
@@ -456,7 +456,7 @@ export default definePlugin({ actions: {
       return { ...active, ...info };
     },
   },
-  "f2_mesh_kernels.layouts": {
+  "probe_mesh_kernels.layouts": {
     title: "Render the paint layouts and guard side views",
     http: "POST /layouts",
     effect: "read",
@@ -473,7 +473,7 @@ export default definePlugin({ actions: {
         frame: layouts.frame, camera_info: layouts.camera_info, ...(guarded && { guarded: encode(guarded) }) };
     },
   },
-  "f2_mesh_kernels.bake_views": {
+  "probe_mesh_kernels.bake_views": {
     title: "Bake the painted views",
     http: "POST /bake-views",
     effect: "read",
@@ -493,7 +493,7 @@ export default definePlugin({ actions: {
         view_palette: result.view_palette };
     },
   },
-  "f2_mesh_kernels.relayout": {
+  "probe_mesh_kernels.relayout": {
     title: "Apply texture density and remap the old bake",
     http: "POST /relayout",
     effect: "read",
@@ -516,7 +516,7 @@ export default definePlugin({ actions: {
       return result;
     },
   },
-  "f2_mesh_kernels.density_mesh": {
+  "probe_mesh_kernels.density_mesh": {
     title: "Build the mesh fixture for density",
     http: "POST /density-mesh",
     effect: "read",
@@ -533,7 +533,7 @@ export default definePlugin({ actions: {
       return { mesh: encode(base), textured: textured ? encode(textured) : null };
     },
   },
-  "f2_mesh_kernels.surface_matches": {
+  "probe_mesh_kernels.surface_matches": {
     title: "Compare mesh triangle surfaces",
     http: "POST /surface-matches",
     effect: "read",
@@ -545,7 +545,7 @@ export default definePlugin({ actions: {
         target: ctx.blobs.create(readMesh(target)), fraction });
     },
   },
-  "f2_mesh_kernels.read_bake_seen": {
+  "probe_mesh_kernels.read_bake_seen": {
     title: "Read the stored bake coverage mask",
     http: "POST /read-bake-seen",
     effect: "read",
@@ -555,7 +555,7 @@ export default definePlugin({ actions: {
       return { ...result, mask: result.mask ? bytesToBase64(ctx.blobs.read(result.mask)) : null };
     },
   },
-  "f2_mesh_kernels.build_character_mesh": {
+  "probe_mesh_kernels.build_character_mesh": {
     title: "Build the character low-poly mesh by hand",
     http: "POST /build-character-mesh",
     effect: "read",
@@ -569,7 +569,7 @@ export default definePlugin({ actions: {
       return { mesh: bytesToBase64(ctx.blobs.read(result.blob)) };
     },
   },
-  "f2_mesh_kernels.seed_wiggle": {
+  "probe_mesh_kernels.seed_wiggle": {
     title: "Put the fixture's original wiggle values on a GLB",
     http: "POST /seed-wiggle",
     effect: "read",

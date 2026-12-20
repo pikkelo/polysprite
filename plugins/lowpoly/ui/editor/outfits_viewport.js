@@ -224,7 +224,7 @@ function renderOutfitSelectors() {
         use.setAttribute("href", "#ps-icon-trash");
         svg.appendChild(use);
         delBtn.appendChild(svg);
-        delBtn.dataset.lockBusy = ""; // BUGBASH-F6
+        delBtn.dataset.lockBusy = "";
         delBtn.disabled = !!uiState.busy;
         delBtn.onclick = (e) => {
           e.stopPropagation();
@@ -540,7 +540,7 @@ async function saveActiveOutfitMeta(silent = true) {
 
 async function selectOutfit(outfitId) {
   if (!outfitId || outfitId === uiState.activeOutfit || _selectingOutfitId === outfitId) return;
-  // BUGBASH-F2/F6: outfit cards are divs (data-lock-busy can't disable them): no switching mid-job / mid-load
+  // outfit cards are divs (data-lock-busy can't disable them): no switching mid-job / mid-load
   if (uiState.busy) {
     toast("A job is running: switch outfits when it finishes.");
     renderOutfitSelectors();
@@ -1104,7 +1104,7 @@ function updateDownloadLink(el, enabled, url) {
 async function loadMeshIntoViewer(url, preserveCamera = false) {
   try {
     const info = await LiteViewer.loadGLB(url, preserveCamera);
-    if (info && info.superseded) return false; // BUGBASH-F2: a newer load owns the viewer and its controls
+    if (info && info.superseded) return false; // a newer load owns the viewer and its controls
     updateViewerRigControls(info || {});
     if (info) {
       $("touchup-bar").hidden = false;
@@ -1233,7 +1233,7 @@ async function syncViewportAndMeshUI(st, forceReload, current) {
       if (uiState.loadedOutfitId !== activeOutfitId) resetMirrorCenter();
       uiState.loadedMeshUrl = url;
       uiState.loadedOutfitId = activeOutfitId;
-      // BUGBASH-F2: superseded by a newer load: leave the viewer UI to it (this snapshot is stale)
+      // superseded by a newer load: leave the viewer UI to it (this snapshot is stale)
       if ((await loadMeshIntoViewer(url, preserveCamera)) === false) return false;
     }
     $("touchup-bar").hidden = false;
@@ -1334,7 +1334,7 @@ function updateViewerRigControls(info) {
   syncAnimTransport();
 }
 
-/* ==== UX-B: animation transport (play/pause, scrub, frame step, speed, loop) ==== */
+/* ==== animation transport (play/pause, scrub, frame step, speed, loop) ==== */
 const ANIM_FPS = 30;
 // ANIM-PAUSE: tools that pause the clip (the others show the bind pose); mirrors viewer.js PAUSE_TOOLS
 const ANIM_PAUSE_TOOLS = new Set(["paint", "erase", "transparent", "bucket", "eyedropper", "detail", "wiggle", "weights"]); // WEIGHT-PAINT: weights too
@@ -1606,7 +1606,7 @@ function initAnimTransport() {
     while (el && el.shadowRoot && el.shadowRoot.activeElement) el = el.shadowRoot.activeElement;
     const tag = el ? el.tagName : "";
     if (tag === "TEXTAREA" || tag === "SELECT" || (tag === "INPUT" && el.type !== "range" && el.type !== "checkbox") || (el && el.isContentEditable)) return;
-    if (document.querySelector(".models-modal-overlay:not([hidden])")) return; // BUGBASH-F8: any open dialog
+    if (document.querySelector(".models-modal-overlay:not([hidden])")) return; // any open dialog
     if (e.code === "Space") {
       e.preventDefault();
       if (tag === "BUTTON") el.blur();

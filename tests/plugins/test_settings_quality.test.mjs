@@ -3,8 +3,7 @@ import test from "node:test";
 import { QUALITY_PRESETS as generation } from "../../plugins/shared-2d/presets.js";
 import { QUALITY_PRESETS as meshAndTexture } from "../../plugins/lowpoly/lib/common.js";
 
-// CONTRACTS §2 places each preset in its owning domain module. Values: the quality presets.
-test("test_quality_presets_match_main_by_owning_domain", () => {
+test("quality presets match the expected generation, mesh and texture settings", () => {
   const expected = {
     standard: {
       concept: { steps: 8, remove_bg: true },

@@ -23,7 +23,7 @@ pub struct InferClient {
     vram: Arc<MemoryPolicy>,
     inner: Mutex<WorkerSlot>,
     /// One caller at a time finds or starts the worker, so two first GPU requests can't start two
-    /// workers, and nobody is handed a worker that isn't answering yet (RB-33).
+    /// workers, and nobody is handed a worker that isn't answering yet.
     starting: tokio::sync::Mutex<()>,
 }
 

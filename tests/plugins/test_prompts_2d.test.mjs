@@ -12,7 +12,7 @@ const P = await import("../../plugins/shared-2d/prompts.js");
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cases = JSON.parse(fs.readFileSync(path.join(here, "fixtures", "prompts_main_cases.json"), "utf8"));
 
-test("prompts.js gives main's answers", () => {
+test("prompts match the pinned generation cases", () => {
   cases.forEach((c, i) => {
     const [prompt, loras, rgba, extra, sx, sy, ot, lp, pt, at, ch, kind] = c.args;
     const got = {

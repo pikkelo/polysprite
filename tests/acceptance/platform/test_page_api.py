@@ -1,4 +1,4 @@
-"""The pinned LOD test area transported as an API 1 developer plugin."""
+"""LOD actions and page access through Plugin API 1."""
 
 import json
 from pathlib import Path

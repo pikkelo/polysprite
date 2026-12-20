@@ -682,7 +682,7 @@ pub fn count_figures(img: &DynamicImage) -> Value {
 }
 
 /// `count_figures` on a borrowed `w x h` RGBA buffer (row-major, 4 bytes a pixel), so callers that
-/// already hold the pixels (a NumPy array) need no copy.
+/// already hold the RGBA bytes need no copy.
 pub fn count_figures_rgba(raw: &[u8], w: usize, h: usize) -> Value {
     let Some((fg, fw, fh)) = foreground_mask_rgba(raw, w, h) else {
         return json!({

@@ -21,8 +21,9 @@ The suites:
    covers the kernel (plugin host, ctx, lifecycle, agent tools, jobs, frames); the other files cover the character
    workflows (concept, mesh, texture, rig, export, palettes, props ...). A known gap is a strict
    `xfail` with a reason. `cargo xtask test` runs it after the HTTP suites.
-5. **HTTP contract suites** (`tests/parity/test_*.py`): `scripts/run_http_tests.py` enumerates them on up to four
-   workers, each suite driving its own isolated `polysprite.exe --studio-server`; generation suites substitute
+5. **HTTP contract suites** (`tests/parity/test_*.py`): `scripts/run_http_tests.py` defaults to half the CPU count
+   rounded down, clamped to 4–8 workers and capped at the suite count. Override with `-j N`.
+   Each suite drives its own isolated `polysprite.exe --studio-server`. Generation suites substitute
    `stand_in_worker.py` for inference. `test_golden_replay.py` records a synthetic character run and replays it.
 6. **Browser E2E** (`tests/e2e/`): Microsoft Edge through Playwright against a sandbox server per worker; added by
    `--e2e`. `gpu_golden_path.py` is the one GPU run (below) and is never part of `cargo xtask e2e`.
@@ -41,8 +42,8 @@ Run from the repository root:
 | `<test python> -m pytest tests\kernel\test_contract_guards.py -v` | Plugin `ps.*` and extension-point guards |
 | `<test python> -m pytest tests\dev -q` | Dev security gates: pre-commit scan, hashed locks |
 | `node --import ./tests/plugins/library_paths.mjs --test tests\plugins\*.test.mjs` | Shipped JS plugin tests |
-| `POLYSPRITE_RUST_EXE=<exe> <test python> -m pytest tests\acceptance -p no:cacheprovider -q` | The acceptance suite on a real host (add `-k NAME` for one file or test; `POLYSPRITE_TEST_PORT_RANGE=start-end` to run beside another test run) |
-| `<test python> scripts\run_http_tests.py` | Every CPU HTTP contract suite on up to four isolated workers |
+| `POLYSPRITE_RUST_EXE=<exe> <test python> -m pytest tests/acceptance -p no:cacheprovider -q` | The acceptance suite on a real host (add `-k NAME` for one file or test; `POLYSPRITE_TEST_PORT_RANGE=start-end` to run beside another test run) |
+| `<test python> scripts/run_http_tests.py` | Every CPU HTTP contract suite with CPU-based concurrency (set `-j N` to override) |
 | `cargo xtask test --rust-only` | All Rust library and integration tests through the locked cache; no installed host needed |
 | `cargo xtask test --app` | Boundary check, kernel guards, dev security gates and JS plugin tests only (no exe, no Rust) |
 | `cargo xtask test` | Boundary check, kernel guards, dev security gates, JS plugin tests, change-aware Rust tests, then the HTTP parity and acceptance suites |
@@ -51,8 +52,11 @@ Run from the repository root:
 | `cargo xtask affected --list` | Explain the tests affected by branch and local changes, without running them |
 | `cargo xtask affected` | Run the tests for what the branch changed, and name the changes they don't cover |
 | `cargo xtask build` | Builds this checkout's app and publishes it to `.work\host\<fingerprint>\` for every worktree |
-| `cargo xtask e2e` | The E2E smoke suite on up to four isolated workers |
+| `cargo xtask e2e` | The E2E smoke suite defaults to up to three workers, one in headed mode (override with `-j N`) |
 | `.work\venv\tests\Scripts\python.exe tests\e2e\probes\boot_screen.py` | Startup-page UI contract and 1366×768 screenshots with a stubbed shell bridge; no server or GPU |
+
+In PowerShell, set `$env:POLYSPRITE_RUST_EXE = "<exe>"` before running
+`& "<test python>" -m pytest tests/acceptance -p no:cacheprovider -q`.
 
 ## Running subsets
 

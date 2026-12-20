@@ -147,42 +147,6 @@ export function renderViews(ctx, glb, views, { size = 320, shading = "texture", 
   return { tiles, clip, clips, textured, faces };
 }
 
-/** A small contact sheet of a variant's mesh for a step's answer ([] on any problem). */
-export async function quickSheet(ctx, files, vid, kinds, views, shading, clip, name) {
-  const meshes = variantMeshes(files, vid);
-  const kind = kinds.find((k) => k in meshes);
-  if (kind === undefined) return [];
-  let glb;
-  let tiles;
-  let r;
-  try {
-    glb = { blob: await ctx.library.readAssetBlob(files.path, meshes[kind]) };
-    r = renderViews(ctx, glb, views, { size: 200, shading, wireframe: false, clip: null, clipFrac: 0.5, supersample: 2 });
-  } catch (e) {
-    if (e instanceof ActionError && e.code === "cancelled") throw e;
-    return [];
-  }
-  tiles = r.tiles.map((t) => ({ label: `${kind}: ${t.label}`, blob: t.blob }));
-  if (clip && r.clips && r.clips.length) {
-    const picked = r.clips.includes(clip) ? clip : r.clips[0];
-    try {
-      const cr = renderViews(ctx, glb, ["three_quarter"], { size: 200, shading, wireframe: false, clip: picked, clipFrac: 0.5, supersample: 2 });
-      tiles = tiles.concat(cr.tiles);
-    } catch (e) {
-      if (e instanceof ActionError && e.code === "cancelled") throw e;
-    }
-  }
-  if (!tiles.length) return [];
-  const label = `contact sheet: ${tiles.map((t) => t.label).join(", ")}`;
-  try {
-    const sheet = contactSheet(ctx, tiles, "", tiles.length);
-    return [imageEntry(ctx, `${name}.png`, sheet.blob, label, sheet.width, sheet.height)];
-  } catch (e) {
-    if (e instanceof ActionError && e.code === "cancelled") throw e;
-    return [];
-  }
-}
-
 /** The character's name for the sheet title. */
 function characterName(data) {
   const ident = data.character && typeof data.character === "object" ? data.character : {};

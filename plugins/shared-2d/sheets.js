@@ -43,25 +43,6 @@ function median(hist, count) {
   return 0;
 }
 
-export function hasLightBorder(ctx, image, minLuma) {
-  const { width: w, height: h, data } = decodeRgba(ctx, image);
-  const b = Math.min(Math.max(Math.floor(Math.min(w, h) / 64), 2), w, h);
-  const hist = new Uint32Array(256);
-  let count = 0;
-  function add(x, y) {
-    const i = (w * y + x) * 4;
-    hist[Math.floor((2126 * data[i] + 7152 * data[i + 1] + 722 * data[i + 2]) / 10000)]++;
-    count++;
-  }
-  for (let y = 0; y < b; y++) {
-    for (let x = 0; x < w; x++) { add(x, y); add(x, h - b + y); }
-  }
-  for (let x = 0; x < b; x++) {
-    for (let y = 0; y < h; y++) { add(x, y); add(w - b + x, y); }
-  }
-  return median(hist, count) >= F(minLuma);
-}
-
 function silhouette({ width, height, data }, prop) {
   let x0 = width, y0 = height, x1 = -1, y1 = -1, count = 0;
   const all = new Uint32Array(width);

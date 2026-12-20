@@ -8,7 +8,6 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from regressions import ExpectedRegression
 from test_kernels_image import kernels, png  # noqa: F401 - pytest fixture
 from test_kernels_mesh import KERNEL, glb
 from test_projects_manage import api
@@ -17,16 +16,6 @@ FIX = Path(__file__).resolve().parents[1] / "fixtures/kernels_texture"
 WANT = json.loads((FIX / "expected.json").read_text(encoding="utf-8"))
 SIX = [[0, 0], [0, 90], [0, 180], [0, 270], [90, 0], [-90, 180]]
 SIX_WEIGHTS = [1.0, 0.20, 0.70, 0.20, 0.08, 0.08]
-MAIN_GLBS = {
-    "bake": (14804, "44934759fe43071949a4c502759d3c0497d58a95c83a43eb7149dca5dbefb629"),
-    "bake_prop": (14800, "baf2c69d01072df69653689e65a55c8bd8c2f425f5213eb7f96cf78e8e5573d9"),
-    "bake_palette": (14720, "aebc75ae40778952a7920396d47495585c3bfa568472a759df084f6a94cebaeb"),
-}
-MAIN_DENSITY_GLBS = {
-    "density.axis.lp": (16880, "675aff219e1575c02edc55084f9cd7a3f5c6681433fbdd951cf141cd36e23853"),
-    "density.xatlas.lp": (16880, "675aff219e1575c02edc55084f9cd7a3f5c6681433fbdd951cf141cd36e23853"),
-    "density.raw": (17572, "8798bf87400dc0c6e75f3d361e863cb570abdd4ecad178579b0d5eeb25c1372b"),
-}
 
 
 def pixels(encoded):
@@ -35,18 +24,6 @@ def pixels(encoded):
 
 def same(key, image):
     assert {"shape": list(image.shape), "sha256": hashlib.sha256(image.tobytes()).hexdigest()} == WANT[key], key
-
-
-def fingerprint(encoded):
-    payload = base64.b64decode(encoded, validate=True)
-    return len(payload), hashlib.sha256(payload).hexdigest()
-
-
-def assert_main_glbs(actual, main):
-    native = {name: (WANT[name]["shape"][0], WANT[name]["sha256"]) for name in main}
-    if actual == native and actual != main:
-        raise ExpectedRegression("Native exported GLBs differ from the pinned Main hashes")
-    assert actual == main
 
 
 def test_cameras(mesh_kernel_host):

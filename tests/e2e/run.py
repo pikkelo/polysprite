@@ -435,7 +435,6 @@ def main(argv=None):
     ap.add_argument("--headed", action="store_true")
     ap.add_argument("--gpu-draw", action="store_true")
     ap.add_argument("--keep", action="store_true")
-    ap.add_argument("--rust", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--rust-exe", default=None, help="explicit path to polysprite.exe")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--failfast", action="store_true")

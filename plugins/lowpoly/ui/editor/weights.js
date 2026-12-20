@@ -22,7 +22,7 @@ function weightInfo() {
 function weightsHint() {
   const info = weightInfo();
   if (!info.ready) return "Run Auto-Rig first";
-  // WEIGHTS-POLISH: welded bodies: the highlighted same-colored piece inside the brush
+  // welded bodies: the highlighted same-colored piece inside the brush
   if (info.mode === "part") return "Click a piece · [ ] reach · Alt+click picks a bone";
   return "Alt+click picks a bone · Ctrl = Sub · Shift = Smooth";
 }
@@ -183,7 +183,7 @@ function showWeightCursor(h) {
 }
 
 async function weightFixAction(path, busyLabel, done) {
-  if (uiState.busy) return; // BUGBASH-F5
+  if (uiState.busy) return;
   if (getActiveOutfitObj()?.weight_fixes?.status === "stale") {
     const resolution = path === "rig.weights.clear" ? "discard" : "reapply";
     const key = "weight-fix-resolution";

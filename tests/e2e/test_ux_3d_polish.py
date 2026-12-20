@@ -131,7 +131,7 @@ class PropPillsAndPartsNaming(E2ETest):
         base_labels = self.editor_js("[...document.querySelectorAll('#outfit-deck-grid .outfit-card.active .outfit-dot')].map((el) => el.textContent.trim())")
         self.assertEqual(base_labels, ["✓ Mesh", "✓ Texture", "Parts"])
 
-        # RB-27 texture_warning (runtime session field on /state): Texture pill turns .warn (Texture)
+        # texture_warning (runtime session field on /state): Texture pill turns .warn (Texture)
         pills = self.editor_js("""async () => {
           const st = await editorState();
           st.variants[0].texture_warning = 'Touch-ups could not be re-projected cleanly.';

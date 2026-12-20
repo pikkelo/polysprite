@@ -24,7 +24,7 @@ struct RuntimeFixture {
 impl RuntimeFixture {
     async fn start(case: &str, extra: Option<&str>) -> Self {
         let sandbox =
-            std::env::temp_dir().join(format!("f2b-registry-{}-{case}", std::process::id()));
+            std::env::temp_dir().join(format!("ps-registry-{}-{case}", std::process::id()));
         let mut settings = KernelRuntimeConfig::from_root(sandbox.clone());
         // Read when the test runs: test binaries are shared between checkouts, so a compile-time path
         // can name another checkout, or one that no longer exists.

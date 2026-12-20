@@ -13,7 +13,7 @@ from test_mesh_save_edits import SAVE_EDITS, b64
 from test_outline_export import parse, read_accessor
 from test_projects_manage import MESH, api, open_path, stage_project
 
-KERNEL = "/api/plugins/f2-mesh-kernels"
+KERNEL = "/api/plugins/probe-mesh-kernels"
 BOX_FACES = np.array([[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4],
                       [3, 7, 6], [3, 6, 2], [0, 4, 7], [0, 7, 3], [1, 2, 6], [1, 6, 5]], np.uint32)
 CUT = {"eye": [0.5, 1.0, 1.5], "r0": [-0.2, 0.0, -1.0], "r1": [0.2, 0.0, -1.0], "dmin": 1.0,

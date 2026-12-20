@@ -11,13 +11,13 @@ import pytest
 from regressions import ExpectedRegression
 from test_projects_manage import LITE, api, open_path, stage_project
 
-ENDPOINT = "/api/plugins/f2-image-kernels"
+ENDPOINT = "/api/plugins/probe-image-kernels"
 
 
 @pytest.fixture
 def kernels(host):
     tests = Path(__file__).resolve().parents[1]
-    fixture = tests / "acceptance/fixtures/f2-image-kernels"
+    fixture = tests / "acceptance/fixtures/probe-image-kernels"
     built_in = tests.parent / "plugins/lowpoly/lib"
 
     def prepare(studio):

@@ -387,7 +387,7 @@ pub(crate) fn read_glb_with_wiggle(data: &[u8], mut wiggle: Option<&mut Vec<[f32
                 [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
             };
             for prim in prims {
-                // 0-3 are points and lines: no surface, so not part of the mesh (RB-37)
+                // 0-3 are points and lines: no surface, so not part of the mesh
                 let mode = prim["mode"].as_u64().unwrap_or(4);
                 if mode > 6 || mode < 4 {
                     continue;
@@ -797,7 +797,7 @@ mod tests {
         assert_eq!(parsed.uvs.len(), 3);
         assert_eq!(parsed.texture_png.as_deref(), Some(png.as_slice()));
         assert!(parsed.alpha_cutout);
-        // cutouts cull back faces, as CONTENTS.txt tells the user (RB-22)
+        // cutouts cull back faces, as CONTENTS.txt tells the user
         let gltf = super::super::glb_patch::GlbDoc::json_from_bytes(&bytes).unwrap();
         assert_eq!(gltf["materials"][0]["doubleSided"], false);
         assert_eq!(gltf["materials"][0]["alphaMode"], "MASK");
@@ -805,7 +805,6 @@ mod tests {
 
     #[test]
     fn strips_fans_and_lines_are_read_as_what_they_are() {
-        // RB-37
         assert_eq!(triangle_list(5, &[0, 1, 2, 3]), vec![[0, 1, 2], [2, 1, 3]]);
         assert_eq!(triangle_list(6, &[0, 1, 2, 3]), vec![[0, 1, 2], [0, 2, 3]]);
         assert_eq!(triangle_list(4, &[0, 1, 2, 3]), vec![[0, 1, 2]]);

@@ -1,17 +1,15 @@
 """Concept generation checks, with a loopback inference stand-in."""
 import base64
 import io
-import json
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 import pytest
 
-from stand_in_worker import WORKER_ENDPOINTS
 from test_concept_generate import DiagnosticWorker, MODELS
 from test_kernels_image import kernels
-from test_projects_manage import CONCEPT, LITE, api, open_path, stage_project
+from test_projects_manage import CONCEPT, LITE, api
 
 GENERATE = CONCEPT + "/concept/generate"
 PIXEL_LORA = "loras/pixel_art.safetensors"
@@ -34,7 +32,7 @@ def figure_rgba(size=64):
 
 @pytest.fixture
 def generation(_server_registry):
-    def start(*, missing=(), extra=(), kind="character", use_main_fixture=False):
+    def start(*, missing=(), extra=(), kind="character"):
         studio, worker = _server_registry.acquire(
             "generation",
             kind=None,
@@ -45,19 +43,7 @@ def generation(_server_registry):
                 model = studio.models_dir / rel
                 model.parent.mkdir(parents=True, exist_ok=True)
                 model.write_bytes(b"stand-in")
-        if use_main_fixture:
-            title = "Concept fixture"
-            stage_project(studio.projects_dir, title, kind, {"variants/default/lowpoly/marker.txt": b""})
-            envelope = studio.projects_dir / title / "project.json"
-            saved = json.loads(envelope.read_text(encoding="utf-8"))
-            # Start with an empty gender tag and no selected UNet.
-            saved["data"]["character"] = {"gender_tag": "", "character_name": "", "appearance_tags": "", "notes": ""}
-            saved["data"]["meta"] = {"prompt": "", "negative": "", "steps": 8, "cfg": 1.0,
-                                     "width": 704, "height": 704}
-            envelope.write_text(json.dumps(saved), encoding="utf-8")
-            api(studio, "POST", LITE + "/projects/open", {"path": title})
-        else:
-            studio.reset_workspace(kind)
+        studio.reset_workspace(kind)
         return studio, worker
 
     return start

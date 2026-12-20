@@ -116,7 +116,7 @@ class MeshGenerateTests(StandInTestBase):
         return data
 
     def test_a_new_mesh_drops_the_old_meshs_knife_source(self):
-        """RB-18: when the worker keeps no latents, the previous mesh's knife source must not stay behind."""
+        """when the worker keeps no latents, the previous mesh's knife source must not stay behind."""
         self.upload_concept()
         self.generate_mesh()
         knife = self.outfit_dir() / "hp_knife.npz"
@@ -127,7 +127,7 @@ class MeshGenerateTests(StandInTestBase):
         self.assertEqual(len(sent), 2)
 
     def test_a_prop_variant_without_a_clean_view_meshes_the_concept(self):
-        """RB-35: a prop's Clean View is optional, so a variant without one builds from the concept."""
+        """a prop's Clean View is optional, so a variant without one builds from the concept."""
         self.srv.reset_workspace("prop")
         self.upload_concept()
         c, _, d = self.srv.json("POST", LOWPOLY + "/variants/create", {"name": "Rusty"})

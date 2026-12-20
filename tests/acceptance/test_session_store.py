@@ -25,7 +25,7 @@ def project_data(studio):
 def test_an_untouched_new_project_writes_nothing_and_leaves_nothing(studio):
     studio.reset_workspace("character")
     first = open_path(studio)
-    # CONTRACTS section 51 requires the initialized envelope before publication.
+    # The initialized envelope must exist before publication.
     envelope = json.loads((first / "project.json").read_text(encoding="utf-8"))
     assert envelope["untitled"] and envelope["kind"] == "character"
     visible = api(studio, "GET", LITE + "/projects")["entries"]
@@ -143,11 +143,11 @@ def test_store_state_survives_module_reload(host, tmp_path):
 
 def test_apply_undo_redo_restores_files_and_state(history_host):
     studio = history_host
-    file = open_path(studio) / "variants/default/f2-history/model.txt"
+    file = open_path(studio) / "variants/default/probe-history/model.txt"
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_bytes(b"before")
     api(studio, "POST", LITE + "/edits/apply", {
-        "edits": [{"action": "f2_history.rewrite_mesh", "args": {"faces": 100, "text": "after"}, "plugin": "f2-history"}],
+        "edits": [{"action": "probe_history.rewrite_mesh", "args": {"faces": 100, "text": "after"}, "plugin": "probe-history"}],
     })
     assert history(studio)["can_undo"]
     api(studio, "POST", LITE + "/undo", {})
@@ -220,7 +220,7 @@ def test_apply_undo_puts_back_the_outfit_tex_cfg_it_changed(history_host):
     changed = {**original, "tex_size": 512}
     api(studio, "POST", PLUGIN + "/texture-cfg", {"config": original})
     api(studio, "POST", LITE + "/edits/apply", {
-        "edits": [{"action": "f2_history.texture_cfg", "args": {"config": changed}, "plugin": "f2-history"}],
+        "edits": [{"action": "probe_history.texture_cfg", "args": {"config": changed}, "plugin": "probe-history"}],
     })
     assert not (open_path(studio) / "palettes").exists()
     api(studio, "POST", LITE + "/undo", {})
@@ -312,7 +312,7 @@ def test_abort_restores_pre_apply_state_and_keeps_unrecorded_views(history_host)
     view.parent.mkdir(parents=True, exist_ok=True)
     view.write_bytes(b"old")
     outcome = api(studio, "POST", LITE + "/edits/apply", {"edits": [
-        {"action": "f2_history.paint_fail", "args": {}, "plugin": "f2-history"}]}, status=400)
+        {"action": "probe_history.paint_fail", "args": {}, "plugin": "probe-history"}]}, status=400)
     assert outcome["detail"] == "Failed after a write."
     assert faces(studio) == 3000
     assert not history(studio)["can_undo"]

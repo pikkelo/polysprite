@@ -5340,7 +5340,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_dead_engine_is_made_again_and_a_call_it_ends_fails_with_the_reason() {
-        let root = std::env::temp_dir().join(format!("ps_a4_revive_{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("ps_plugin_revive_{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
         let dir = root.join("plugins").join("phoenix");
         fs::create_dir_all(&dir).unwrap();

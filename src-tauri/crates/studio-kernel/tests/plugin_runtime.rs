@@ -1,4 +1,4 @@
-//! Plugin runtime (A4): reload staging and atomic swap, failure isolation, limits (heap, `long`
+//! Plugin runtime: reload staging and atomic swap, failure isolation, limits (heap, `long`
 //! budget, wait limit), Stop, problems that fail a call but never turn a plugin off, error codes,
 //! and blob handles across calls. Every test runs real QuickJS plugins through `PluginManager`.
 
@@ -1286,7 +1286,7 @@ definePlugin({
 "#;
 
 // -------------------------------------------------------------------------------------------------
-// Finding 1: reload builds apart and swaps; requests never see an empty set; tokens survive.
+// reload builds apart and swaps; requests never see an empty set; tokens survive.
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn reload_swaps_atomically_and_keeps_frame_tokens_and_unchanged_engines() {
@@ -1344,7 +1344,7 @@ async fn reload_swaps_atomically_and_keeps_frame_tokens_and_unchanged_engines() 
 }
 
 // -------------------------------------------------------------------------------------------------
-// Finding 2: a plugin that fails part-way registers nothing; a cross-plugin conflict turns away the
+// a plugin that fails part-way registers nothing; a cross-plugin conflict turns away the
 // plugin that causes it; the change event always goes out.
 
 #[tokio::test]
@@ -1399,7 +1399,7 @@ definePlugin({
 }
 
 // -------------------------------------------------------------------------------------------------
-// Finding 6: the heap is 256 MB.
+// the heap is 256 MB.
 
 #[tokio::test]
 async fn plugin_heap_is_256_mb() {
@@ -1429,7 +1429,7 @@ definePlugin({
 }
 
 // -------------------------------------------------------------------------------------------------
-// Findings 3 + 4 (owner decision 7): `long` actions get the long budget; every time limit fails only
+// `long` actions get the long budget; every time limit fails only
 // its call with `too_long` and the reason, the plugin is never turned off, and Plugins lists it.
 
 fn problem_reasons(rt: &KernelRuntime, name: &str) -> Vec<String> {
@@ -1490,7 +1490,7 @@ definePlugin({
 }
 
 // -------------------------------------------------------------------------------------------------
-// Finding 3 (owner decision 7): running out of memory fails the call with its reason; the plugin
+// running out of memory fails the call with its reason; the plugin
 // stays on and the next call gets a fresh engine.
 
 #[tokio::test]
@@ -1530,7 +1530,7 @@ definePlugin({
 }
 
 // -------------------------------------------------------------------------------------------------
-// Owner decision 7: a call that doesn't answer Stop (a sync host function keeps it) fails after the
+// a call that doesn't answer Stop (a sync host function keeps it) fails after the
 // grace time; its engine is closed without waiting for it and the next call gets a fresh one.
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -1585,7 +1585,7 @@ definePlugin({
 }
 
 // -------------------------------------------------------------------------------------------------
-// Finding 5: Stop interrupts the plugin's JavaScript, also across ctx.call, and ends as cancelled.
+// Stop interrupts the plugin's JavaScript, also across ctx.call, and ends as cancelled.
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn stop_interrupts_running_javascript_and_nested_calls() {
@@ -1631,7 +1631,7 @@ definePlugin({
 }
 
 // -------------------------------------------------------------------------------------------------
-// Finding 7: a call that waits on nothing ends at its wait limit (a breach), not never.
+// a call that waits on nothing ends at its wait limit (a breach), not never.
 
 #[tokio::test]
 async fn a_call_waiting_on_nothing_hits_its_wait_limit() {
@@ -1672,7 +1672,7 @@ definePlugin({
 }
 
 // -------------------------------------------------------------------------------------------------
-// Finding 8: thrown ActionErrors keep the app's codes (status follows the code, no fix); "internal"
+// thrown ActionErrors keep the app's codes (status follows the code, no fix); "internal"
 // and unknown codes are bad_request; a plain Error is a bug in the plugin (internal).
 
 #[tokio::test]
@@ -1730,7 +1730,7 @@ definePlugin({
 }
 
 // -------------------------------------------------------------------------------------------------
-// Finding 10: blob handles cross a nested call in both directions under each side's own ids.
+// blob handles cross a nested call in both directions under each side's own ids.
 
 #[tokio::test]
 async fn blob_handles_cross_nested_calls_without_colliding() {
@@ -1780,7 +1780,7 @@ definePlugin({
 }
 
 // -------------------------------------------------------------------------------------------------
-// Findings 12 + 13: ctx.kernels has exactly the kernel's operations; ctx.library.projects passes
+// ctx.kernels has exactly the kernel's operations; ctx.library.projects passes
 // its asset type filter.
 
 #[tokio::test]

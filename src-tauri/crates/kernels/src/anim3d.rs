@@ -2823,7 +2823,7 @@ pub fn load_custom_clip_npz_bytes(raw: &[u8], id: &str) -> Option<AnimClip> {
 }
 
 // =========================================================================
-// Unified Clip Format (Phase 2: joint-name-keyed tracks + meta + settings)
+// Unified Clip Format (joint-name-keyed tracks + meta + settings)
 // =========================================================================
 
 fn default_clip_fps() -> f32 {

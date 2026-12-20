@@ -1,4 +1,4 @@
-/* ==== UX-A: Getting started guide (first launch, reopen from "? Guide") ==== */
+/* ==== Getting started guide (first launch, reopen from "? Guide") ==== */
 // Three illustrated stages, with project-specific copy and artwork.
 const GUIDE_STEPS = [
   ["Concept", "Describe a character or upload an image."],
@@ -145,7 +145,7 @@ function initGuide() {
   try {
     seen = localStorage.getItem("polysprite.guideSeen") === "1";
   } catch (_) {}
-  // POLISH-B (first run): startFirstRunDialogs() opens it once the Models check is done (one dialog at a time)
+  // First run: startFirstRunDialogs() opens it once the Models check is done (one dialog at a time)
   void seen;
 }
 
@@ -158,7 +158,7 @@ async function loadAboutNotices() {
   try {
     const res = await fetch("/api/about/licenses", { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    pre.innerHTML = renderSimpleMarkdown(await res.text()); // POLISH-B (B32): rendered, not raw
+    pre.innerHTML = renderSimpleMarkdown(await res.text()); // rendered, not raw
     aboutNoticesLoaded = true;
   } catch (err) {
     pre.textContent = `Could not load THIRD_PARTY_NOTICES.md from the engine (${err.message}). The file is in the Polysprite folder.`;
@@ -174,7 +174,7 @@ function openAbout() {
   loadAboutVersion();
 }
 
-// ==== POLISH-B (B32): a small Markdown renderer for the notices (headings, lists, links, tables,
+// ==== a small Markdown renderer for the notices (headings, lists, links, tables,
 // code, bold / italic; no external library). Everything is HTML-escaped first; links to web pages
 // open outside the studio, links to files in the app folder open the licence folder. ====
 function mdEscape(s) {
@@ -183,9 +183,9 @@ function mdEscape(s) {
 
 function mdInline(text) {
   const codes = [];
-  // BUGBASH-F10: \u0000 / \u0001 are the placeholder markers below: never taken from the input
+  // \u0000 / \u0001 are the placeholder markers below: never taken from the input
   let s = mdEscape(String(text).replace(/[\u0000\u0001]/g, "")).replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
-  // BUGBASH-F10: generated anchors are parked behind \u0001N\u0001 placeholders, so the bare-URL
+  // generated anchors are parked behind \u0001N\u0001 placeholders, so the bare-URL
   // autolink and bold/italic only ever run on text segments, never inside a generated attribute.
   const links = [];
   const keep = (html) => `\u0001${links.push(html) - 1}\u0001`;
@@ -321,10 +321,9 @@ function initAboutExtras() {
     }
   });
 }
-// ==== /POLISH-B ====
 
 function initAbout() {
-  initAboutExtras(); // POLISH-B (B32)
+  initAboutExtras();
   $("btn-guide-about")?.addEventListener("click", () => {
     closeGuide();
     openAbout();

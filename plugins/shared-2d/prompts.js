@@ -599,47 +599,7 @@ export function composeCharacterPrompt(baseTags, extraTags, character) {
 export { DEFAULT_PROMPT };
 
 // ---------------------------------------------------------------------------------------------
-// 3D (MV-Paint / Hunyuan) prompt entries: B3 owns this section (CONTRACTS.md §5).
-
-function dedupeKey(raw) {
-  let s = String(raw || "").trim();
-  while ((s.startsWith("(") && s.endsWith(")")) || (s.startsWith("[") && s.endsWith("]"))) {
-    s = s.slice(1, -1).trim();
-  }
-  const weightMatch = s.match(/^(.*):\s*-?\d+(?:\.\d+)?$/);
-  if (weightMatch) s = weightMatch[1].trim();
-  return s.toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function splitTopTags(text) {
-  return splitTopCommas(String(text || "")).map((t) => t.trim()).filter(Boolean);
-}
-
-function appendUniqueTags(base, tags) {
-  const parts = splitTopTags(base);
-  const seen = new Set(parts.map(dedupeKey));
-  for (const t of tags || []) {
-    const clean = String(t || "").trim();
-    const key = dedupeKey(clean);
-    if (!clean || !key || seen.has(key)) continue;
-    seen.add(key);
-    parts.push(clean);
-  }
-  return parts.join(", ");
-}
-
-function prependUniqueTags(tags, base) {
-  const out = [];
-  const seen = new Set();
-  for (const t of [...(tags || []), ...splitTopTags(base)]) {
-    const clean = String(t || "").trim();
-    const key = dedupeKey(clean);
-    if (!clean || !key || seen.has(key)) continue;
-    seen.add(key);
-    out.push(clean);
-  }
-  return out.join(", ");
-}
+// 3D (MV-Paint / Hunyuan) prompt entries.
 
 /** A prompt for a camera [elevation, azimuth] in degrees: it names the view, unless it names another one already. */
 export function promptForView(rawPrompt, [elevation, azimuth]) {

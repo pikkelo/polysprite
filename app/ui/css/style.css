@@ -1356,7 +1356,7 @@ button:disabled,
   gap: 6px;
 }
 
-/* ==== UX-B: behaviour & feedback (progress overlay, toasts, activity, anim transport) ==== */
+/* ==== behaviour & feedback (progress overlay, toasts, activity, anim transport) ==== */
 
 /* Toasts: stacked top-centre over the work area, clear of the touch-up bar. */
 .toast-stack {
@@ -1400,7 +1400,7 @@ button:disabled,
   left: var(--ux-toast-cx, 50%);
   max-width: min(720px, var(--ux-toast-maxw, 90vw));
 }
-/* ==== UI-FIX: when any modal overlay is open, dock toasts at the bottom so they stay visible above
+/* ==== when any modal overlay is open, dock toasts at the bottom so they stay visible above
    the backdrop (z-index 120) without covering the modal header or close button. ==== */
 body:has(.models-modal-overlay:not([hidden]), .cutout-modal-overlay:not([hidden])) .toast-stack {
   top: auto;
@@ -1408,7 +1408,6 @@ body:has(.models-modal-overlay:not([hidden]), .cutout-modal-overlay:not([hidden]
   left: 50%;
   max-width: min(720px, 90vw);
 }
-/* ==== /UI-FIX ==== */
 
 /* Activity log (top bar). */
 #btn-activity {
@@ -1485,7 +1484,7 @@ body:has(.models-modal-overlay:not([hidden]), .cutout-modal-overlay:not([hidden]
 
 /* Delete sits apart from Download in the Portraits / Scenes toolbars. */
 
-/* ==== UX-A: layout & structure (UX_REVIEW 2026-11-17) ============================== */
+/* ==== layout & structure ============================== */
 /* Top bar: pipeline tabs, an "Extras" tab group, engine controls grouped with the GPU pill. */
 .mode-tabs-extras {
   display: inline-flex;
@@ -1896,9 +1895,8 @@ img.guide-art { width: 128px; height: 128px; max-width: 100%; object-fit: contai
 
 /* Compare mode / narrow viewport: let the tool groups wrap onto a second line instead of clipping */
 
-/* ==== end UX-A ==================================================================== */
 
-/* ==== UX-B (cont.): final-prompt preview, clip chips, animation transport ==== */
+/* ==== final-prompt preview, clip chips, animation transport ==== */
 .final-prompt {
   margin: 8px 0 0;
   display: flex;
@@ -2302,13 +2300,13 @@ button.wp-bone-chip.locked { text-decoration: line-through; opacity: 0.7; outlin
 .wp-bone-foot { font-size: 10px; max-width: 300px; }
 /* ==== /WEIGHT-PAINT ==== */
 
-/* ==== POLISH-B: blind-test UI polish (square pixel frames only, nothing rounded) ==== */
-/* B33: where the last export went */
+/* ==== blind-test UI polish (square pixel frames only, nothing rounded) ==== */
+/* where the last export went */
 .export-last { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; font-size: 12px; }
 .export-last-file { color: var(--text); font-weight: 700; overflow-wrap: anywhere; }
 .export-last button { margin-left: auto; }
 .boxed-file { margin-top: 6px; font-size: 12px; color: var(--ps-text-2, #9db0d4); overflow-wrap: anywhere; }
-/* B32: rendered THIRD_PARTY_NOTICES.md */
+/* rendered THIRD_PARTY_NOTICES.md */
 .about-notices.about-md { white-space: normal; font-family: inherit; font-size: 12.5px; line-height: 1.45; }
 .about-md h3, .about-md h4, .about-md h5 { margin: 12px 0 4px; font-size: 14px; color: var(--amber); }
 .about-md h4 { font-size: 13px; }
@@ -2326,14 +2324,13 @@ button.wp-bone-chip.locked { text-decoration: line-through; opacity: 0.7; outlin
 .about-md .md-table th, .about-md .md-table td { border: 1px solid rgba(255, 255, 255, 0.14); padding: 3px 6px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .about-md .md-table th { color: var(--amber); font-weight: 700; }
 .about-lic-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-/* B15: agent jobs in Activity */
+/* agent jobs in Activity */
 .activity-agent-tag { display: inline-block; margin-right: 6px; padding: 0 4px; font-size: 10px; font-weight: 700; line-height: 1.5; color: #0b0f1a; background: var(--amber); vertical-align: 1px; }
 /* first run: Models dialog loading note */
-/* B34: the smallest labels (8–9.5 px) up to a readable size */
+/* the smallest labels (8–9.5 px) up to a readable size */
 
 .mv-col-badge, .thumb-tag, .inline-zoom-pill { font-size: 10px; }
 .inline-action { font-size: 10px; }
-/* ==== /POLISH-B ==== */
 
 /* ==== STARTUP-RESTORE: the shared startup screen covers workspace initialization. ==== */
 /* Keep the initial empty state out of workspace opening and the running concept view. */
@@ -2341,7 +2338,7 @@ body.session-loading #concept-empty,
 .concept-frame.is-generating #concept-empty { display: none; }
 /* ==== /STARTUP-RESTORE ==== */
 
-/* ==== CUTOUT-UX: cutout brush cursor = drawn outline of the art pixels it will change ==== */
+/* ==== cutout brush cursor = drawn outline of the art pixels it will change ==== */
 .cutout-brush-cursor {
   position: absolute;
   left: 0;
@@ -2349,7 +2346,6 @@ body.session-loading #concept-empty,
   z-index: 8;
   pointer-events: none;
 }
-/* ==== /CUTOUT-UX ==== */
 
 /* PROP-SUBJECT: Generate with nothing to draw points at the Appearance / What is it? field */
 .subject-nudge {

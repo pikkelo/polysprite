@@ -137,7 +137,8 @@ def top_downloads(models):
     const ui = {llmUi: {cfg: null}};
     vm.runInNewContext(fs.readFileSync(process.argv[1], 'utf8'), ui);
     const status = ui.normalizeSetupStatus({models: JSON.parse(fs.readFileSync(0, 'utf8'))});
-    console.log(JSON.stringify(ui.setupTopDownloads(status).map(file => file.id)));
+    const files = status.groups.flatMap(group => ui.setupGroupFiles(status, group.id).files);
+    console.log(JSON.stringify(files.filter(file => file.wanted && file.downloadable).map(file => file.id)));
     """
     return set(json.loads(subprocess.check_output(
         ["node", "-e", script, ROOT / "app/ui/js/app/models_setup.js"],

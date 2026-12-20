@@ -6,6 +6,13 @@ function getActiveOutfitObj() {
   return (uiState.outfits || []).find((o) => o.id === uiState.activeOutfit) || null;
 }
 
+// The concept an outfit is made from: its own, else the main one.
+function outfitConcept(o = getActiveOutfitObj()) {
+  const list = uiState.concepts || [];
+  const find = (id) => id && list.find((c) => c.id === id);
+  return find(o?.source_concept_id) || find(uiState.mainConceptId) || null;
+}
+
 function getBaseOutfitObj() {
   return (uiState.outfits || []).find((o) => o.id === "default") || null;
 }
@@ -228,7 +235,7 @@ function renderOutfitSelectors() {
 
       const media = document.createElement("div");
       media.className = "outfit-card-media checkerboard";
-      const conceptFallbackUrl = !o.tpose_url ? uiState.conceptUrl || null : null;
+      const conceptFallbackUrl = !o.tpose_url ? outfitConcept(o)?.url || uiState.conceptUrl || null : null;
       const liveUrl = uiState.liveTposePreview?.variantId === o.id ? uiState.liveTposePreview.url : null;
       if (liveUrl) {
         media.appendChild(liveTposeCardImage(liveUrl));
@@ -255,7 +262,7 @@ function renderOutfitSelectors() {
         im.src = conceptFallbackUrl;
         im.alt = `${o.name || o.id} (Concept)`;
         im.title = uiState.kind === "prop" ? "Using Concept (no clean view)" : "Using Concept (no T-Pose)";
-        if (uiState.conceptUrl) im.className = "zoom-pixel";
+        im.className = "zoom-pixel";
         im.draggable = false;
         media.appendChild(im);
         const tag = document.createElement("span");
@@ -632,7 +639,7 @@ function renderOutfitConceptPicker(activeObj) {
   const picker = $("outfit-concept-picker");
   if (!picker) return;
   const list = uiState.concepts || [];
-  const chosenId = (activeObj && activeObj.source_concept_id) || uiState.mainConceptId || (list[list.length - 1] && list[list.length - 1].id) || "";
+  const chosenId = outfitConcept(activeObj)?.id;
   picker.replaceChildren();
   if (!list.length) {
     const empty = document.createElement("span");
@@ -670,7 +677,7 @@ function renderOutfitConceptPicker(activeObj) {
       btn.appendChild(bar);
     }
     btn.onclick = () => updateOutfitConcept(c.id);
-    picker.appendChild(btn);
+    picker.prepend(btn);
   });
 }
 
@@ -781,7 +788,7 @@ async function generateTPose() {
   const activeObj = getActiveOutfitObj();
   const isNonDefault = uiState.activeOutfit !== "default";
   const sourceConceptId = !isActiveGarment() && isNonDefault
-    ? ((activeObj && activeObj.source_concept_id) || uiState.mainConceptId || null)
+    ? outfitConcept(activeObj)?.id ?? null
     : null;
   const outfitName = ($("swap-outfit-name")?.value || "").trim();
 

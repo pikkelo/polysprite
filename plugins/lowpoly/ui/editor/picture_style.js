@@ -6,7 +6,7 @@ const picStyle = pictureRestyle({
   ...picTool,
   tries: picTries,
   host: () => $("pic-style-host"),
-  pixel: () => styleIsPixel(picConcept() || uiState.lastSnapshot),
+  pixel: () => styleIsPixel(outfitConcept() || uiState.lastSnapshot),
   key: () => pic.key,
   run: (key, args, base) => picRedraw("Updating style…", "lowpoly.picture_restyle", key, args, base),
   takeStep: (key, go, edits) => picTakeStep(key, [{ go }, ...edits]),

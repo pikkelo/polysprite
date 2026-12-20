@@ -308,8 +308,13 @@ class OutfitManagement(E2ETest):
         self.wait_editor("document.querySelectorAll('#outfit-concept-picker .xs-tile').length === 2")
         self.wait_editor("document.querySelector('#outfit-concept-picker .xs-tile.sel') === document.querySelector('#outfit-concept-picker .xs-tile[aria-selected=true]')"
                          " && document.querySelectorAll('#outfit-concept-picker .xs-tile.sel').length === 1")
+        self.assertEqual(self.editor.locator('#outfit-concept-picker .xs-tl').all_inner_texts(), ['#2', '#1'])
+        card_shows_pick = ("document.querySelector('.outfit-card.active .outfit-card-media img')?.src"
+                           " === document.querySelector('#outfit-concept-picker .xs-tile.sel img').src")
+        self.wait_editor(card_shows_pick, 10, 'the card to show the picked concept')
         self.editor.locator('#outfit-concept-picker .xs-tile').nth(1).click()
         self.wait_editor("document.querySelectorAll('#outfit-concept-picker .xs-tile')[1].classList.contains('sel')")
+        self.wait_editor(card_shows_pick, 10, 'the card to follow another pick')
         _shot(self.page, 'variant-two-concepts.png')
         self.assertTrue(self.editor.is_checked('#ref-use-tpose-lora'))
         self.editor.set_input_files('#file-tpose', fixture('concept.png'))

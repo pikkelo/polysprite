@@ -1,0 +1,207 @@
+{
+ "panel": {
+  "size": 16,
+  "slice": 6
+ },
+ "panel-next": {
+  "size": 16,
+  "slice": 6
+ },
+ "dialog": {
+  "size": 18,
+  "slice": 7
+ },
+ "inset": {
+  "size": 8,
+  "slice": 3
+ },
+ "inset-focus": {
+  "size": 8,
+  "slice": 3
+ },
+ "btn": {
+  "size": 12,
+  "slice": 4
+ },
+ "btn-hover": {
+  "size": 12,
+  "slice": 4
+ },
+ "btn-pressed": {
+  "size": 12,
+  "slice": 4
+ },
+ "btn-disabled": {
+  "size": 12,
+  "slice": 4
+ },
+ "btn-focus": {
+  "size": 12,
+  "slice": 4
+ },
+ "btn-selected": {
+  "size": 12,
+  "slice": 4
+ },
+ "btn-primary": {
+  "size": 12,
+  "slice": 4
+ },
+ "btn-primary-hover": {
+  "size": 12,
+  "slice": 4
+ },
+ "btn-danger": {
+  "size": 12,
+  "slice": 4
+ },
+ "tab": {
+  "size": 12,
+  "slice": 4
+ },
+ "tab-active": {
+  "size": 12,
+  "slice": 4
+ },
+ "chip": {
+  "size": 8,
+  "slice": 3
+ },
+ "kbd": {
+  "size": 6,
+  "slice": 2
+ },
+ "toast": {
+  "size": 14,
+  "slice": 5
+ },
+ "toast-error": {
+  "size": 14,
+  "slice": 5
+ },
+ "tooltip": {
+  "size": 8,
+  "slice": 3
+ },
+ "progress-track": {
+  "size": 8,
+  "slice": 3
+ },
+ "badge-step": {
+  "size": 8,
+  "slice": 3
+ },
+ "badge-step-next": {
+  "size": 8,
+  "slice": 3
+ },
+ "badge-step-done": {
+  "size": 8,
+  "slice": 3
+ },
+ "panel-working": {
+  "size": 16,
+  "slice": 6
+ },
+ "panel-working-2": {
+  "size": 16,
+  "slice": 6
+ },
+ "panel-done": {
+  "size": 16,
+  "slice": 6
+ },
+ "inset-selected": {
+  "size": 8,
+  "slice": 3
+ },
+ "chip-accent": {
+  "size": 8,
+  "slice": 3
+ },
+ "btn-danger-hover": {
+  "size": 12,
+  "slice": 4
+ },
+ "tab-hover": {
+  "size": 12,
+  "slice": 4
+ },
+ "seg-busy": {
+  "size": [
+   8,
+   6
+  ],
+  "slice": null
+ },
+ "seg-phase": {
+  "size": [
+   4,
+   2
+  ],
+  "slice": null
+ },
+ "check-off": {
+  "size": [
+   9,
+   9
+  ],
+  "slice": null
+ },
+ "check-on": {
+  "size": [
+   9,
+   9
+  ],
+  "slice": null
+ },
+ "thumb": {
+  "size": [
+   8,
+   8
+  ],
+  "slice": null
+ },
+ "check-disabled": {
+  "size": [
+   9,
+   9
+  ],
+  "slice": null
+ },
+ "check-on-disabled": {
+  "size": [
+   9,
+   9
+  ],
+  "slice": null
+ },
+ "radio-off": {
+  "size": [
+   9,
+   9
+  ],
+  "slice": null
+ },
+ "radio-on": {
+  "size": [
+   9,
+   9
+  ],
+  "slice": null
+ },
+ "thumb-hover": {
+  "size": [
+   8,
+   8
+  ],
+  "slice": null
+ },
+ "thumb-disabled": {
+  "size": [
+   8,
+   8
+  ],
+  "slice": null
+ }
+}

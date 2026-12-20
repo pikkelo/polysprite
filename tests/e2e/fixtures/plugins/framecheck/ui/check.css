@@ -1,0 +1,8 @@
+@font-face {
+  font-family: "FrameCheck";
+  src: url("check.woff2") format("woff2");
+}
+.fc-text {
+  color: rgb(1, 2, 3);
+  font-family: "FrameCheck", monospace;
+}

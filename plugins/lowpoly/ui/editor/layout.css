@@ -1,0 +1,192 @@
+#app {
+  width: 100%;
+  height: 100%;
+}
+#panel-3d {
+  width: 100%;
+  height: 100%;
+}
+.studio-3d-layout.no-variants > .viewport-pane {
+  grid-column: 2 !important;
+}
+
+#app :is(.hud-menu, .options-row .opt-more) {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+#cloth-swap-fields button {
+  white-space: normal;
+}
+
+#outfit-type-label + .btn-row button.active {
+  color: var(--ps-text);
+}
+
+#outfit-deck-grid :is(.outfit-card-eye, .outfit-card-del) {
+  min-height: 0;
+}
+
+.garment-inpaint-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: var(--ps-px, 2px) solid var(--ps-line, #45383e);
+}
+.garment-studio-card {
+  width: min(1240px, calc(100vw - 32px));
+  height: min(720px, calc(100vh - 32px));
+  max-width: none;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+}
+.garment-studio-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.garment-studio-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+  border: var(--ps-px, 2px) solid var(--ps-line, #45383e);
+  background: var(--ps-bg-0, #141012);
+}
+.garment-studio-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+}
+.garment-studio-stage.is-space-pan { cursor: grab; }
+.garment-studio-stage.is-panning { cursor: grabbing; }
+.garment-studio-canvas-wrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+.garment-studio-canvas-wrap > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+  display: block;
+}
+.garment-studio-brush-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+.garment-studio-brush-wrap .ps-pixel-brush {
+  width: 100% !important;
+  height: 100% !important;
+}
+.garment-studio-panel-host {
+  flex: none;
+  width: 288px;
+  position: relative;
+  border-left: var(--ps-px, 2px) solid var(--ps-line, #45383e);
+  background: var(--ps-bg-1, #211a1d);
+}
+.garment-studio-panel-host .ps-inpaint-panel {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  border: 0;
+  box-shadow: none;
+}
+.garment-studio-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+}
+.garment-studio-hint {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.slider-reset {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.slider-reset .ps-ico {
+  width: 12px;
+  height: 12px;
+}
+
+/* ==== PICTURE-EDIT: a flat picture in the view's box; the filmstrip left, the picture tools on the rail ==== */
+.pic-stage, .pic-rail, .pic-only, #edit-bar > .toolbar-scroll-shell:has(> #pic-view-controls) { display: none !important; }
+#panel-3d.pic-mode .pic-stage { display: grid !important; }
+#panel-3d.pic-mode .pic-rail { display: flex !important; grid-column: 2; grid-row: 1; }
+#panel-3d.pic-mode #edit-bar > .toolbar-scroll-shell:has(> #pic-view-controls) { display: flex !important; }
+#panel-3d.pic-mode #edit-bar > .toolbar-scroll-shell:has(> .edit-view-controls:not(#pic-view-controls)) { display: none !important; }
+#panel-3d.pic-mode .pic-only:not(:empty) { display: flex !important; }
+#panel-3d.pic-mode #pic-hint:not(:empty) { display: block !important; } /* a flex box cuts text without an ellipsis */
+#panel-3d.pic-mode .viewport-stage { isolation: isolate; } /* the edit bar's pending list opens over the picture */
+#panel-3d.pic-mode #pic-opts > [hidden] { display: none !important; }
+#panel-3d.pic-mode :is(#touchup-bar, #view-panel, #touchup-tool-name, #touchup-opts-row, #touchup-hint, #anim-transport) {
+  display: none !important;
+}
+.viewport-stage > #touchup-bar { grid-column: 2; grid-row: 1; }
+#view-panel { flex: none; min-width: 0; }
+
+.pic-stage {
+  position: absolute; inset: 0; z-index: 8; grid-template-columns: 84px minmax(0, 1fr);
+  background: radial-gradient(ellipse 75% 65% at 50% 40%, #2a2427 0%, #1d191b 55%, #161314 100%);
+}
+/* the palette panel over the picture mode's stage; the picture moves aside for it, under the filmstrip */
+#panel-3d.pic-mode .viewport-view > .ppal { z-index: 9; }
+/* the border carries the checker over the space the picture leaves, without changing the box it is fitted in */
+.viewport-view.ppal-open .pic-frame { left: calc(-1 * var(--picture-panel-half)); margin-right: calc(-1 * var(--picture-panel-half)); border-right: var(--picture-panel-half) solid transparent; }
+.pic-strip {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column; gap: 4px; padding: 6px; overflow-y: auto; overflow-x: hidden;
+  background: var(--ps-bg-1); border-right: var(--ps-px) solid var(--ps-line);
+}
+.pic-strip .pic-tile { width: 72px; height: 64px; flex: none; }
+.pic-strip .pic-tile.pic-tile-3d { height: 44px; }
+.pic-strip .pic-tile .xs-tl { text-align: center; }
+.pic-tile-3d .xs-ti .ps-ico { width: 20px; height: 20px; color: var(--ps-text-2); }
+.pic-tile-3d:hover .xs-ti .ps-ico { color: var(--ps-text); }
+.pic-tile-3d { margin-bottom: 6px; }
+.pic-tile-3d::before {
+  content: ""; position: absolute; left: 4px; right: 4px; bottom: -6px; height: 2px; background: var(--ps-line-2);
+}
+
+/* isolated: what lies over the picture stays under the filmstrip when a panel moves the picture aside */
+.pic-frame { position: relative; isolation: isolate; overflow: hidden; min-width: 0; min-height: 0; touch-action: none; }
+.pic-frame.checkerboard { background: repeating-conic-gradient(#2e282b 0 25%, #211c1f 0 50%) 0 0 / 16px 16px !important; }
+.pic-frame.is-busy { pointer-events: none; }
+.pic-img, .pic-over { position: absolute; transform-origin: 0 0; image-rendering: pixelated; }
+.pic-frame .cutout-edit-canvas { outline: none; image-rendering: pixelated; }
+.pic-frame .inline-zoom-pill { display: none; }
+.pic-over { z-index: 6; }
+.pic-over[hidden] { display: none; }
+#pic-cover { pointer-events: none; }
+#pic-cover canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+#pic-opts { align-items: center; gap: 6px; }
+#views-grid .vt.pending .vt-im { position: relative; }
+#views-grid .vt.pending .vt-im::after { content: ""; position: absolute; inset: 3px; border: var(--ps-px) dashed var(--ps-accent); pointer-events: none; }
+/* ==== /PICTURE-EDIT ==== */

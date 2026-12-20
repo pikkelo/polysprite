@@ -1,0 +1,8 @@
+name = "f2-image-kernels"
+title = "F2 image kernel fixture"
+version = "1.0.0"
+api = "1"
+main = "plugin.js"
+default = "on"
+requires = ["shared-2d"]
+permissions = []

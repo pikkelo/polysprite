@@ -1,0 +1,39 @@
+name: Native libraries
+description: Restore or build the static libraries linked by the GPU crate
+runs:
+  using: composite
+  steps:
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build libvulkan-dev spirv-headers
+    - shell: bash
+      run: python .github/runner.py sdk
+    - id: inputs
+      shell: bash
+      run: python .github/runner.py native
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: libraries
+      with:
+        key: native-${{ runner.os }}-${{ steps.inputs.outputs.key }}-${{ hashFiles('third_party/**', 'scripts/build_sdcpp.py', 'scripts/native_cache.py', '.github/actions/native/action.yml') }}
+        path: |
+          third_party/sd.cpp/build-*/stable-diffusion.lib
+          third_party/sd.cpp/build-*/libstable-diffusion.a
+          third_party/sd.cpp/build-*/thirdparty/**/*.a
+          .work/cache/native/skintokens/*/artifact.json
+          .work/cache/native/skintokens/*/revision.txt
+          .work/cache/native/skintokens/*/native/**/*.lib
+          .work/cache/native/skintokens/*/native/**/*.a
+          .work/cache/native/skintokens/*/native/skintokens-precision-check*
+          .work/sd.sha256
+    - if: steps.libraries.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        python scripts/build_sdcpp.py
+        python scripts/build_skintokens.py
+        find third_party/sd.cpp/build-* -type f \( -name stable-diffusion.lib -o -name libstable-diffusion.a -o -path '*/thirdparty/*.a' \) -exec sha256sum {} + > .work/sd.sha256
+    - shell: bash
+      run: |
+        sha256sum --check .work/sd.sha256
+        python scripts/native_cache.py

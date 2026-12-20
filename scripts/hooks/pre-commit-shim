@@ -1,0 +1,3 @@
+#!/bin/sh
+# Installed by `cargo xtask install-hooks`; the hook itself is scripts/hooks/pre-commit.
+exec sh "$(git rev-parse --show-toplevel)/scripts/hooks/pre-commit" "$@"

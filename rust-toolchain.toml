@@ -1,0 +1,4 @@
+# One compiler for the app, the kernels, the tests and the SteamOS shell (its Tauri needs 1.95+).
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

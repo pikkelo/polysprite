@@ -1,0 +1,7 @@
+name = "f2-rebuild-audit"
+title = "F2 rebuild audit"
+version = "1.0.0"
+api = "1"
+main = "plugin.js"
+default = "on"
+permissions = ["projects"]

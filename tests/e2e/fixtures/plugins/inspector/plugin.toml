@@ -1,0 +1,7 @@
+name = "inspector"
+version = "1.0.0"
+api = "1"
+main = "plugin.js"
+title = "Inspector"
+description = "A test plugin with a button that disables itself and a page that fails (tests/e2e/test_plugin_frames.py)."
+permissions = []

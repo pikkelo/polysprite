@@ -1,0 +1,28 @@
+[package]
+name = "polysprite-plugin-engine"
+version = "0.1.0"
+description = "Polysprite plugin engine: one sandboxed QuickJS-NG runtime per plugin, on its own thread"
+authors = ["Polysprite contributors"]
+license = "MIT"
+edition = "2021"
+
+# Pure Rust QuickJS-NG plugin sandbox used directly by `polysprite-studio-kernel`.
+# Its unit tests run in the normal Rust test phase.
+
+[lib]
+name = "polysprite_plugin_engine"
+path = "src/lib.rs"
+
+[dependencies]
+# QuickJS-NG, compiled from the bundled C sources with pregenerated bindings (no bindgen/libclang).
+# `loader`: module resolution from the plugin's own files only. `disable-assertions`: a runtime that
+# ran out of memory may be left with leaked objects; QuickJS must not abort the process over them.
+rquickjs = { version = "0.15", default-features = false, features = ["std", "loader", "disable-assertions"] }
+serde_json = "1"
+ndarray = "0.17"
+half = "2"
+# Pure-compute WebAssembly JIT (Cranelift only): no WASI, async, component-model, GC, threads, cache, or wat.
+wasmtime = { version = "51", default-features = false, features = ["cranelift", "runtime", "std"] }
+
+[dev-dependencies]
+wat = "1"

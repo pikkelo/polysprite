@@ -1,0 +1,71 @@
+--- a/include/skintokens/skintokens.hpp
++++ b/include/skintokens/skintokens.hpp
+@@ -224,6 +224,7 @@
+     // Optional upstream voxel_skin heuristic. The released demo leaves this
+     // disabled by default; raw learned weights are its normal export path.
+     bool surface_postprocess = false;
++    bool humanoid22 = false;
+ };
+ 
+ class SKINTOKENS_API model final {
+--- a/src/cli.cpp
++++ b/src/cli.cpp
+@@ -211,6 +211,7 @@
+         }
+         else if (std::string_view{argv[i]} == "--no-fit") fit = skintokens::skeleton_fit::none;
+         else if (std::string_view{argv[i]} == "--raw-learned") generation.surface_postprocess = false;
++        else if (std::string_view{argv[i]} == "--humanoid22") generation.humanoid22 = true;
+         else if (std::string_view{argv[i]} == "--postprocess") generation.surface_postprocess = true;
+         else if (std::string_view{argv[i]} == "--beams") generation.beams = static_cast<std::uint32_t>(std::stoul(argv[++i]));
+         else if (std::string_view{argv[i]} == "--temperature") generation.temperature = std::stof(argv[++i]);
+@@ -220,6 +221,7 @@
+     if (argc > 3 && std::string_view{argv[argc - 1]} == "--no-fit") fit = skintokens::skeleton_fit::none;
+     if (argc > 3 && std::string_view{argv[argc - 1]} == "--supplied-skeleton") supplied_skeleton = true;
+     if (argc > 3 && std::string_view{argv[argc - 1]} == "--raw-learned") generation.surface_postprocess = false;
++    if (argc > 3 && std::string_view{argv[argc - 1]} == "--humanoid22") generation.humanoid22 = true;
+     if (argc > 3 && std::string_view{argv[argc - 1]} == "--postprocess") generation.surface_postprocess = true;
+     if (argc > 3 && std::string_view{argv[argc - 1]} == "--retarget-soma-to-mixamo52") {
+         target_rig = "mixamo52";
+--- a/src/qwen.cpp
++++ b/src/qwen.cpp
+@@ -1325,6 +1325,24 @@
+         options.top_p < 0.0F || options.top_p > 1.0F)
+         return std::unexpected(fail(error_code::invalid_argument, "invalid unconstrained TokenRig generation input"));
+     qwen_profile_session profile{"qwen.generate_rig_tokens"};
++    // Fix only the hierarchy. TokenRig still predicts every new joint's coordinates.
++    std::vector<int> humanoid_profile;
++    if (options.humanoid22) {
++        constexpr int parents[]{-1,0,1,2,3,4,3,6,7,8,3,10,11,12,0,14,15,16,0,18,19,20};
++        std::vector<std::size_t> coordinates;
++        humanoid_profile = {257, 266};
++        for (int joint=0; joint<22; ++joint) {
++            const int parent = parents[joint];
++            if (joint && parent != joint-1) {
++                humanoid_profile.push_back(256);
++                for (int axis=0; axis<3; ++axis) humanoid_profile.push_back(-2-static_cast<int>(coordinates[parent]+axis));
++            }
++            coordinates.push_back(humanoid_profile.size());
++            for (int axis=0; axis<3; ++axis) humanoid_profile.push_back(-1);
++        }
++        humanoid_profile.push_back(258);
++    }
++
+     // `articulation` is the class used by the released inference dataset.
+     constexpr std::int32_t start[]{257, 266};
+     constexpr std::int32_t first_skin = 267;
+@@ -1362,6 +1380,15 @@
+             if (skeleton_end == active[beam].tokens.end()) {
+                 const auto parsed = parse_skeleton(active[beam].tokens);
+                 allowed = allowed_skeleton_tokens(parsed);
++                if (!humanoid_profile.empty()) {
++                    const auto offset = active[beam].tokens.size();
++                    if (offset >= humanoid_profile.size()) throw std::runtime_error("humanoid profile overrun");
++                    const int rule = humanoid_profile[offset];
++                    allowed.clear();
++                    if (rule == -1) { for (int id=0; id<256; ++id) allowed.push_back(id); }
++                    else if (rule <= -2) allowed.push_back(active[beam].tokens[static_cast<std::size_t>(-rule-2)]);
++                    else allowed.push_back(rule);
++                }
+             } else {
+                 const auto skeleton_size = static_cast<std::size_t>(skeleton_end - active[beam].tokens.begin()) + 1U;
+                 const auto parsed = parse_skeleton(std::span{active[beam].tokens.data(), skeleton_size});

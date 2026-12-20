@@ -1,0 +1,9 @@
+[[permission]]
+identifier = "allow-engine-startup"
+description = "Read or retry the engine from the local startup window."
+commands.allow = ["engine_status", "retry_engine"]
+
+[[permission]]
+identifier = "allow-capture-window"
+description = "Capture the engine-owned Studio window."
+commands.allow = ["capture_app_window"]

@@ -1,0 +1,32 @@
+[package]
+name = "polysprite-kernels"
+version = "0.1.0"
+description = "Polysprite kernels: pure maths on meshes and images (GLB IO, UVs, bake, rig, palettes)"
+authors = ["Polysprite contributors"]
+# The background remover carries the separate terms in LICENSES/Tencent-Hunyuan3D-2.0-Community-License.txt.
+license = "MIT AND LicenseRef-Tencent-Hunyuan3D-2.0"
+edition = "2021"
+
+# No app types, no HTTP, no GPU, no sd.cpp, no ort: this crate builds on its own, so a kernel change
+# rebuilds only this crate and the workspace crates that link it.
+
+[lib]
+name = "polysprite_kernels"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+# The app links the studio kernel, which keeps JSON key order: GLB JSON is written in the
+# order it is built, whichever crates a build or test selects.
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+sha2 = "0.10"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+half = "2"
+xatlas-rs-v2 = "0.1.4"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+# Lossless PNG optimisation (png_optimize). No CLI, no rayon, no zopfli: the presets use libdeflate.
+oxipng = { version = "10.2", default-features = false }
+
+[dev-dependencies]
+# Reference implementation for the marching cubes equality test.
+mcubes = "0.1.7"

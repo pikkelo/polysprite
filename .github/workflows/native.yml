@@ -1,0 +1,39 @@
+name: Native
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - third_party/**
+      - scripts/build_sdcpp.py
+      - scripts/build_skintokens.py
+      - scripts/native_cache.py
+      - src-tauri/crates/gpu/src/skintokens.cpp
+      - src-tauri/crates/gpu/src/llm.cpp
+      - tests/gpu/skintokens_precision.cpp
+      - .github/runner.py
+      - .github/actions/native/**
+      - .github/workflows/native.yml
+
+permissions:
+  contents: read
+
+env:
+  CUDA_VISIBLE_DEVICES: '-1'
+  POLYSPRITE_GPU_SMOKE: skip
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/native

@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "about": "First matching rule wins; unmapped paths get the fast checks and are named as not covered. `tests` name suites that run today; `browser`, `http` and `acceptance` are the touched area's own.",
+  "rules": [
+    {
+      "name": "docs",
+      "paths": ["docs/**", "README.md", "LICENSE", "tests/README.md", "AGENTS.md", "CLAUDE.md"],
+      "tests": {}
+    },
+    {
+      "name": "embedded startup assets",
+      "paths": ["app/ui/boot*", "app/ui/css/startup.css", "app/ui/vendor/fonts/**", "app/ui/js/boot.js",
+                "app/ui/js/startup_screen.js"],
+      "tests": {},
+      "uncovered": "run tests/e2e/probes/boot_screen.py"
+    },
+    {
+      "name": "Studio Kernel guards",
+      "paths": ["scripts/check_boundary.py", "docs/KERNEL_CONTRACTS.md"],
+      "tests": {"kernel": ["tests/kernel/test_*.py"]}
+    },
+    {
+      "name": "dev security gates and the test venv",
+      "paths": ["scripts/pre_commit_check.py", "scripts/check_security_diff.py", "scripts/fetch_ort_webgpu.py",
+                "scripts/setup_python.py", "xtask/Cargo.toml", "xtask/src/main.rs", ".cargo/config.toml", "app/requirements-tests.lock",
+                "app/requirements-ort.lock"],
+      "tests": {"dev": ["tests/dev/test_*.py"]}
+    },
+    {
+      "name": "build and host store",
+      "paths": ["scripts/build_host.py", "scripts/native_artifacts.py", "scripts/native_cache.py", "scripts/runtime_dlls.py",
+                "run_polysprite.sh"],
+      "tests": {"unit": ["tests/test_native_artifacts.py"]}
+    },
+    {
+      "name": "Rust test runner",
+      "paths": ["scripts/run_rust_tests.py"],
+      "tests": {"unit": ["tests/test_rust_test_cache.py"]}
+    },
+    {
+      "name": "Studio Kernel",
+      "paths": ["src-tauri/crates/studio-kernel/src/**", "src-tauri/crates/studio-kernel/tests/**"],
+      "tests": {
+        "kernel": ["tests/kernel/test_*.py"],
+        "rust": ["polysprite-studio-kernel", "polysprite"],
+        "browser": ["tests/e2e/test_*.py"],
+        "acceptance": ["tests/acceptance/platform/test_*.py"]
+      }
+    },
+    {
+      "name": "CPU kernels",
+      "paths": ["src-tauri/crates/kernels/src/**", "src-tauri/crates/kernels/tests/**"],
+      "tests": {
+        "rust": ["polysprite-kernels", "polysprite-studio-kernel", "polysprite-gpu", "polysprite"],
+        "plugins": ["tests/plugins/*.test.mjs"]
+      }
+    },
+    {
+      "name": "plugin engine",
+      "paths": ["src-tauri/crates/plugin-engine/src/**"],
+      "tests": {
+        "rust": ["polysprite-plugin-engine", "polysprite-studio-kernel", "polysprite"],
+        "browser": ["tests/e2e/test_*.py"],
+        "acceptance": ["tests/acceptance/platform/test_*.py"]
+      }
+    },
+    {
+      "name": "GPU worker crate (CPU-safe tests; the GPU check is separate)",
+      "paths": ["src-tauri/crates/gpu/src/**", "third_party/patches/**"],
+      "tests": {"rust": ["polysprite-gpu", "polysprite"]}
+    },
+    {
+      "name": "host and shell",
+      "paths": ["src-tauri/src/**"],
+      "tests": {"rust": ["polysprite"], "browser": ["tests/e2e/test_*.py"]}
+    },
+    {
+      "name": "plugin page shim",
+      "paths": ["app/ui/js/frame/**", "app/ui/js/plugin_frames.js", "app/ui/js/ps*.js"],
+      "tests": {
+        "kernel": ["tests/kernel/test_contract_guards.py"],
+        "plugins": ["tests/plugins/*.test.mjs"],
+        "browser": ["tests/e2e/test_*.py"]
+      }
+    },
+    {
+      "name": "shell page",
+      "paths": ["app/ui/index.html"],
+      "tests": {"kernel": ["tests/kernel/test_contract_guards.py"]}
+    },
+    {
+      "name": "shell scripts, styles and viewer",
+      "paths": ["app/ui/**"],
+      "tests": {"plugins": ["tests/plugins/test_ui_3d_kit.test.mjs"]}
+    },
+    {
+      "name": "2D plugin pages (browser tests only, as for any UI edit)",
+      "paths": ["plugins/concept/ui/**", "plugins/sprite/ui/**", "plugins/shared-2d/ui/**"],
+      "tests": {
+        "plugins": ["tests/plugins/test_plugin_ui_*.test.mjs"],
+        "browser": ["tests/e2e/test_concept_*.py", "tests/e2e/test_sprites_and_modular_modes.py"]
+      }
+    },
+    {
+      "name": "3D plugin pages (browser tests only, as for any UI edit)",
+      "paths": ["plugins/lowpoly/ui/**"],
+      "tests": {
+        "plugins": ["tests/plugins/test_plugin_ui_*.test.mjs", "tests/plugins/test_ui_3d_kit.test.mjs"],
+        "browser": ["tests/e2e/test_edit_model.py", "tests/e2e/test_texture_readiness.py", "tests/e2e/test_rig_ui.py",
+                    "tests/e2e/test_viewer.py", "tests/e2e/test_parts.py"]
+      }
+    },
+    {
+      "name": "capability plugins",
+      "paths": ["plugins/anima/**", "plugins/palette/**", "plugins/hunyuan3d/**", "plugins/skintokens/**"],
+      "tests": {
+        "plugins": ["tests/plugins/test_capabilities.test.mjs", "tests/plugins/test_palette_*.test.mjs"],
+        "acceptance": ["tests/acceptance/test_palette_*.py", "tests/acceptance/platform/test_setup_platform.py"]
+      }
+    },
+    {
+      "name": "concept plugin",
+      "paths": ["plugins/concept/**"],
+      "tests": {
+        "plugins": [
+          "tests/plugins/test_core_workflows.test.mjs",
+          "tests/plugins/test_plugin_ui_*.test.mjs",
+          "tests/plugins/test_generate_concept_main.test.mjs",
+          "tests/plugins/test_palette_*.test.mjs",
+          "tests/plugins/test_prompts_2d.test.mjs"
+        ],
+        "browser": ["tests/e2e/test_concept_*.py", "tests/e2e/test_lora_triggers.py"],
+        "http": ["tests/parity/test_concept_*.py", "tests/parity/test_palette_2d_http.py"],
+        "acceptance": ["tests/acceptance/test_concept*.py", "tests/acceptance/test_generate_concept.py"]
+      }
+    },
+    {
+      "name": "sprite plugin",
+      "paths": ["plugins/sprite/**"],
+      "tests": {
+        "plugins": ["tests/plugins/test_sprite.test.mjs", "tests/plugins/test_plugin_ui_*.test.mjs"],
+        "browser": ["tests/e2e/test_sprites_and_modular_modes.py"],
+        "http": ["tests/parity/test_sprite_http.py"],
+        "acceptance": ["tests/acceptance/test_sprite_workflow.py"]
+      }
+    },
+    {
+      "name": "lowpoly plugin",
+      "paths": ["plugins/lowpoly/**"],
+      "tests": {
+        "plugins": [
+          "tests/plugins/test_core_workflows.test.mjs",
+          "tests/plugins/test_plugin_ui_*.test.mjs",
+          "tests/plugins/test_ui_3d_kit.test.mjs"
+        ],
+        "browser": ["tests/e2e/test_edit_model.py", "tests/e2e/test_texture_readiness.py", "tests/e2e/test_rig_ui.py",
+                    "tests/e2e/test_viewer.py", "tests/e2e/test_parts.py"],
+        "http": ["tests/parity/test_mesh_http.py", "tests/parity/test_texture_http.py", "tests/parity/test_rig_http.py",
+                 "tests/parity/test_outfits_http.py"],
+        "acceptance": ["tests/acceptance/test_mesh.py", "tests/acceptance/test_texture.py", "tests/acceptance/test_rig.py",
+                       "tests/acceptance/test_outfits.py"]
+      }
+    },
+    {
+      "name": "2D shared library",
+      "paths": ["plugins/shared-2d/**"],
+      "tests": {
+        "plugins": ["tests/plugins/*.test.mjs"],
+        "browser": ["tests/e2e/test_concept_*.py", "tests/e2e/test_sprites_and_modular_modes.py"],
+        "http": ["tests/parity/test_concept_http.py", "tests/parity/test_sprite_http.py", "tests/parity/test_palette_2d_http.py"]
+      }
+    },
+    {
+      "name": "bundled plugins",
+      "paths": ["plugins/**"],
+      "tests": {"plugins": ["tests/plugins/*.test.mjs"]}
+    }
+  ],
+  "common_plugins": {
+    "kernel": ["tests/kernel/test_contract_guards.py"]
+  }
+}

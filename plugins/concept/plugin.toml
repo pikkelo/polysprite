@@ -1,0 +1,10 @@
+api = "1"
+name = "concept"
+default = "on"
+title = "Concept"
+version = "1.0.0"
+main = "plugin.js"
+description = "2D concept and style exploration for characters and props, with inpainting, pixel grid tuning, palette swap, and cutout editing."
+author = "Polysprite contributors"
+requires = ["anima", "palette", "shared-2d"]
+permissions = ["gpu", "projects", "library", "exports"]

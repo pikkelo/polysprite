@@ -1,0 +1,8 @@
+api = "1"
+name = "shared-2d"
+title = "2D Shared Code"
+version = "1.0.0"
+library = true
+default = "on"
+description = "Image, prompt, palette and preset helpers and the picture tools the 2D plugins share."
+author = "Polysprite contributors"

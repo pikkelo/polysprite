@@ -1,0 +1,44 @@
+api = "1"
+name = "hunyuan3d"
+default = "on"
+title = "Hunyuan3D Engine"
+version = "1.0.0"
+main = "plugin.js"
+description = "Headless Hunyuan3D shape generation, latent remeshing, and multi-view texture painting."
+author = "Polysprite contributors"
+permissions = ["gpu"]
+extra_data_types = [".glb"]
+
+[sources]
+third-party-models = ["https://huggingface.co/pikkelo/polysprite-third-party-models/resolve/784ab4ff02b7191dc6740f9d63b4d1934d2c6f52"]
+polysprite = ["https://huggingface.co/pikkelo/polysprite-models/resolve/a945cd05fda9e56e93fc3bff229c053de89122ed"]
+hunyuan3d = ["https://huggingface.co/tencent/Hunyuan3D-2/resolve/9cd649ba6913f7a852e3286bad86bfa9a2d83dcf"]
+
+[models.hy3d_shape]
+label = "Hunyuan3D-2mini Turbo (Shape)"
+dir = "hy3d_shape"
+lookup_preinstalled = true
+group = "3D model"
+required = false
+license = "Tencent-Hunyuan-Community"
+files = [
+  { path = "dinov2_giant_1022_q8_0.gguf", from = "third-party-models:hy3d_shape/dinov2_giant_1022_q8_0.gguf", size_bytes = 1241873920, sha256 = "341ee2730ad6c1ece8fe37c5f4e32dc8c2a2012e68c8c428087a84b0622f962e" },
+  { path = "dit_turbo_q8_0.gguf", from = "third-party-models:hy3d_shape/dit_turbo_q8_0.gguf", size_bytes = 611096000, sha256 = "2e87e63e96a45deab4079756c537d7c14ea3f29869c5a49b84c4e467a04d72a8" },
+  { path = "shape_vae_q8_0.gguf", from = "third-party-models:hy3d_shape/shape_vae_q8_0.gguf", size_bytes = 218017664, sha256 = "b2f8dc5d125afd509e328ca0753bb600585341946451bb04e7b179387b9f6b76" },
+]
+
+[models.hy3d_paint]
+label = "Hunyuan3D-2 Paint Turbo"
+dir = "hy3d_paint"
+group = "Texture"
+required = false
+license = "Tencent-Hunyuan-Community"
+files = [
+  { path = "unet/diffusion_pytorch_model-q8_0.gguf", from = "third-party-models:hy3d_paint/unet/diffusion_pytorch_model-q8_0.gguf", size_bytes = 3010970752, sha256 = "77c0f9c85e4e7dd739ae6f1aedaf9949f66ded12fa3d44d3c7fdcdfd85c5b6bf" },
+  { path = "model_index.json", from = "hunyuan3d:hunyuan3d-paint-v2-0-turbo/model_index.json", size_bytes = 620, sha256 = "e694bfd55557d302ba1ce6818f2eace695fb3b2839c38f4de9e66b5106e85f53", readable_side_file = true },
+  { path = "scheduler/scheduler_config.json", from = "hunyuan3d:hunyuan3d-paint-v2-0-turbo/scheduler/scheduler_config.json", size_bytes = 387, sha256 = "9a6a7268e4d7c1bc5000450927070e338dc57a51f4530078627c88f5828e792d", readable_side_file = true },
+  { path = "unet/config.json", from = "hunyuan3d:hunyuan3d-paint-v2-0-turbo/unet/config.json", size_bytes = 911, sha256 = "ce0c6d379e3b1d3e1f79338de70c80a1e36f17a6372439a8249b6fb0dfa1b608", readable_side_file = true },
+  { path = "vae/config.json", from = "hunyuan3d:hunyuan3d-paint-v2-0-turbo/vae/config.json", size_bytes = 553, sha256 = "424117cb534ce03497c41305ed868980123917b2b6abba4bbaa615e968772903", readable_side_file = true },
+  { path = "vae/diffusion_pytorch_model.fp16.safetensors", from = "third-party-models:hy3d_paint/vae/diffusion_pytorch_model.fp16.safetensors", size_bytes = 167467188, sha256 = "be75557b15ef6dcdda80fc4f0fb444d3ddb0e6e998c6ab438313e9bcf3c12efa" },
+  { path = "preview_tae.safetensors", from = "polysprite:hy3d_paint/preview_tae.safetensors", size_bytes = 2451758, sha256 = "facd4c5ed56e10e6d840844a55c86adba5266c1c8c0cf9f289d8d03343fe26c7", optional = true },
+]

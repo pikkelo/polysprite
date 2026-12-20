@@ -1,0 +1,4 @@
+# `cargo xtask <command>` from the repo root: dev tooling that works the same on Windows, Linux and SteamOS (xtask/).
+# Only the alias lives here, so this file isn't a native build input: build settings belong to the build scripts.
+[alias]
+xtask = "run --quiet --manifest-path xtask/Cargo.toml --target-dir .work/target-xtask --"

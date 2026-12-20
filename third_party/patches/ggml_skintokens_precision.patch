@@ -1,0 +1,79 @@
+--- a/src/ggml-vulkan/ggml-vulkan.cpp
++++ b/src/ggml-vulkan/ggml-vulkan.cpp
+@@ -2434,9 +2434,9 @@
+         uint32_t push_constant_size, uint32_t param_count,
+         const spec_fn_t& spec_fn,
+         bool disable_robustness = false, bool require_full_subgroups = false, uint32_t required_subgroup_size = 0,
+-        bool create_aligned = true, bool pin_subgroup_to_warp = false
++        bool create_aligned = true, bool pin_subgroup_to_warp = false, bool precise_f32 = false
+     ) {
+-        auto& vec = device->pipeline_matmul[key];
++        auto& vec = precise_f32 ? device->pipeline_matmul_f32_precise : device->pipeline_matmul[key];
+         const bool first_call = vec.empty();
+         for (size_t i = 0; i < tile_configs.size(); i++) {
+             const auto& tc = tile_configs[i];
+@@ -3015,6 +3015,22 @@
+             }
+         }
+     }
++    // Polysprite: preserve F32 operands only for explicitly precise graphs.
++    // Keep the scalar pipeline alignment requirements, not just its K tile size.
++    if (device->coopmat2 || device->coopmat_support) {
++        const uint32_t wm = device->subgroup_size == 8 ? 8 : 32;
++        const std::vector<vk_tile_config> precise_tiles = {
++            {{subgroup_size_32, 32, 32, 16, wm, 32, 2, 2, 2, 1, subgroup_size_8}, {32, 32, 1}, 32},
++            {{128, 64, 64, 16, subgroup_size_8, 32, 2, 4, 2, 1, subgroup_size_8}, {64, 64, 1}, 64},
++            {{128, 128, 128, 16, subgroup_size_8 * 2, 64, 2, 4, 4, 1, subgroup_size_8}, {128, 128, 1}, 128},
++        };
++        spec_fn_t scalar_spec = [&](const std::vector<uint32_t>& wt, bool aligned) {
++            auto spec = wt; spec.push_back(aligned ? 1u : 0u); return spec;
++        };
++        create_mm_pipelines({GGML_TYPE_F32, GGML_TYPE_F32, false, false}, precise_tiles,
++            "matmul_f32_precise", matmul_f32_f32_fp32_len, matmul_f32_f32_fp32_data,
++            sizeof(vk_mat_mat_push_constants), 3, scalar_spec, false, false, 0, true, false, true);
++    }
+ #undef FOR_EACH_LUT_TYPE
+ #undef FOR_EACH_LUT_TYPE_NONFP4
+ #undef FOR_EACH_LUT_FP4_TYPE
+@@ -6806,7 +6821,10 @@
+         src1_uma = d_Qy != nullptr;
+     }
+ 
+-    const bool x_non_contig = (ctx->device->coopmat2 && src0->type == GGML_TYPE_F32) ||
++    const bool precise_f32 = ggml_prec_get_acc(dst) == GGML_PREC_F32 &&
++                             ggml_prec_get_src(dst, 1) == GGML_PREC_F32 &&
++                             src0->type == GGML_TYPE_F32 && src1->type == GGML_TYPE_F32;
++    const bool x_non_contig = (ctx->device->coopmat2 && !precise_f32 && src0->type == GGML_TYPE_F32) ||
+                               !ggml_vk_dim01_contiguous(src0);
+     // If src0 is BF16, try to use a BF16 x BF16 multiply
+     ggml_type f16_type = src0->type == GGML_TYPE_BF16 ? GGML_TYPE_BF16 : GGML_TYPE_F16;
+@@ -6817,7 +6835,7 @@
+     // coopmat shaders are fast enough that memory bandwidth reduction from f16 activations helps
+     const bool prefer_f16_b = is_coopmat && ggml_is_quantized(src0->type) && src1->type == GGML_TYPE_F32;
+ 
+-    const ggml_type y_kernel_type = ggml_vk_mul_mat_b_type(ctx, src0->type, src1, f16_type,
++    const ggml_type y_kernel_type = precise_f32 ? GGML_TYPE_F32 : ggml_vk_mul_mat_b_type(ctx, src0->type, src1, f16_type,
+                                         ggml_prec_get_acc(dst), false, can_quantize_y, prefer_f16_b);
+ 
+     const bool quantize_y       = y_kernel_type == GGML_TYPE_Q8_1;
+@@ -6826,7 +6844,9 @@
+     GGML_ASSERT(!prepare_y || (y_needs_reformat && y_kernel_type == GGML_TYPE_F16));
+ 
+     const std::vector<vk_matmul_pipeline_pair>* mmp_map =
+-        ggml_vk_get_mul_mat_mat_pipeline_map(ctx, src0->type, y_kernel_type, ggml_prec_get_acc(dst));
++        precise_f32 && !ctx->device->pipeline_matmul_f32_precise.empty() ?
++            &ctx->device->pipeline_matmul_f32_precise :
++            ggml_vk_get_mul_mat_mat_pipeline_map(ctx, src0->type, y_kernel_type, ggml_prec_get_acc(dst));
+ 
+     const bool qx_needs_dequant = mmp_map == nullptr || x_non_contig;
+     const bool qy_needs_dequant = y_needs_reformat;
+--- a/src/ggml-vulkan/ggml-vulkan-types.h
++++ b/src/ggml-vulkan/ggml-vulkan-types.h
+@@ -825,6 +825,7 @@
+     matmul_tile_selector_t matmul_tile_selector;
+     matmul_tile_selector_t matmul_id_tile_selector;
+ 
++    std::vector<vk_matmul_pipeline_pair> pipeline_matmul_f32_precise;
+     vk_pipeline pipeline_matmul_split_k_reduce;
+     vk_pipeline pipeline_quantize_q8_1_x4;
+     vk_pipeline pipeline_fa_pad_kv;

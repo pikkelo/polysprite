@@ -1,0 +1,7 @@
+name = "f2-history"
+title = "F2 history fixture"
+version = "1.0.0"
+api = "1"
+main = "plugin.js"
+default = "on"
+permissions = ["projects"]

@@ -1,0 +1,8 @@
+name = "f2-mesh-kernels"
+title = "F2 mesh kernel fixture"
+version = "1.0.0"
+api = "1"
+main = "plugin.js"
+default = "on"
+requires = ["shared-2d"]
+permissions = ["projects"]

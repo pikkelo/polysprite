@@ -1,0 +1,8 @@
+name = "shared-agent"
+version = "0.1.0"
+api = "1"
+library = true
+title = "Agent Shared Code"
+description = "Tool discovery and project state for agents."
+author = "Polysprite contributors"
+default = "on"

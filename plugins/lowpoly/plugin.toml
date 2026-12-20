@@ -1,0 +1,120 @@
+api = "1"
+name = "lowpoly"
+default = "on"
+title = "3D Low-Poly"
+version = "1.0.0"
+main = "plugin.js"
+description = "Low-poly pixel-art 3D characters and props: T-poses, 3D meshes, textures, palettes, rigs, animations, and exports."
+author = "Polysprite contributors"
+requires = ["anima", "palette", "hunyuan3d", "skintokens", "shared-2d"]
+permissions = ["gpu", "llm", "library", "projects", "exports"]
+extra_data_types = [".glb", ".npz"]
+
+# The painter and its size (paint_backend, paint_resolution, paint_resolution_hunyuan):
+# 0 = not chosen yet (the size then follows quality and the GPU memory tier).
+[settings.paint_backend]
+title = "Texture painter"
+type = "enum"
+default = "anima_mvpaint"
+choices = ["anima_mvpaint", "hunyuan"]
+
+[settings.paint_resolution]
+title = "Anima MV-Paint view size"
+type = "integer"
+default = 0
+min = 0
+max = 1024
+
+[settings.paint_resolution_hunyuan]
+title = "Hunyuan paint view size"
+type = "integer"
+default = 0
+min = 0
+max = 1024
+
+# Tuned heuristics (POLYSPRITE_H_<ID> upper case overrides the saved value).
+
+[settings.decimate_planar_character]
+title = "Planar weight of the low-poly decimation on characters (0 = off)"
+type = "number"
+default = 0.002
+min = 0.0
+max = 0.1
+heuristic = true
+applies = "building the low-poly mesh (Generate 3D Mesh, import, re-decimate)"
+
+[settings.decimate_planar_prop]
+title = "Planar weight of the low-poly decimation on props (0 = off)"
+type = "number"
+default = 0.002
+min = 0.0
+max = 0.1
+heuristic = true
+applies = "building the low-poly mesh (Generate 3D Mesh, import, re-decimate)"
+
+[settings.uv_layout_character]
+title = "Low-poly UV layout on characters"
+type = "enum"
+default = "axis"
+choices = ["axis", "panels", "xatlas"]
+heuristic = true
+applies = "building the low-poly mesh"
+
+[settings.uv_layout_prop]
+title = "Low-poly UV layout on props"
+type = "enum"
+default = "panels"
+choices = ["axis", "panels", "xatlas"]
+heuristic = true
+applies = "building the low-poly mesh"
+
+[settings.bake_fill]
+title = "How the texture bake fills areas no view saw: harmonic (each material spread smoothly from its surrounding colors) or flat (nearest head-on color)"
+type = "enum"
+default = "harmonic"
+choices = ["flat", "harmonic"]
+heuristic = true
+applies = "baking the texture"
+
+[settings.bake_leak_fix]
+title = "Before the texture bake, clean paint that a view carried across an occlusion edge (a tail painted over an arm's outline) back to the nearer surface's own color"
+type = "enum"
+default = "on"
+choices = ["on", "off"]
+heuristic = true
+applies = "baking the texture"
+
+[settings.bake_seam_blend]
+title = "Width of the blend where two painted views meet on the texture, in degrees"
+type = "number"
+default = 12.0
+min = 0.0
+max = 30.0
+heuristic = true
+applies = "baking the texture"
+
+[settings.bake_view_falloff]
+title = "How fast a painted view's weight drops as the surface turns away from it (higher: each view only paints what faces it)"
+type = "number"
+default = 6.0
+min = 1.0
+max = 12.0
+heuristic = true
+applies = "baking the texture"
+
+[settings.bake_front_weight]
+title = "How much the front view outweighs the others where they overlap, so the front's paint wins"
+type = "number"
+default = 32.0
+min = 1.0
+max = 64.0
+heuristic = true
+applies = "baking the texture"
+
+[settings.mv_tone_match]
+title = "Recover washed-out contrast on cfg=1.0 Anima MV-Paint views when no limited palette is set (off by default for V10; enable only for older low-contrast adapters)"
+type = "enum"
+default = "off"
+choices = ["off", "on"]
+heuristic = true
+applies = "painting the texture"

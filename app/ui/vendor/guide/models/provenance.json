@@ -1,0 +1,106 @@
+{
+  "created_with": "Polysprite app actions",
+  "models": {
+    "courier.glb": {
+      "triangles": 3000,
+      "atlas_sizes": [
+        [
+          128,
+          128
+        ]
+      ],
+      "bones": 22,
+      "clips": [
+        "Idle_Breathe",
+        "Walk_Cycle",
+        "Run_Cycle"
+      ],
+      "sha256": "4b6c6330e10c3f9e5dc8461dd64577a51cf882166ef7fcbe19a4468bdd4537b6",
+      "reference": "Character illustration from the Getting Started guide"
+    },
+    "frog.glb": {
+      "triangles": 800,
+      "atlas_sizes": [
+        [
+          256,
+          256
+        ]
+      ],
+      "bones": 0,
+      "clips": [],
+      "sha256": "7b7d7bf680fc92ec3c1524fb48f235b5a8926729d70339e2910ff7722bc42b1e",
+      "reference": "Character illustration from the Getting Started guide"
+    },
+    "tank.glb": {
+      "triangles": 2400,
+      "atlas_sizes": [
+        [
+          256,
+          256
+        ]
+      ],
+      "bones": 0,
+      "clips": [],
+      "seed": 101,
+      "sha256": "aee0528e99c874218f344be2856fa04628bf398c994fb8a0b8bc447f4871a4e8",
+      "reference": "Toon Tank prop generated in Polysprite"
+    },
+    "chest.glb": {
+      "triangles": 1200,
+      "atlas_sizes": [
+        [
+          256,
+          256
+        ]
+      ],
+      "bones": 3,
+      "clips": [
+        "Open",
+        "Close"
+      ],
+      "seed": 2048,
+      "knife_cuts": 1,
+      "sha256": "7d51168dffc53de7196f6fa449c674e8c901f5806df48d459f64f3ce19567e46",
+      "reference": "Loot Chest prop generated and cut in Polysprite",
+      "interior_touchup": true
+    }
+  },
+  "guide_concept": {
+    "file": "../warrior-cleaned-concept.png",
+    "seed": 4441,
+    "input_size": [
+      512,
+      512
+    ],
+    "pixel_art": true,
+    "user_cleaned": true,
+    "sha256": "59b4b303306d89a19ad1c92523be0a62e5796d98427348be0fa2fce1822c1828",
+    "model": "Anima"
+  },
+  "prop_guide_concept": {
+    "file": "../chest-concept.png",
+    "seed": 2048,
+    "input_size": [
+      512,
+      512
+    ],
+    "pixel_art": true,
+    "user_cleaned": false,
+    "sha256": "f7a517329cf4b9c3d64da3aabcb1f1904723177585c3cc72df351678995b4e95",
+    "model": "Anima"
+  },
+  "guide_views": {
+    "frog_yaw": -5,
+    "courier_yaw": -40,
+    "courier_clip": "Walk_Cycle",
+    "tank_yaw": 35,
+    "chest_yaw": -36,
+    "chest_clip": "Open"
+  },
+  "fallback_renders": {
+    "../frog-model.png": "frog.glb",
+    "../courier-rig.png": "courier.glb",
+    "../tank-model.png": "tank.glb",
+    "../chest-parts.png": "chest.glb"
+  }
+}

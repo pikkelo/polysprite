@@ -1,0 +1,43 @@
+{
+  "productName": "Polysprite",
+  "version": "0.1.0",
+  "identifier": "com.polysprite.studio",
+  "build": {
+    "frontendDist": "../app/ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Polysprite — Character Studio",
+        "url": "boot.html",
+        "width": 1540,
+        "height": 940,
+        "minWidth": 960,
+        "minHeight": 600,
+        "center": true,
+        "resizable": true,
+        "backgroundColor": "#1a1517",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --webrtc-ip-handling-policy=disable_non_proxied_udp --proxy-server=http://127.0.0.1:9"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "Polysprite contributors",
+    "copyright": "Copyright (C) 2026 Polysprite contributors",
+    "license": "MIT",
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ]
+  }
+}

@@ -1,0 +1,87 @@
+api = "1"
+name = "anima"
+default = "on"
+title = "Anima Image Engine"
+version = "1.0.0"
+main = "plugin.js"
+description = "2D image generation, masked inpainting, multi-view painting, transparency cutout, and custom style discovery."
+author = "Polysprite contributors"
+requires = ["shared-2d"]
+permissions = ["gpu"]
+
+[sources]
+anima = ["https://huggingface.co/circlestone-labs/Anima/resolve/31a2741c28d47202d98c3a5618f4532d5589ebc5"]
+third-party-models = ["https://huggingface.co/pikkelo/polysprite-third-party-models/resolve/784ab4ff02b7191dc6740f9d63b4d1934d2c6f52"]
+polysprite = ["https://huggingface.co/pikkelo/polysprite-models/resolve/a945cd05fda9e56e93fc3bff229c053de89122ed"]
+anima-ref-adapter = ["https://huggingface.co/ElectronGirl/anima-ref-adapter/resolve/b729afd0c3307f27438df42697ccafaecf051d26"]
+snapref-v3 = ["https://huggingface.co/0ppxnhximxr/snapref-v3/resolve/b956e7786a0fe55ce3f02178dcb75015c2369932"]
+
+[models.anima]
+label = "Anima Turbo 1.1"
+dir = "anima"
+group = "Concept & portraits"
+required = true
+license = "CircleStone Labs Non-Commercial License"
+files = [
+  { path = "anima-turbo-v1.1-q8_0.gguf", from = "third-party-models:anima/anima-turbo-v1.1-q8_0.gguf", size_bytes = 2239486752, sha256 = "9c7a7287ca1c12465082ed91b1d26648d9b376eb1684d35be876c2c9a04dc135", discover = { include = "(?i)^anima[^/]*$" } },
+  { path = "qwen_3_06b_base.safetensors", from = "anima:split_files/text_encoders/qwen_3_06b_base.safetensors", size_bytes = 1192135096, sha256 = "cd2a512003e2f9f3cd3c32a9c3573f820bb28c940f73c57b1ddaa983d9223eba", discover = { include = "(?i)^qwen[-_]3[-_]06b[-_]base[^/]*$" } },
+  { path = "vae/qwen_image_vae.safetensors", from = "anima:split_files/vae/qwen_image_vae.safetensors", size_bytes = 253806246, sha256 = "a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f" },
+]
+
+[models.anima_adapters]
+label = "Anima Adapters & Decoders"
+dir = "anima"
+group = "Concept & portraits"
+required = true
+license = "CircleStone Labs Non-Commercial License"
+files = [
+  { path = "adapters/alpha.safetensors", from = "polysprite:anima/adapters/alpha.safetensors", size_bytes = 132163088, sha256 = "8b499df45b3133dfc89fc8723fb2ec70edf1075f635acadb3c51cee01b615e7b" },
+  { path = "loras/pixel_art.safetensors", from = "polysprite:anima/loras/pixel_art.safetensors", size_bytes = 91850928, sha256 = "b0dfb6caff69e6006fabbc782d15de44997cfcd8a6f230d0913f9f158e847d5c" },
+  { path = "adapters/front_tpose.safetensors", from = "polysprite:anima/adapters/front_tpose.safetensors", size_bytes = 45975536, sha256 = "aa9946c5ad21531941295e5cb51d6a05f029dad1dff6e6fd30748db6bb38f1b0", pin_sha256 = true },
+  { path = "vae/pixel_alpha_tae.safetensors", from = "polysprite:anima/vae/pixel_alpha_tae.safetensors", size_bytes = 8459818, sha256 = "03bc5a06e45a095340711163a78aae13b86e2d9517329b139d20dcd38f40fcab" },
+  { path = "vae/pixel_tae.safetensors", from = "polysprite:anima/vae/pixel_tae.safetensors", size_bytes = 8032318, sha256 = "a4b3e9cea8325fc439851b8b735e109a8e8d7b2754f7def519331ece71041663", optional = true },
+  { path = "vae/alpha_tae.safetensors", from = "polysprite:anima/vae/alpha_tae.safetensors", size_bytes = 3364704, sha256 = "c35b344d1348eaffb70493de564cf3b8398b997e8588ac5345c31c5502104f43", optional = true },
+  { path = "loras/gamecg.safetensors", from = "polysprite:anima/loras/gamecg.safetensors", size_bytes = 45975536, sha256 = "6a9b8ce2d5445e9e17080be48be5ca8e544c91d8dd360a9af102255286d7ce21", optional = true },
+  { path = "loras/pixel_painterly.safetensors", from = "polysprite:anima/loras/pixel_painterly.safetensors", size_bytes = 45975552, sha256 = "69fa4aee78e6df53663a68e2f46df4a670989a88589a54cfe737617e37ea1272", optional = true },
+  { path = "loras/pixel_retro.safetensors", from = "polysprite:anima/loras/pixel_retro.safetensors", size_bytes = 45975552, sha256 = "d7985c8f0e571602ca6e63a829fd158506f68a42999dbd46204c3c571acbbbcc", optional = true },
+]
+
+[models.anima_ref]
+label = "Anima Reference Adapter v2"
+dir = "anima"
+group = "Concept & portraits"
+required = true
+license = "CircleStone Labs Non-Commercial License"
+files = [
+  { path = "adapters/anima_ref_adapter_v2_r64.safetensors", from = "anima-ref-adapter:anima_ref_adapter_v2_r64.safetensors", size_bytes = 183605032, sha256 = "71dda6079e18d354e16e3347bc49a9b710afd9495c378efbb833d30cac9cb81b" },
+]
+
+[models.anima_snapref]
+label = "SnapRef v3 (Style & Reference)"
+dir = "anima"
+group = "Concept & portraits"
+required = true
+license = "CircleStone Labs Non-Commercial License"
+files = [
+  { path = "adapters/snapref_v3_fp8.safetensors", from = "snapref-v3:snapref_v3_fp8.safetensors", size_bytes = 391988064, sha256 = "453284ed07ca4ffc3e7f51ab1f141d8f08c8cd5e4341fdc74f65a292c209bec8", discover = { include = "(?i)^adapters/snapref[-_]v3[^/]*$" } },
+]
+
+[models.anima_vace_depth]
+label = "Anima VACE Depth ControlNet"
+dir = "anima"
+group = "Texture"
+required = true
+license = "CircleStone Labs Non-Commercial License"
+files = [
+  { path = "adapters/anima-vace-depth-q8_0.gguf", from = "third-party-models:anima/anima-vace-depth-q8_0.gguf", size_bytes = 316744384, sha256 = "5bfe05dad1e4655c2065c03c2ff5e16968eb8445d56c4b87de9c249b31dbf31d", discover = { include = "(?i)^adapters/anima[-_]vace[-_]depth[^/]*$" } },
+]
+
+[models.anima_mvpaint]
+label = "Anima MV-Paint"
+dir = "anima"
+group = "Texture"
+required = false
+license = "CircleStone Labs Non-Commercial License"
+files = [
+  { path = "adapters/mvpaint.safetensors", from = "polysprite:anima/adapters/mvpaint.safetensors", size_bytes = 116757928, sha256 = "2d0b4c436e1e7bc67e3dc0f2516fbd8de24d45f9f2ec8aa757856270351731ae" },
+]

@@ -1,0 +1,125 @@
+/* Frameless documents share the shell's Sprite Workshop styles. This sheet sizes their slots. */
+@import url("../vendor/fonts/fonts.css");
+@import url("style.css");
+@import url("theme.css");
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: auto;
+  display: block;
+  overflow: hidden;
+  background: transparent !important;
+}
+
+#app {
+  color: var(--ps-text);
+  font-family: var(--ps-font-ui);
+  font-size: 13px;
+}
+
+/* ---- Slot & split-region sizing rules ---- */
+
+/* Cards, sidebar sections, and vertical rail widgets: grow with content */
+html[data-slot="step.card"] #app,
+html[data-slot="step.body"] #app,
+html[data-region="sidebar"] #app,
+html[data-region="rail"] #app,
+html[data-region="panel"] #app {
+  display: flow-root;
+}
+
+/* Horizontal options bar: one compact row */
+html[data-slot="rail.tool"] body,
+html[data-slot="tool.options"] body,
+html[data-region="options"] body,
+html[data-region="rail-options"] body {
+  display: inline-block;
+}
+html[data-slot="rail.tool"] #app,
+html[data-slot="tool.options"] #app,
+html[data-region="options"] #app,
+html[data-region="rail-options"] #app {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  min-height: 28px;
+}
+html[data-slot="rail.tool"] #app.options-row,
+html[data-slot="tool.options"] #app.options-row,
+html[data-region="options"] #app.options-row,
+html[data-region="rail-options"] #app.options-row {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  position: static;
+  z-index: auto;
+}
+
+/* Full viewport / workbench / gallery frames: fill available space */
+html[data-slot^="screen."],
+html[data-slot^="screen."] body,
+html[data-region="viewport"],
+html[data-region="viewport"] body {
+  height: 100%;
+}
+html[data-slot^="screen."] #app,
+html[data-region="viewport"] #app {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+html[data-slot="screen.workbench"] #app,
+html[data-region="viewport"] #app {
+  background: var(--ps-bg-0);
+  color: var(--ps-text);
+  font-family: var(--ps-font-ui);
+}
+
+/* Icon sprite provided by the frame bootstrap */
+#ps-icons {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Direct Shadow DOM workbench extensions */
+:host(.ps-ext-host) {
+  display: block;
+  color: var(--ps-text);
+  font-family: var(--ps-font-ui);
+  font-size: 13px;
+}
+:host(.ps-ext-host[hidden]) {
+  display: none !important;
+}
+:host(.ps-ext-host[data-region="options"]),
+:host(.ps-ext-host[data-region="rail-options"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  min-height: 28px;
+}
+:host(.ps-ext-host[data-region="options"]) .ps-ext-root,
+:host(.ps-ext-host[data-region="rail-options"]) .ps-ext-root {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  min-height: 28px;
+}
+:host(.ps-ext-host[data-region="options"]) .options-row,
+:host(.ps-ext-host[data-region="rail-options"]) .options-row {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  position: static;
+  z-index: auto;
+}
+/* ==== /PLUGIN-FRAME ==== */

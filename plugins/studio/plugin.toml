@@ -1,0 +1,21 @@
+name = "studio"
+version = "0.1.0"
+api = "1"
+main = "plugin.js"
+title = "Studio"
+description = "Agent tools and studio settings."
+author = "Polysprite contributors"
+default = "on"
+requires = ["shared-agent"]
+permissions = ["projects", "library", "gpu", "agent"]
+
+[settings.default_quality]
+type = "enum"
+title = "Default quality"
+default = ""
+choices = ["", "fast", "standard"]
+
+[settings.default_project_kind]
+type = "string"
+title = "Default project kind"
+default = ""

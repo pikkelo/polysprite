@@ -1,0 +1,97 @@
+#!/bin/sh
+# Polysprite pre-commit hook (installed by `cargo xtask install-hooks`).
+#
+# Runs fast offline checks on every commit:
+#   - rejects references to the Python engine (py-legacy, runtime/python, `import engine`);
+#   - checks staged files/diffs for local machine paths, secrets, and forbidden files
+#     (scripts/pre_commit_check.py).
+#
+# When local model weights are present and a commit changes generation code, also enforces the GPU
+# check (cargo xtask gpu-check). Contributors without local models see a one-line notice and skip
+# the GPU check automatically.
+#   - POLYSPRITE_GPU_SMOKE=skip commits without the GPU check; =run runs it without asking.
+
+root=$(git rev-parse --show-toplevel) || exit 1
+
+legacy=$(git diff --cached -U0 --no-color -- . ':(exclude)*.md' ':(exclude)scripts/hooks/pre-commit' \
+    | grep -E '^\+[^+]' \
+    | grep -iE 'py-legacy|runtime[\\/]+python([^0-9a-z_.]|$)|^\+\s*(from|import) engine\b' \
+    | head -5)
+if [ -n "$legacy" ]; then
+    echo "[pre-commit] Not committed: these added lines reference the retired Python engine:" >&2
+    printf '%s\n' "$legacy" | sed 's/^/    /' >&2
+    echo "  Use the Rust Studio Kernel and JS plugins." >&2
+    exit 1
+fi
+
+common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || common=""
+main_root=${common:+$(dirname "$common")}
+
+py="$POLYSPRITE_TEST_PYTHON"
+if [ -z "$py" ] && [ -n "$main_root" ]; then
+    for cand in "$main_root/.work/venv/tests/Scripts/python.exe" "$main_root/.work/venv/tests/bin/python"; do
+        [ -x "$cand" ] && py="$cand" && break
+    done
+fi
+scan_py="$py"
+if [ ! -x "$scan_py" ]; then
+    scan_py=$(command -v python3 2>/dev/null || command -v python 2>/dev/null || true)
+fi
+if [ -n "$scan_py" ]; then
+    "$scan_py" -u "$root/scripts/pre_commit_check.py" || exit 1
+fi
+
+# GPU smoke check applies only when the local machine has the test venv and model weights available.
+has_models=""
+if [ -n "$POLYSPRITE_MODELS_ROOT" ] && [ -d "$POLYSPRITE_MODELS_ROOT" ]; then
+    has_models="1"
+elif [ -n "$main_root" ] && { [ -d "$main_root/data/models/anima" ] || [ -d "$main_root/data/anima" ]; }; then
+    has_models="1"
+fi
+
+if [ "$POLYSPRITE_GPU_SMOKE" = "skip" ]; then
+    echo "[pre-commit] GPU check skipped (POLYSPRITE_GPU_SMOKE=skip)." >&2
+    exit 0
+fi
+
+if [ -z "$has_models" ]; then
+    echo "[pre-commit] Skipping local GPU check (no local models folder found)." >&2
+    exit 0
+fi
+
+if [ ! -x "$py" ]; then
+    echo "[pre-commit] The test venv is missing; run cargo xtask setup-python once (needs the internet) or set POLYSPRITE_TEST_PYTHON." >&2
+    exit 1
+fi
+check() { "$py" -u "$root/scripts/gpu_check.py" "$@"; }
+
+check status >&2 && exit 0
+
+run_then_recheck() {
+    check run || { echo "[pre-commit] Not committed: the GPU check failed." >&2; exit 1; }
+    check status >&2 && exit 0
+    echo "[pre-commit] Not committed: the check passed on the files on disk, but the commit leaves" >&2
+    echo "  some generation code (src-tauri or plugins) unstaged. Stage it, or commit with POLYSPRITE_GPU_SMOKE=skip." >&2
+    exit 1
+}
+
+if [ "$POLYSPRITE_GPU_SMOKE" = "run" ]; then
+    run_then_recheck
+fi
+
+if [ -t 2 ] && (: </dev/tty) 2>/dev/null; then
+    printf '[pre-commit] Is the GPU free? r = run the check now, s = skip it this time, anything else cancels: ' >&2
+    read -r reply </dev/tty
+    case "$reply" in
+        r|R|run) run_then_recheck ;;
+        s|S|skip) echo "[pre-commit] GPU check skipped." >&2; exit 0 ;;
+        *) echo "[pre-commit] Not committed." >&2; exit 1 ;;
+    esac
+fi
+
+cat >&2 <<'MSG'
+[pre-commit] Not committed: there's no terminal to ask whether the GPU is free.
+  Confirm the GPU is free, run  cargo xtask gpu-check  and commit again once it passes.
+  To commit without the check:  POLYSPRITE_GPU_SMOKE=skip git commit ...
+MSG
+exit 1

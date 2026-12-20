@@ -1,0 +1,12 @@
+.mirror-controls{display:flex;align-items:center;gap:0;flex:none}
+#mirror-center-menu{margin:0}
+.edit-bar #btn-mirror-menu{min-width:26px;width:26px;padding:0;text-align:center;user-select:none}
+#mirror-center-menu>.mirror-center-pop{width:248px;min-width:248px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.mirror-center-pop>button{width:100%;min-height:32px;text-align:left}
+.mirror-center-pop>label{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:8px;margin-top:4px}
+.mirror-center-number{display:grid;grid-template-columns:28px minmax(40px,1fr) 28px;min-width:0;align-items:center;gap:3px}
+.mirror-center-number input{width:100%;min-width:0;height:32px;font:13px var(--ps-font-mono)}
+#mirror-center-menu .mirror-center-number button{width:28px;min-width:28px;height:32px;padding:0;text-align:center}
+#mirror-center-handle{position:absolute;width:48px;height:28px;padding:0;z-index:15;touch-action:none;cursor:ew-resize;color:var(--ps-sel);user-select:none;transform:translate(-50%,-50%)}
+#mirror-center-handle svg{display:block;width:44px;height:24px;fill:none;stroke:currentColor;stroke-width:2;pointer-events:none}
+#mirror-center-value{position:absolute;z-index:14;padding:3px 5px;pointer-events:none;user-select:none;background:var(--ps-bg-1);color:var(--ps-sel);font:12px var(--ps-font-mono);transform:translate(-50%,-100%)}

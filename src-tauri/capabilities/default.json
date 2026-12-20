@@ -1,0 +1,10 @@
+{
+  "identifier": "default",
+  "description": "Local startup page permissions. The shell grants the Studio window its permissions for the running server port.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-engine-startup",
+    "core:window:allow-destroy"
+  ]
+}

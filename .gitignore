@@ -1,0 +1,55 @@
+# Runtime data, raw upstream weights staging, temp workspaces, user projects, and logs
+/data/
+/models_raw/
+/projects/
+/logs/
+/exports/
+/settings.json
+
+# The exe's runtime folder (MSVC DLLs, ONNX Runtime) and Python environments & caches
+/runtime/
+/venv/
+/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Compiled extensions & build artifacts
+build/
+dist/
+*.egg-info/
+*.so
+
+# Tauri / Rust build artifacts
+/src-tauri/target*/
+/src-tauri/cef/target/
+/src-tauri/cef/gen/
+/polysprite.exe
+/src-tauri/gen/schemas/
+
+# Cross-vendor native inference build checkouts
+/third_party/sd.cpp/
+/third_party/skintokens/
+/third_party/llama.cpp/
+
+# Task worktrees, caches, published hosts, sandboxes and scratch
+/.work/
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+*.tmp
+*.part
+
+# Developer-mode opt-in marker (machine-local paths; see README "Developer mode")
+/dev.local
+/CLAUDE.local.md
+
+# e2e smoke suite (tests/e2e): failure screenshots / logs
+/tests/e2e/_artifacts/
+
+# Parity test outputs (generated PNGs, logs, comparison sheets)
+/tests/parity/out_*/
+
+# Local source/runtime verification stamps for native GPU-check artifacts
+*.gpu-check.json

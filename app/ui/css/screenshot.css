@@ -1,0 +1,85 @@
+.screenshot-editor {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--ps-bg-1);
+  color: var(--ps-text);
+}
+.screenshot-editor::backdrop { background: transparent; }
+.screenshot-surface {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+  outline: none;
+}
+.screenshot-surface canvas, .screenshot-selection {
+  position: absolute;
+  pointer-events: none;
+}
+.screenshot-surface canvas { inset: 0; width: 100%; height: 100%; }
+.screenshot-selection {
+  box-shadow: 0 0 0 100vmax #09070a99, inset 0 0 0 1px #fff1df;
+  outline: 1px solid #201719;
+}
+.screenshot-selection::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  --grip: linear-gradient(#fff1df, #fff1df);
+  background:
+    var(--grip) left top / 8px 2px, var(--grip) left top / 2px 8px,
+    var(--grip) right top / 8px 2px, var(--grip) right top / 2px 8px,
+    var(--grip) left bottom / 8px 2px, var(--grip) left bottom / 2px 8px,
+    var(--grip) right bottom / 8px 2px, var(--grip) right bottom / 2px 8px;
+  background-repeat: no-repeat;
+}
+.screenshot-toolbar {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+}
+.screenshot-toolbar[hidden], .screenshot-error[hidden] { display: none; }
+.screenshot-toolbar button.small {
+  box-sizing: border-box;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+.screenshot-toolbar button.screenshot-swatch { width: 24px; height: 24px; }
+.screenshot-toolbar .screenshot-swatch::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  background: var(--ink);
+}
+.screenshot-toolbar button[aria-pressed="true"] { --f: var(--f-btn-selected); color: var(--ps-sel); }
+.screenshot-toolbar .screenshot-swatch[aria-pressed="true"]::before {
+  outline: 1px solid var(--ps-text);
+  outline-offset: 2px;
+}
+.screenshot-divider { width: 1px; height: 20px; margin: 0 3px; background: var(--ps-line); }
+.screenshot-error {
+  position: absolute;
+  top: auto;
+  left: auto;
+  bottom: 64px;
+  right: 8px;
+  margin: 0;
+  padding: 6px;
+  max-width: min(420px, 90%);
+  color: var(--ps-err);
+  pointer-events: none;
+}

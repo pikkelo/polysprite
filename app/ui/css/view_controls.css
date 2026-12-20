@@ -1,0 +1,82 @@
+/* Small task menus use the app's existing tiles and checkbox controls. */
+.view-menu > .hud-popover { padding:4px; gap:4px; box-sizing:border-box; }
+.view-preview { width:max-content; }
+.view-overlays { width:max-content; min-width:376px; max-width:calc(100vw - 24px); padding:2px 6px; gap:2px; }
+.ov-top-row { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:18px; white-space:nowrap; }
+.ov-top-row label.check-row { min-height:18px; margin:0; white-space:nowrap; }
+.view-overlays .view-backdrop { margin-top:0; min-height:20px; }
+.ov-base-box { padding:1px 6px; display:flex; flex-direction:column; gap:1px; }
+.ov-base-box.active { box-shadow:inset 3px 0 0 var(--ps-sel); padding-left:8px; }
+.ov-base-main { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:20px; }
+.ov-base-main label.check-row { min-height:20px; margin:0; white-space:nowrap; }
+.ov-base-modes { display:inline-flex; gap:2px; flex:none; }
+.edit-bar .view-menu .hud-popover .ov-base-modes .hud-btn { height:20px; min-height:20px; padding:0 6px; font-size:11.5px; }
+.ov-op-row { display:flex; align-items:center; gap:8px; padding-left:20px; min-height:14px; }
+.ov-op-row > span { color:var(--ps-text-2); font-size:11.5px; white-space:nowrap; }
+.ov-op-row input[type="range"] { flex:1; min-width:80px; margin:0; }
+.ov-op-row b { color:var(--ps-text); font:400 11.5px/1 var(--ps-font-mono); min-width:32px; text-align:right; }
+.view-checks { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; }
+.view-checks label.check-row { min-height:26px; margin:0; white-space:nowrap; }
+.view-choice { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.view-choice[hidden] { display:none; }
+.view-choice > span { color:var(--ps-text-2); font-size:12px; }
+.view-choice > div { display:flex; gap:2px; width:144px; }
+.edit-bar .view-menu .hud-popover .hud-btn { height:28px; min-height:28px; padding:2px 6px; font-size:12px; }
+.view-choice .hud-btn { flex:1; }
+.view-choice > .view-lighting { flex:1; width:auto; }
+.edit-bar .view-menu .hud-popover .view-lighting .hud-btn { flex:auto; padding:2px 3px; }
+.view-menu .hud-btn.active { color:var(--ps-sel); }
+.view-menu > summary[aria-disabled="true"] { pointer-events:none; }
+/* Camera navigation is anchored inside the view, outside the tool rail. */
+#view-navigation { position:absolute; right:2px; top:8px; width:104px; z-index:4; user-select:none; }
+#view-cube-stage { position:relative; width:104px; height:96px; perspective:380px; touch-action:none; cursor:grab; }
+#view-cube-stage:active { cursor:grabbing; }
+#view-cube { position:absolute; left:25px; top:17px; width:54px; height:54px; transform-style:preserve-3d; }
+#view-navigation .view-cube-face { position:absolute; inset:0; width:54px; height:54px; min-height:0; padding:0;
+  box-sizing:border-box; backface-visibility:hidden; transform-style:preserve-3d; transform:var(--face-transform);
+  font:700 11px var(--ps-font-ui); cursor:inherit; }
+/* Keep the approved stepped frame and its unfilled backing; never apply the shared pressed-button translation. */
+#view-navigation .view-cube-face::before { content:""; position:absolute;
+  inset:calc(-1 * var(--s) * var(--ps-px) - .5px); transform:translateZ(-.15px); pointer-events:none; }
+.view-cube-front { --face-transform:translateZ(27px); }
+.view-cube-back { --face-transform:rotateY(180deg) translateZ(27px); }
+.view-cube-right { --face-transform:rotateY(90deg) translateZ(27px); }
+.view-cube-left { --face-transform:rotateY(-90deg) translateZ(27px); }
+.view-cube-top { --face-transform:rotateX(90deg) translateZ(27px); }
+.view-cube-under { --face-transform:rotateX(-90deg) translateZ(27px); }
+#view-navigation .view-cube-face[aria-pressed="true"] { --f:var(--f-btn-selected); color:var(--ps-sel); }
+.view-camera-actions { display:flex; justify-content:center; align-items:center; gap:6px; }
+#view-navigation .view-camera-actions .hud-btn { width:36px; height:34px; min-height:34px; padding:0; display:grid; place-items:center; }
+.view-camera-actions svg { width:16px; height:16px; display:block; fill:currentColor; image-rendering:pixelated; pointer-events:none; }
+#light-ball { display:block; width:48px; height:48px; margin:8px auto 0; image-rendering:pixelated; touch-action:none; cursor:grab; }
+#light-ball:active { cursor:grabbing; }
+#light-ball[hidden] { display:none; }
+#light-ball:focus-visible { outline:2px solid var(--ps-sel); outline-offset:2px; }
+#view-cube-stage:focus-visible { outline:2px solid var(--ps-sel); outline-offset:-8px; }
+#view-navigation[hidden] { display:none!important; }
+
+/* Cut's right half is a separate side view; keep navigation on the main camera's half. */
+.viewport-view:has(.knife-split:not([hidden])) #view-navigation { right:calc(50% + 2px); }
+
+.preview-checks { grid-template-columns:repeat(3,max-content); justify-content:space-between; gap:6px; }
+.view-backdrop { display:flex; align-items:center; gap:6px; margin-top:2px; }
+.view-backdrop > span { margin-right:auto; color:var(--ps-text-2); font-size:12px; }
+.edit-bar .view-backdrop select { width:130px; min-width:0; height:28px; }
+/* Center the whole Bind Pose-to-Mirror group against equal side tracks. */
+#edit-bar { display:grid; grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr); }
+#edit-bar .edit-history { grid-column:1; justify-self:start; }
+#edit-bar > .toolbar-scroll-shell { grid-column:2; justify-self:center; width:max-content; max-width:100%; gap:inherit; }
+#edit-bar .edit-view-controls { flex:0 1 auto; width:max-content; justify-content:safe center; padding-inline:0; gap:inherit; }
+#edit-bar #anim-select { field-sizing:content; max-width:max-content; }
+#edit-bar .edit-commit { grid-column:3; justify-self:end; }
+#edit-bar .edit-pending { min-width:108px; justify-content:center; }
+.viewport-pane.is-narrow #edit-bar > .toolbar-scroll-shell { width:auto; justify-self:stretch; }
+.viewport-pane.is-narrow #edit-bar .edit-view-controls { flex:1 1 0; width:auto; }
+
+body[data-kind="prop"] .preview-checks,
+body.kind-prop .preview-checks { grid-template-columns:repeat(2,max-content); justify-content:start; gap:14px; }
+
+/* Keep one row while the middle strip can scroll; split only at narrow widths. */
+.viewport-pane.is-compact #edit-bar { grid-template-columns:max-content minmax(0,1fr) max-content; }
+.viewport-pane.is-compact #edit-bar > .toolbar-scroll-shell { width:auto; justify-self:stretch; }
+.viewport-pane.is-compact #edit-bar .edit-view-controls { flex:1 1 0; width:auto; }

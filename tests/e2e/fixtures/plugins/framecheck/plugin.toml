@@ -1,0 +1,8 @@
+name = "framecheck"
+version = "1.0.0"
+api = "1"
+main = "plugin.js"
+title = "Frame check"
+description = "Checks a page frame's own files, font and WebGL in the real window (tests/e2e/cef_frame_check.py)."
+kinds = ["character", "prop"]
+permissions = []

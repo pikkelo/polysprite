@@ -1,0 +1,7 @@
+name = "thrower"
+version = "1.0.0"
+api = "1"
+main = "plugin.js"
+title = "Thrower"
+description = "A test plugin whose action prints and whose page fails (tests/e2e/test_plugin_frames.py)."
+permissions = []

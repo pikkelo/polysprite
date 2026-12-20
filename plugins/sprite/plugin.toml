@@ -1,0 +1,10 @@
+api = "1"
+name = "sprite"
+default = "on"
+title = "2D Sprites"
+version = "1.0.0"
+main = "plugin.js"
+description = "2D sprite studio for portraits, scenes, outfit layers, inpainting, and pixel editing."
+author = "Polysprite contributors"
+requires = ["anima", "palette", "shared-2d"]
+permissions = ["gpu", "projects", "library", "exports"]

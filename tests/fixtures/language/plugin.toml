@@ -1,0 +1,49 @@
+name = "language"
+version = "0.1.0"
+api = "1"
+main = "plugin.js"
+title = "Language"
+default = "off"
+permissions = ["llm", "agent"]
+
+[[pages]]
+id = "language"
+title = "Writer"
+slot = "app.drawer"
+scripts = ["language.js"]
+
+[[drawers]]
+id = "language"
+title = "Language"
+icon = "ps-icon-camera"
+page = "language"
+
+[llm.writer]
+label = "Writer"
+
+[sources]
+gemma = ["https://example.invalid/models"]
+
+[models.llm]
+label = "Gemma 4 E2B"
+default = true
+dir = "llm/gemma-4-E2B-it"
+group = "llm"
+license = "Apache-2.0"
+
+[models.llm.sampling]
+temperature = 1.0
+top_p = 0.95
+
+[[models.llm.files]]
+path = "gemma-4-E2B-it-Q4_K_M.gguf"
+from = "gemma:gemma-4-E2B-it-Q4_K_M.gguf"
+size_bytes = 3106738272
+sha256 = "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
+
+[[models.llm.files]]
+path = "mmproj-F16.gguf"
+from = "gemma:mmproj-F16.gguf"
+size_bytes = 985654080
+sha256 = "140be8d7849741f88c50757d529b84373ee8e27052cc2236855b537f4a8215fa"
+optional = true

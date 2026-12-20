@@ -1,0 +1,8 @@
+name = "probe"
+version = "1.0.0"
+api = "1"
+main = "plugin.js"
+title = "Probe"
+description = "A test plugin with one page in every slot (tests/e2e/test_plugin_frames.py)."
+kinds = ["character", "prop"]
+permissions = []

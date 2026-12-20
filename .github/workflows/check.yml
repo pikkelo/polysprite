@@ -1,0 +1,43 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CUDA_VISIBLE_DEVICES: '-1'
+  POLYSPRITE_GPU_SMOKE: skip
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: core.autocrlf
+  GIT_CONFIG_VALUE_0: 'false'
+
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python scripts/scan_release.py --source
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python .github/runner.py tools node
+      - run: cargo xtask setup-python
+      - run: cargo xtask test --app
+      - uses: ./.github/actions/native
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y libclang-dev libgtk-4-dev libssl-dev libx11-xcb1
+      - run: python .github/runner.py cef
+      - run: cargo xtask test --rust-only

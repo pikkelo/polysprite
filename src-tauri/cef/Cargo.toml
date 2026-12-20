@@ -1,0 +1,31 @@
+[package]
+name = "polysprite-cef"
+version = "0.1.0"
+description = "Polysprite — SteamOS / Linux shell with a bundled Chromium (SteamOS has no WebKitGTK)"
+authors = ["Polysprite contributors"]
+license = "MIT"
+edition = "2021"
+
+[[bin]]
+name = "polysprite"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = "3.0.0-alpha.4"
+
+[features]
+llm = ["polysprite/llm"]
+
+[dependencies]
+polysprite = { path = "..", default-features = false }
+tauri = { version = "3.0.0-alpha.6", features = ["custom-protocol"] }
+tauri-runtime-cef = "3.0.0-alpha.7"
+serde_json = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+cef = "154.5.0"
+tauri = { version = "3.0.0-alpha.6", features = ["custom-protocol", "gtk4"] }
+
+[profile.release]
+# As the desktop app: unwind, so a panic in a request or a kernel doesn't end the process.
+strip = "symbols"

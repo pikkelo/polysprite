@@ -1,0 +1,78 @@
+--- a/src/qwen.cpp
++++ b/src/qwen.cpp
+@@ -86,7 +86,7 @@
+ 
+ ggml_tensor * rms(ggml_context * context, ggml_tensor * input, ggml_tensor * weight, float epsilon) {
+     auto * normalized = ggml_rms_norm(context, input, epsilon);
+-    return ggml_mul(context, normalized, ggml_repeat(context, weight, normalized));
++    return ggml_mul(context, normalized, weight);
+ }
+ 
+ // The causal mask is data rather than GGML_OP_DIAG_MASK_INF, which has no Metal
+@@ -654,13 +654,15 @@
+         auto * state = ggml_reshape_3d(context.get(),
+             ggml_get_rows(context.get(), required(weights_, "llm.tok.w"), ids),
+             hidden, 1, static_cast<std::int64_t>(batch));
++        auto * graph = ggml_new_graph_custom(context.get(), 8192, false);
+         for (std::size_t layer = 0; layer < 28U; ++layer)
+-            state = decode_layer(context.get(), state, position, slots, layer, past);
++            state = batch == 1U ?
++                decode_layer_single(context.get(), graph, state, position, slots[0], layer, past) :
++                decode_layer(context.get(), state, position, slots, layer, past);
+         auto * normalized = rms(context.get(), state, required(weights_, "llm.norm.w"), 1e-6F);
+         auto * last = ggml_reshape_2d(context.get(), normalized, hidden,
+                                      static_cast<std::int64_t>(batch));
+         auto * logits = linear(context.get(), last, required(weights_, "llm.out.w"));
+-        auto * graph = ggml_new_graph_custom(context.get(), 8192, false);
+         ggml_build_forward_expand(graph, logits);
+         auto allocator = allocator_ptr{
+             ggml_gallocr_new(ggml_backend_get_default_buffer_type(backend_)), ggml_gallocr_free};
+@@ -860,6 +862,48 @@
+         normalized = rms(context, state, get("fn.w"), 1e-6F);
+         auto * gate = ggml_silu(context, linear(context, normalized, get("mlp.g.w")));
+         auto * up = linear(context, normalized, get("mlp.u.w"));
++        return ggml_add(context, state,
++            linear(context, ggml_mul(context, gate, up), get("mlp.d.w")));
++    }
++
++    // One beam: write the new K/V into the cache, then attend over a view of the cache. The graph runs the writes
++    // first (they are expanded before the reads, and Vulkan's reordering keeps views of one tensor in order), so the
++    // per-token concat of the whole cache goes away. mul_mat broadcasts the 8 KV heads over the 16 query heads
++    // (query head h reads KV head h/2, as repeat_kv does), so the repeat and its copies go away too.
++    ggml_tensor * decode_layer_single(ggml_context * context, ggml_cgraph * graph, ggml_tensor * input,
++                                      ggml_tensor * position, std::size_t slot,
++                                      std::size_t layer, std::size_t past) {
++        const std::string prefix = "llm.l." + std::to_string(layer) + ".";
++        const auto get = [&](std::string_view suffix) {
++            return required(weights_, prefix + std::string{suffix});
++        };
++        auto * normalized = rms(context, input, get("an.w"), 1e-6F);
++        auto * q = ggml_reshape_4d(context, linear(context, normalized, get("attn.q.w")), head_dim, heads, 1, 1);
++        auto * k_new = ggml_reshape_4d(context, linear(context, normalized, get("attn.k.w")), head_dim, kv_heads, 1, 1);
++        auto * v_new = ggml_reshape_4d(context, linear(context, normalized, get("attn.v.w")), head_dim, kv_heads, 1, 1);
++        q = rms(context, q, get("attn.q_norm.w"), 1e-6F);
++        k_new = rms(context, k_new, get("attn.k_norm.w"), 1e-6F);
++        q = ggml_rope_ext(context, q, position, nullptr, head_dim, GGML_ROPE_TYPE_NEOX,
++                          3192, 1'000'000.0F, 1.0F, 0.0F, 1.0F, 0.0F, 0.0F);
++        k_new = ggml_rope_ext(context, k_new, position, nullptr, head_dim, GGML_ROPE_TYPE_NEOX,
++                              3192, 1'000'000.0F, 1.0F, 0.0F, 1.0F, 0.0F, 0.0F);
++        ggml_build_forward_expand(graph, ggml_cpy(context, k_new, cache_view(context, keys_[layer], slot, 1U, past)));
++        ggml_build_forward_expand(graph, ggml_cpy(context, v_new, cache_view(context, values_[layer], slot, 1U, past)));
++        auto * all_k = ggml_permute(context, cache_view(context, keys_[layer], slot, past + 1U), 0, 2, 1, 3);
++        auto * all_v = ggml_permute(context, cache_view(context, values_[layer], slot, past + 1U), 0, 2, 1, 3);
++        q = ggml_permute(context, q, 0, 2, 1, 3);
++        auto * scores = polysprite_mul_mat(context, all_k, q);
++        polysprite_matmul_precision(scores, GGML_PREC_F32);
++        scores = ggml_scale(context, scores, 1.0F / std::sqrt(static_cast<float>(head_dim)));
++        auto * attended = polysprite_mul_mat(context, ggml_cont(context, ggml_transpose(context, all_v)),
++                                       ggml_soft_max(context, scores));
++        polysprite_matmul_precision(attended, GGML_PREC_F32);
++        attended = ggml_cont(context, ggml_permute(context, attended, 0, 2, 1, 3));
++        auto * state = ggml_add(context, input, linear(context,
++            ggml_reshape_3d(context, attended, heads * head_dim, 1, 1), get("attn.o.w")));
++        normalized = rms(context, state, get("fn.w"), 1e-6F);
++        auto * gate = ggml_silu(context, linear(context, normalized, get("mlp.g.w")));
++        auto * up = linear(context, normalized, get("mlp.u.w"));
+         return ggml_add(context, state,
+             linear(context, ggml_mul(context, gate, up), get("mlp.d.w")));
+     }

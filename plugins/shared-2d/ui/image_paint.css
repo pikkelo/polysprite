@@ -1,0 +1,42 @@
+/* Paint on a picture (image_paint.js): its canvas over the picture, and its bar in the options row. */
+.pixel-paint-canvas {
+  position: absolute;
+  transform-origin: 0 0;
+  outline: none;
+  z-index: 5;
+  touch-action: none;
+  image-rendering: pixelated;
+}
+.inline-paint-bar .brush-swatch-chip.is-erase {
+  background-color: #1c171a;
+  background-image: conic-gradient(#383034 25%, #1c171a 0 50%, #383034 0 75%, #1c171a 0);
+  background-size: 8px 8px;
+}
+.inline-paint-bar .hud-btn .ps-ico {
+  margin-right: 3px;
+}
+
+/* The area an Inpaint or Style brush paints (image_inpaint.js), over the picture. */
+.picture-mask { position: absolute; z-index: 6; }
+.picture-mask .ps-pixel-brush { width: 100% !important; height: 100% !important; }
+
+/* The Outline and Palette tools' bars in the options row. */
+.outline-bar, .palette-bar { display: inline-flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.outline-slider-wrap, .outline-color-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ps-text-2);
+}
+.outline-sep { width: 1px; height: 18px; background: var(--ps-line-hi); flex: none; margin: 0 2px; }
+.outline-slider-wrap input[type="range"] { width: 84px; }
+.outline-val { font: 400 11.5px/1 var(--ps-font-mono); color: var(--ps-text); min-width: 32px; }
+.outline-bar input[type="color"] {
+  width: 26px;
+  height: 24px;
+  padding: 1px;
+  border: 1px solid var(--ps-line-hi);
+  background: var(--ps-bg-inset);
+  cursor: pointer;
+}

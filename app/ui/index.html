@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="expect" blocking="render" href="#startup-ready" />
+    <link rel="preload" as="image" href="/static/vendor/ui/sprite-workshop/dialog.png" />
+    <link rel="preload" as="image" href="/static/vendor/ui/sprite-workshop/progress-track.png" />
+    <link rel="preload" as="image" href="/static/vendor/brand/symbol.svg" />
+    <link rel="preload" as="image" href="/static/vendor/brand/wordmark.svg" />
+    <link rel="preload" as="font" crossorigin href="/static/vendor/fonts/Nunito-latin.woff2" />
+    <link rel="preload" as="font" crossorigin href="/static/vendor/fonts/DMMono-400-latin.woff2" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/vendor/brand/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/vendor/brand/favicon-16.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Polysprite · Character Studio</title>
+    <link rel="stylesheet" href="/static/vendor/fonts/fonts.css" />
+    <link rel="stylesheet" href="/static/css/startup.css" />
+  </head>
+  <body>
+    <div id="startup-restore" class="ps-startup"></div>
+    <script src="/static/js/startup_screen.js"></script>
+    <script src="/static/js/startup_ready.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css" />
+    <link rel="stylesheet" href="/static/css/theme.css" />
+    <link rel="stylesheet" href="/static/css/screenshot.css" />
+    <script src="/static/js/app/backdrop_init.js"></script>
+    <!-- Pixel tool icons: 16x16 one-color sprite (fill = currentColor), used as <svg class="ps-ico"><use href="#ps-icon-…"/></svg> -->
+    <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false" shape-rendering="crispEdges" fill="currentColor"> <symbol id="ps-icon-narrow" viewBox="0 0 16 16" fill="currentColor"><rect x="7" y="2" width="2" height="12"/><rect x="1" y="7" width="4" height="2"/><rect x="3" y="5" width="2" height="2"/><rect x="3" y="9" width="2" height="2"/><rect x="11" y="7" width="4" height="2"/><rect x="11" y="5" width="2" height="2"/><rect x="11" y="9" width="2" height="2"/></symbol><symbol id="ps-icon-widen" viewBox="0 0 16 16" fill="currentColor"><rect x="7" y="2" width="2" height="12"/><rect x="1" y="7" width="5" height="2"/><rect x="2" y="5" width="2" height="2"/><rect x="2" y="9" width="2" height="2"/><rect x="10" y="7" width="5" height="2"/><rect x="12" y="5" width="2" height="2"/><rect x="12" y="9" width="2" height="2"/></symbol><symbol id="ps-icon-split" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="4" width="5" height="8"/><rect x="10" y="4" width="5" height="8"/><rect x="7" y="1" width="2" height="2"/><rect x="7" y="5" width="2" height="2"/><rect x="7" y="9" width="2" height="2"/><rect x="7" y="13" width="2" height="2"/></symbol><symbol id="ps-icon-mergedown" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1" width="12" height="4"/><rect x="7" y="6" width="2" height="4"/><rect x="5" y="8" width="6" height="2"/><rect x="2" y="11" width="12" height="4"/></symbol><symbol id="ps-icon-mergeup" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="1" width="12" height="4"/><rect x="7" y="6" width="2" height="4"/><rect x="5" y="6" width="6" height="2"/><rect x="2" y="11" width="12" height="4"/></symbol><symbol id="ps-icon-crown" viewBox="0 0 16 16" fill="currentColor"><path d="M1 3h2l3 4 2-5 2 5 3-4h2l-2 9H3zM3 13h10v2H3z"/></symbol><symbol id="ps-icon-lock" viewBox="0 0 16 16" fill="currentColor"><path fill-rule="evenodd" d="M5 1h6v2H5zM3 3h2v4H3zM11 3h2v4h-2zM2 7h12v8H2zm5 3v3h2v-3z"/></symbol><symbol id="ps-icon-paint" viewBox="0 0 16 16" fill="currentColor"><rect x="12" y="1" width="2" height="1"/><rect x="11" y="2" width="4" height="1"/><rect x="10" y="3" width="4" height="1"/><rect x="9" y="4" width="4" height="1"/><rect x="8" y="5" width="4" height="1"/><rect x="7" y="6" width="4" height="1"/><rect x="6" y="7" width="1" height="1"/><rect x="8" y="7" width="2" height="1"/><rect x="5" y="8" width="1" height="1"/><rect x="7" y="8" width="1" height="1"/><rect x="4" y="9" width="4" height="1"/><rect x="3" y="10" width="5" height="1"/><rect x="3" y="11" width="4" height="1"/><rect x="2" y="12" width="4" height="1"/><rect x="2" y="13" width="2" height="1"/><rect x="1" y="14" width="1" height="1"/></symbol> <symbol id="ps-icon-erase" viewBox="0 0 16 16" fill="currentColor"><rect x="9" y="2" width="3" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="12" y="3" width="1" height="1"/><rect x="7" y="4" width="1" height="1"/><rect x="13" y="4" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="12" y="5" width="1" height="1"/><rect x="5" y="6" width="2" height="1"/><rect x="11" y="6" width="1" height="1"/><rect x="4" y="7" width="4" height="1"/><rect x="10" y="7" width="1" height="2"/><rect x="3" y="8" width="6" height="1"/><rect x="2" y="9" width="7" height="1"/><rect x="3" y="10" width="5" height="1"/><rect x="4" y="11" width="3" height="1"/><rect x="1" y="13" width="13" height="1"/></symbol> <symbol id="ps-icon-fill" viewBox="0 0 16 16" fill="currentColor"><rect x="6" y="1" width="1" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="7" y="2" width="1" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="8" y="3" width="1" height="1"/><rect x="3" y="4" width="1" height="1"/><rect x="9" y="4" width="1" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="10" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="11" y="6" width="1" height="1"/><rect x="0" y="7" width="1" height="1"/><rect x="10" y="7" width="3" height="1"/><rect x="1" y="8" width="1" height="1"/><rect x="9" y="8" width="5" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="8" y="9" width="6" height="1"/><rect x="3" y="10" width="1" height="1"/><rect x="7" y="10" width="1" height="1"/><rect x="10" y="10" width="4" height="1"/><rect x="4" y="11" width="1" height="1"/><rect x="6" y="11" width="1" height="1"/><rect x="11" y="11" width="3" height="2"/><rect x="5" y="12" width="1" height="1"/><rect x="11" y="13" width="2" height="1"/></symbol> <symbol id="ps-icon-smooth" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="1" y="3" width="1" height="1"/><rect x="3" y="3" width="1" height="1"/><rect x="7" y="3" width="1" height="1"/><rect x="9" y="3" width="1" height="1"/><rect x="13" y="3" width="1" height="1"/><rect x="0" y="4" width="1" height="1"/><rect x="4" y="4" width="1" height="1"/><rect x="6" y="4" width="1" height="1"/><rect x="10" y="4" width="1" height="1"/><rect x="12" y="4" width="1" height="1"/><rect x="14" y="4" width="1" height="1"/><rect x="5" y="5" width="1" height="1"/><rect x="11" y="5" width="1" height="1"/><rect x="15" y="5" width="1" height="1"/><rect x="7" y="7" width="1" height="2"/><rect x="5" y="9" width="5" height="1"/><rect x="6" y="10" width="3" height="1"/><rect x="7" y="11" width="1" height="1"/><rect x="0" y="13" width="16" height="1"/></symbol> <symbol id="ps-icon-grab" viewBox="0 0 16 16" fill="currentColor"><rect x="7" y="1" width="1" height="1"/><rect x="6" y="2" width="3" height="1"/><rect x="5" y="3" width="5" height="1"/><rect x="7" y="4" width="1" height="3"/><rect x="2" y="5" width="1" height="1"/><rect x="12" y="5" width="1" height="1"/><rect x="1" y="6" width="2" height="1"/><rect x="12" y="6" width="2" height="1"/><rect x="0" y="7" width="5" height="1"/><rect x="6" y="7" width="3" height="1"/><rect x="10" y="7" width="5" height="1"/><rect x="1" y="8" width="2" height="1"/><rect x="7" y="8" width="1" height="3"/><rect x="12" y="8" width="2" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="12" y="9" width="1" height="1"/><rect x="5" y="11" width="5" height="1"/><rect x="6" y="12" width="3" height="1"/><rect x="7" y="13" width="1" height="1"/></symbol> <symbol id="ps-icon-cut" viewBox="0 0 16 16" fill="currentColor"><rect x="13" y="1" width="2" height="1"/><rect x="12" y="2" width="3" height="1"/><rect x="11" y="3" width="3" height="1"/><rect x="10" y="4" width="3" height="1"/><rect x="9" y="5" width="3" height="1"/><rect x="8" y="6" width="3" height="1"/><rect x="7" y="7" width="4" height="1"/><rect x="6" y="8" width="4" height="1"/><rect x="5" y="9" width="3" height="1"/><rect x="4" y="10" width="2" height="1"/><rect x="3" y="11" width="1" height="1"/><rect x="0" y="13" width="2" height="1"/><rect x="3" y="13" width="2" height="1"/><rect x="6" y="13" width="2" height="1"/><rect x="9" y="13" width="2" height="1"/><rect x="12" y="13" width="2" height="1"/></symbol> <symbol id="ps-icon-jiggle" viewBox="0 0 16 16" fill="currentColor"><rect x="6" y="2" width="4" height="1"/><rect x="5" y="3" width="6" height="1"/><rect x="4" y="4" width="8" height="2"/><rect x="0" y="5" width="1" height="2"/><rect x="15" y="5" width="1" height="2"/><rect x="3" y="6" width="10" height="4"/><rect x="0" y="8" width="1" height="2"/><rect x="15" y="8" width="1" height="2"/><rect x="4" y="10" width="8" height="1"/><rect x="5" y="11" width="6" height="1"/><rect x="4" y="13" width="2" height="1"/><rect x="7" y="13" width="2" height="1"/><rect x="10" y="13" width="2" height="1"/></symbol> <symbol id="ps-icon-joints" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="2" height="1"/><rect x="0" y="2" width="4" height="1"/><rect x="1" y="3" width="4" height="1"/><rect x="2" y="4" width="4" height="1"/><rect x="3" y="5" width="4" height="1"/><rect x="4" y="6" width="2" height="1"/><rect x="7" y="6" width="3" height="1"/><rect x="6" y="7" width="1" height="3"/><rect x="10" y="7" width="1" height="3"/><rect x="7" y="10" width="3" height="1"/><rect x="11" y="10" width="2" height="1"/><rect x="11" y="11" width="4" height="1"/><rect x="12" y="12" width="4" height="1"/><rect x="11" y="13" width="4" height="1"/><rect x="12" y="14" width="2" height="1"/></symbol> <symbol id="ps-icon-pick" viewBox="0 0 16 16" fill="currentColor"><rect x="12" y="1" width="3" height="1"/><rect x="11" y="2" width="5" height="1"/><rect x="10" y="3" width="6" height="1"/><rect x="8" y="4" width="7" height="1"/><rect x="9" y="5" width="5" height="1"/><rect x="8" y="6" width="1" height="1"/><rect x="10" y="6" width="3" height="1"/><rect x="7" y="7" width="1" height="1"/><rect x="11" y="7" width="1" height="1"/><rect x="6" y="8" width="1" height="1"/><rect x="10" y="8" width="1" height="1"/><rect x="5" y="9" width="1" height="1"/><rect x="9" y="9" width="1" height="1"/><rect x="4" y="10" width="1" height="1"/><rect x="8" y="10" width="1" height="1"/><rect x="3" y="11" width="1" height="1"/><rect x="7" y="11" width="1" height="2"/><rect x="2" y="12" width="1" height="1"/><rect x="4" y="12" width="2" height="1"/><rect x="2" y="13" width="5" height="1"/><rect x="1" y="14" width="1" height="1"/></symbol> <symbol id="ps-icon-clear" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="1"/><rect x="1" y="14" width="14" height="1"/><rect x="1" y="2" width="1" height="12"/><rect x="14" y="2" width="1" height="12"/><rect x="2" y="2" width="2" height="2"/><rect x="6" y="2" width="2" height="2"/><rect x="10" y="2" width="2" height="2"/><rect x="4" y="4" width="2" height="2"/><rect x="8" y="4" width="2" height="2"/><rect x="12" y="4" width="2" height="2"/><rect x="2" y="6" width="2" height="2"/><rect x="6" y="6" width="2" height="2"/><rect x="10" y="6" width="2" height="2"/><rect x="4" y="8" width="2" height="2"/><rect x="8" y="8" width="2" height="2"/><rect x="12" y="8" width="2" height="2"/><rect x="2" y="10" width="2" height="2"/><rect x="6" y="10" width="2" height="2"/><rect x="10" y="10" width="2" height="2"/><rect x="4" y="12" width="2" height="2"/><rect x="8" y="12" width="2" height="2"/><rect x="12" y="12" width="2" height="2"/></symbol> <symbol id="ps-icon-detail" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="1" width="14" height="1"/><rect x="1" y="7" width="14" height="1"/><rect x="1" y="14" width="14" height="1"/><rect x="7" y="4" width="8" height="1"/><rect x="7" y="10" width="8" height="1"/><rect x="1" y="1" width="1" height="14"/><rect x="7" y="1" width="1" height="14"/><rect x="10" y="1" width="1" height="14"/><rect x="14" y="1" width="1" height="14"/></symbol> <symbol id="ps-icon-face" viewBox="0 0 16 16" fill="currentColor"><rect x="5" y="1" width="6" height="1"/><rect x="3" y="2" width="2" height="1"/><rect x="11" y="2" width="2" height="1"/><rect x="2" y="3" width="1" height="2"/><rect x="13" y="3" width="1" height="2"/><rect x="1" y="5" width="1" height="6"/><rect x="14" y="5" width="1" height="6"/><rect x="2" y="11" width="1" height="2"/><rect x="13" y="11" width="1" height="2"/><rect x="3" y="13" width="2" height="1"/><rect x="11" y="13" width="2" height="1"/><rect x="5" y="14" width="6" height="1"/><rect x="5" y="5" width="2" height="2"/><rect x="9" y="5" width="2" height="2"/><rect x="4" y="9" width="1" height="1"/><rect x="11" y="9" width="1" height="1"/><rect x="5" y="10" width="1" height="1"/><rect x="10" y="10" width="1" height="1"/><rect x="6" y="11" width="4" height="1"/></symbol> <symbol id="ps-icon-faceshape" viewBox="0 0 16 16" fill="currentColor"><rect x="5" y="2" width="6" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="3" y="4" width="1" height="6"/><rect x="12" y="4" width="1" height="6"/><rect x="4" y="10" width="1" height="1"/><rect x="11" y="10" width="1" height="1"/><rect x="5" y="11" width="1" height="1"/><rect x="10" y="11" width="1" height="1"/><rect x="6" y="12" width="1" height="1"/><rect x="9" y="12" width="1" height="1"/><rect x="7" y="13" width="2" height="1"/><rect x="5" y="6" width="2" height="2"/><rect x="9" y="6" width="2" height="2"/><rect x="7" y="10" width="2" height="1"/></symbol> <symbol id="ps-icon-weights" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="0" width="2" height="2"/><rect x="0" y="2" width="2" height="2"/><rect x="2" y="2" width="2" height="2"/><rect x="4" y="4" width="2" height="1"/><rect x="5" y="5" width="2" height="1"/><rect x="6" y="6" width="2" height="1"/><rect x="7" y="7" width="2" height="1"/><rect x="8" y="8" width="2" height="1"/><rect x="9" y="9" width="2" height="1"/><rect x="10" y="10" width="2" height="1"/><rect x="11" y="11" width="2" height="1"/><rect x="12" y="12" width="2" height="2"/><rect x="14" y="12" width="2" height="2"/><rect x="12" y="14" width="2" height="2"/></symbol> <symbol id="ps-icon-camera" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3" width="4" height="2"/><rect x="1" y="5" width="14" height="1"/><rect x="1" y="13" width="14" height="1"/><rect x="1" y="5" width="1" height="9"/><rect x="14" y="5" width="1" height="9"/><rect x="6" y="7" width="4" height="1"/><rect x="6" y="11" width="4" height="1"/><rect x="6" y="7" width="1" height="5"/><rect x="9" y="7" width="1" height="5"/><rect x="11" y="7" width="2" height="1"/></symbol> <symbol id="ps-icon-gpu" viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="4" width="8" height="1"/><rect x="4" y="11" width="8" height="1"/><rect x="4" y="4" width="1" height="8"/><rect x="11" y="4" width="1" height="8"/><rect x="6" y="6" width="4" height="4"/><rect x="6" y="2" width="1" height="2"/><rect x="9" y="2" width="1" height="2"/><rect x="6" y="12" width="1" height="2"/><rect x="9" y="12" width="1" height="2"/><rect x="2" y="6" width="2" height="1"/><rect x="2" y="9" width="2" height="1"/><rect x="12" y="6" width="2" height="1"/><rect x="12" y="9" width="2" height="1"/></symbol><symbol id="ps-icon-bell" viewBox="0 0 16 16" fill="currentColor"><rect x="7" y="1" width="2" height="1"/><rect x="6" y="2" width="4" height="1"/><rect x="5" y="3" width="6" height="1"/><rect x="4" y="4" width="8" height="6"/><rect x="3" y="10" width="10" height="1"/><rect x="2" y="11" width="12" height="1"/><rect x="6" y="13" width="4" height="2"/></symbol><symbol id="ps-icon-banana" viewBox="0 0 16 16" fill="currentColor"><rect x="12" y="1" width="2" height="2"/><rect x="11" y="3" width="3" height="2"/><rect x="11" y="5" width="3" height="3"/><rect x="10" y="8" width="3" height="2"/><rect x="8" y="10" width="4" height="2"/><rect x="5" y="11" width="5" height="3"/><rect x="2" y="11" width="3" height="2"/><rect x="1" y="10" width="2" height="2"/></symbol><symbol id="ps-icon-human" viewBox="0 0 16 16" fill="currentColor"><rect x="6" y="1" width="4" height="3"/><rect x="4" y="5" width="8" height="2"/><rect x="3" y="7" width="2" height="3"/><rect x="11" y="7" width="2" height="3"/><rect x="5" y="7" width="6" height="4"/><rect x="5" y="11" width="2" height="4"/><rect x="9" y="11" width="2" height="4"/></symbol><symbol id="ps-icon-ruler" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="5" width="14" height="6"/><rect x="2" y="6" width="12" height="4" fill="#181212"/><rect x="3" y="6" width="1" height="3"/><rect x="5" y="6" width="1" height="2"/><rect x="7" y="6" width="1" height="3"/><rect x="9" y="6" width="1" height="2"/><rect x="11" y="6" width="1" height="3"/><rect x="13" y="6" width="1" height="2"/></symbol><symbol id="ps-icon-mirror" viewBox="0 0 16 16" fill="currentColor"><rect x="7" y="1" width="2" height="2"/><rect x="7" y="5" width="2" height="2"/><rect x="7" y="9" width="2" height="2"/><rect x="7" y="13" width="2" height="2"/><rect x="4" y="4" width="1" height="8"/><rect x="3" y="5" width="1" height="6"/><rect x="2" y="6" width="1" height="4"/><rect x="1" y="7" width="1" height="2"/><rect x="11" y="4" width="1" height="8"/><rect x="12" y="5" width="1" height="6"/><rect x="13" y="6" width="1" height="4"/><rect x="14" y="7" width="1" height="2"/></symbol><symbol id="ps-icon-bubble" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="12" height="1"/><rect x="1" y="3" width="1" height="8"/><rect x="14" y="3" width="1" height="8"/><rect x="2" y="11" width="3" height="1"/><rect x="7" y="11" width="7" height="1"/><rect x="4" y="12" width="1" height="2"/><rect x="5" y="13" width="1" height="1"/><rect x="6" y="12" width="1" height="1"/><rect x="5" y="6" width="2" height="2"/><rect x="8" y="6" width="2" height="2"/><rect x="11" y="6" width="1" height="2"/></symbol><symbol id="ps-icon-gear" viewBox="0 0 16 16" fill="currentColor"><rect x="7" y="1" width="2" height="2"/><rect x="7" y="13" width="2" height="2"/><rect x="1" y="7" width="2" height="2"/><rect x="13" y="7" width="2" height="2"/><rect x="3" y="3" width="2" height="2"/><rect x="11" y="3" width="2" height="2"/><rect x="3" y="11" width="2" height="2"/><rect x="11" y="11" width="2" height="2"/><rect x="5" y="3" width="6" height="2"/><rect x="5" y="11" width="6" height="2"/><rect x="3" y="5" width="2" height="6"/><rect x="11" y="5" width="2" height="6"/><rect x="5" y="5" width="2" height="1"/><rect x="9" y="5" width="2" height="1"/><rect x="5" y="10" width="2" height="1"/><rect x="9" y="10" width="2" height="1"/></symbol><symbol id="ps-icon-send" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="7" width="9" height="2"/><rect x="8" y="4" width="2" height="2"/><rect x="10" y="5" width="2" height="2"/><rect x="12" y="7" width="2" height="2"/><rect x="10" y="9" width="2" height="2"/><rect x="8" y="10" width="2" height="2"/></symbol><symbol id="ps-icon-pixels" viewBox="0 0 16 16" fill="currentColor"><rect x="2" y="2" width="5" height="5"/><rect x="9" y="2" width="5" height="5"/><rect x="2" y="9" width="5" height="5"/><rect x="9" y="9" width="5" height="5"/></symbol><symbol id="ps-icon-outline" viewBox="0 0 16 16" fill="currentColor"><rect x="5" y="3" width="6" height="1"/><rect x="4" y="4" width="1" height="1"/><rect x="11" y="4" width="1" height="1"/><rect x="3" y="5" width="1" height="1"/><rect x="6" y="5" width="4" height="1"/><rect x="12" y="5" width="1" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="5" y="6" width="6" height="1"/><rect x="13" y="6" width="1" height="1"/><rect x="2" y="7" width="1" height="1"/><rect x="4" y="7" width="8" height="1"/><rect x="13" y="7" width="1" height="1"/><rect x="2" y="8" width="1" height="1"/><rect x="4" y="8" width="2" height="1"/><rect x="7" y="8" width="2" height="1"/><rect x="10" y="8" width="2" height="1"/><rect x="13" y="8" width="1" height="1"/><rect x="2" y="9" width="1" height="1"/><rect x="4" y="9" width="8" height="1"/><rect x="13" y="9" width="1" height="1"/><rect x="2" y="10" width="1" height="1"/><rect x="4" y="10" width="8" height="1"/><rect x="13" y="10" width="1" height="1"/><rect x="2" y="11" width="1" height="1"/><rect x="13" y="11" width="1" height="1"/><rect x="3" y="12" width="10" height="1"/></symbol><symbol id="ps-icon-sliders" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="3" width="14" height="1"/><rect x="1" y="8" width="14" height="1"/><rect x="1" y="13" width="14" height="1"/><rect x="3" y="1" width="3" height="5"/><rect x="10" y="6" width="3" height="5"/><rect x="6" y="11" width="3" height="5"/></symbol><symbol id="ps-icon-revert" viewBox="0 0 16 16" fill="currentColor"><rect x="6" y="2" width="1" height="7"/><rect x="5" y="3" width="1" height="5"/><rect x="4" y="4" width="1" height="3"/><rect x="3" y="5" width="1" height="1"/><rect x="7" y="5" width="5" height="2"/><rect x="11" y="6" width="2" height="1"/><rect x="12" y="7" width="2" height="4"/><rect x="11" y="10" width="2" height="2"/><rect x="5" y="11" width="7" height="2"/></symbol> <symbol id="ps-icon-eye" viewBox="0 0 16 16" fill="currentColor"><rect x="5" y="4" width="6" height="1"/><rect x="3" y="5" width="2" height="1"/><rect x="11" y="5" width="2" height="1"/><rect x="2" y="6" width="1" height="1"/><rect x="13" y="6" width="1" height="1"/><rect x="1" y="7" width="1" height="2"/><rect x="14" y="7" width="1" height="2"/><rect x="6" y="6" width="4" height="4"/><rect x="2" y="9" width="1" height="1"/><rect x="13" y="9" width="1" height="1"/><rect x="3" y="10" width="2" height="1"/><rect x="11" y="10" width="2" height="1"/><rect x="5" y="11" width="6" height="1"/></symbol><symbol id="ps-icon-eye-off" viewBox="0 0 16 16" fill="currentColor"><rect x="5" y="4" width="6" height="1"/><rect x="3" y="5" width="2" height="1"/><rect x="11" y="5" width="2" height="1"/><rect x="1" y="7" width="2" height="2"/><rect x="13" y="7" width="2" height="2"/><rect x="3" y="10" width="2" height="1"/><rect x="11" y="10" width="2" height="1"/><rect x="5" y="11" width="6" height="1"/><rect x="2" y="2" width="2" height="1"/><rect x="4" y="4" width="2" height="1"/><rect x="6" y="6" width="2" height="1"/><rect x="8" y="8" width="2" height="1"/><rect x="10" y="10" width="2" height="1"/><rect x="12" y="12" width="2" height="1"/></symbol><symbol id="ps-icon-folder" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="6" height="1"/><rect x="1" y="3" width="7" height="1"/><rect x="1" y="4" width="14" height="1"/><rect x="1" y="6" width="14" height="8"/><rect x="1" y="5" width="1" height="1"/><rect x="14" y="5" width="1" height="1"/></symbol><symbol id="ps-icon-plugins" viewBox="0 0 16 16" fill="currentColor"><rect x="5" y="1" width="2" height="4"/><rect x="9" y="1" width="2" height="4"/><rect x="3" y="5" width="10" height="4"/><rect x="4" y="9" width="8" height="2"/><rect x="6" y="11" width="4" height="2"/><rect x="7" y="13" width="2" height="2"/></symbol><symbol id="ps-icon-guide" viewBox="0 0 16 16" fill="currentColor"><rect x="5" y="2" width="6" height="2"/><rect x="4" y="3" width="2" height="3"/><rect x="10" y="3" width="2" height="4"/><rect x="8" y="6" width="3" height="2"/><rect x="7" y="8" width="2" height="2"/><rect x="7" y="12" width="2" height="2"/></symbol><symbol id="ps-icon-trash" viewBox="0 0 16 16" fill="currentColor"><rect x="6" y="1" width="4" height="1"/><rect x="5" y="2" width="1" height="1"/><rect x="10" y="2" width="1" height="1"/><rect x="2" y="3" width="12" height="2"/><rect x="3" y="6" width="1" height="8"/><rect x="12" y="6" width="1" height="8"/><rect x="4" y="14" width="8" height="1"/><rect x="6" y="6" width="1" height="7"/><rect x="9" y="6" width="1" height="7"/></symbol>
+      <symbol id="ps-icon-rectangle" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="1" y="3" width="14" height="1"/><rect x="1" y="12" width="14" height="1"/>
+        <rect x="1" y="4" width="1" height="8"/><rect x="14" y="4" width="1" height="8"/>
+      </symbol>
+      <symbol id="ps-icon-arrow" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="6" y="2" width="8" height="1"/><rect x="13" y="3" width="1" height="7"/>
+        <rect x="11" y="3" width="2" height="1"/><rect x="10" y="4" width="2" height="1"/>
+        <rect x="9" y="5" width="2" height="1"/><rect x="8" y="6" width="2" height="1"/>
+        <rect x="7" y="7" width="2" height="1"/><rect x="6" y="8" width="2" height="1"/>
+        <rect x="5" y="9" width="2" height="1"/><rect x="4" y="10" width="2" height="1"/>
+        <rect x="3" y="11" width="2" height="1"/><rect x="2" y="12" width="2" height="1"/>
+        <rect x="2" y="13" width="1" height="1"/>
+      </symbol>
+      <symbol id="ps-icon-confirm" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="13" y="3" width="2" height="1"/><rect x="12" y="4" width="3" height="1"/>
+        <rect x="11" y="5" width="3" height="1"/><rect x="10" y="6" width="3" height="1"/>
+        <rect x="9" y="7" width="3" height="1"/><rect x="8" y="8" width="3" height="1"/>
+        <rect x="1" y="7" width="2" height="1"/><rect x="1" y="8" width="3" height="1"/>
+        <rect x="2" y="9" width="3" height="1"/><rect x="7" y="9" width="3" height="1"/>
+        <rect x="3" y="10" width="6" height="1"/><rect x="4" y="11" width="4" height="1"/>
+        <rect x="5" y="12" width="2" height="1"/>
+      </symbol>
+      <symbol id="ps-icon-cancel" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="3" y="3" width="2" height="1"/><rect x="11" y="3" width="2" height="1"/>
+        <rect x="3" y="4" width="3" height="1"/><rect x="10" y="4" width="3" height="1"/>
+        <rect x="4" y="5" width="3" height="1"/><rect x="9" y="5" width="3" height="1"/>
+        <rect x="5" y="6" width="6" height="1"/><rect x="6" y="7" width="4" height="2"/>
+        <rect x="5" y="9" width="6" height="1"/>
+        <rect x="4" y="10" width="3" height="1"/><rect x="9" y="10" width="3" height="1"/>
+        <rect x="3" y="11" width="3" height="1"/><rect x="10" y="11" width="3" height="1"/>
+        <rect x="3" y="12" width="2" height="1"/><rect x="11" y="12" width="2" height="1"/>
+      </symbol>
+      <symbol id="ps-icon-inpaint" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="1" y="1" width="3" height="1"/><rect x="6" y="1" width="2" height="1"/>
+        <rect x="1" y="2" width="1" height="2"/><rect x="1" y="6" width="1" height="3"/><rect x="1" y="11" width="1" height="4"/>
+        <rect x="2" y="14" width="2" height="1"/><rect x="6" y="14" width="3" height="1"/><rect x="11" y="14" width="4" height="1"/>
+        <rect x="14" y="8" width="1" height="2"/><rect x="14" y="11" width="1" height="3"/>
+        <rect x="10" y="2" width="1" height="7"/><rect x="7" y="5" width="7" height="1"/><rect x="9" y="4" width="3" height="3"/>
+        <rect x="5" y="9" width="1" height="3"/><rect x="4" y="10" width="3" height="1"/>
+      </symbol>
+      <symbol id="ps-icon-palette" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="5" y="1" width="6" height="1"/>
+        <rect x="3" y="2" width="2" height="1"/><rect x="11" y="2" width="2" height="1"/>
+        <rect x="2" y="3" width="1" height="2"/><rect x="13" y="3" width="1" height="2"/>
+        <rect x="1" y="5" width="1" height="6"/><rect x="14" y="5" width="1" height="4"/>
+        <rect x="2" y="11" width="1" height="2"/><rect x="13" y="9" width="1" height="1"/>
+        <rect x="3" y="13" width="2" height="1"/><rect x="11" y="10" width="2" height="1"/>
+        <rect x="5" y="14" width="4" height="1"/><rect x="9" y="13" width="1" height="1"/>
+        <rect x="10" y="11" width="1" height="2"/>
+        <rect x="5" y="4" width="2" height="2"/><rect x="9" y="4" width="2" height="2"/>
+        <rect x="4" y="8" width="2" height="2"/><rect x="7" y="10" width="2" height="2"/>
+      </symbol>
+    </svg>
+
+    <!-- ================================================================ -->
+    <!-- UNIVERSAL STUDIO SHELL HEADER                                    -->
+    <!-- ================================================================ -->
+    <header class="topbar">
+      <div class="topbar-row topbar-app">
+        <div class="brand">
+          <div class="brand-badge" title="Polysprite" aria-label="Polysprite">P</div>
+          <div class="brand-title">POLY<span>SPRITE</span> · CHARACTER STUDIO</div>
+          <button type="button" id="project-chip" class="char-badge project-chip" aria-haspopup="menu" aria-expanded="false" hidden><span id="project-chip-name"></span> &#9662;</button>
+          <nav class="nav-links" aria-label="Studio">
+            <button type="button" id="btn-open-models" class="nav-pill" title="Settings" aria-label="Settings"><svg class="ps-ico nav-pill-ico nav-pill-ico-narrow" aria-hidden="true"><use href="#ps-icon-gear"/></svg><span class="nav-pill-label">Settings</span></button>
+            <button type="button" id="btn-open-plugins" class="nav-pill" title="Manage plugins" aria-label="Plugins"><svg class="ps-ico nav-pill-ico nav-pill-ico-narrow" aria-hidden="true"><use href="#ps-icon-plugins"/></svg><span class="nav-pill-label">Plugins</span></button>
+            <button type="button" id="plugins-safe-chip" class="safe-mode-chip" title="Safe mode is on" hidden><i></i>Safe mode</button>
+            <button type="button" id="btn-open-guide" class="nav-pill" title="Getting started" aria-label="Guide"><svg class="ps-ico nav-pill-ico" aria-hidden="true"><use href="#ps-icon-guide"/></svg><span class="nav-pill-label">Guide</span></button>
+            <span id="app-drawer-buttons"></span>
+          </nav>
+        </div>
+        <div class="engine-bar" role="group" aria-label="GPU engine">
+          <button type="button" id="btn-gpu-meter" class="small gpu-meter-btn is-offline" aria-haspopup="dialog" aria-expanded="false" title="GPU memory"><svg class="ps-ico" aria-hidden="true"><use href="#ps-icon-gpu"/></svg><span id="gpu-meter" class="gpu-meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></button>
+          <button type="button" id="btn-activity" class="small bell-btn" aria-haspopup="dialog" title="Activity"><svg class="ps-ico" aria-hidden="true"><use href="#ps-icon-bell"/></svg><span id="activity-badge" class="activity-badge" hidden></span></button>
+        </div>
+        <span class="topbar-spacer"></span>
+        <!-- Dynamic screen tabs populated from GET /api/lite/ui/manifest -->
+        <nav class="mode-tabs" role="tablist" aria-label="Studio Modes">
+          <span class="mode-tabs-extras" role="group" aria-label="Extra screens">
+            <button type="button" id="mode-tab-more" class="mode-tab mode-tab-extra xs-more-btn" aria-haspopup="menu" aria-expanded="false" disabled>More &#9662;</button>
+          </span>
+        </nav>
+      </div>
+
+      <div class="topbar-row topbar-project">
+        <div class="project-bar">
+          <button type="button" id="btn-open-projects" class="small" data-lock-busy>Projects</button>
+          <button type="button" id="btn-new-proj" class="small" data-lock-busy aria-haspopup="menu" aria-expanded="false">New &#9662;</button>
+          <div id="new-proj-menu" class="hud-popover new-proj-menu" role="menu" hidden>
+            <button type="button" id="new-proj-in" class="small new-proj-in" aria-haspopup="dialog" hidden><svg class="ps-ico" aria-hidden="true"><use href="#ps-icon-folder"/></svg><span id="new-proj-in-name"></span><i>&#9662;</i></button>
+            <span id="new-proj-in-sep" class="project-menu-sep" hidden></span>
+          </div>
+          <span id="project-saved" class="project-saved" role="status" hidden>&#10003; Saved</span>
+        </div>
+
+        <!-- Universal Variant switcher (visible only when open kind.uses_variants === true) -->
+        <div id="shell-variant-bar" class="shell-variant-bar" role="group" aria-label="Variant" hidden>
+          <span class="edit-bar-sep" aria-hidden="true"></span>
+          <span id="shell-variant-label" class="shell-variant-label">Variant</span>
+          <select id="shell-variant-select" class="hud-select shell-variant-select" aria-label="Active variant" data-lock-busy></select>
+          <button type="button" id="btn-shell-variant-add" class="tiny shell-variant-add" title="Add variant" aria-label="Add variant" data-lock-busy>+</button>
+        </div>
+
+        <!-- Universal Shell Edit Bar (Undo / Redo / Pending / Discard / Apply) -->
+        <div id="shell-edit-bar" class="shell-edit-bar" role="toolbar" aria-label="Edit actions">
+          <span class="edit-bar-sep" aria-hidden="true"></span>
+          <span class="edit-history">
+            <button type="button" id="btn-shell-undo" class="hud-btn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+            <button type="button" id="btn-shell-redo" class="hud-btn" title="Redo (Ctrl+Y)" disabled>Redo</button>
+          </span>
+          <span id="shell-pending-group" class="edit-commit shell-pending-group" hidden>
+            <span id="shell-pending-count" class="edit-pending">No changes</span>
+            <button type="button" id="btn-shell-discard" class="hud-btn" disabled>Discard</button>
+            <button type="button" id="btn-shell-apply" class="hud-btn" disabled>Apply</button>
+          </span>
+        </div>
+
+        <span class="topbar-spacer"></span>
+
+        <!-- Job slot: fixed width, empty while idle -->
+        <div id="job-slot" class="job-slot">
+          <div id="progress-strip" class="job-run" hidden>
+            <span id="progress-label" class="job-label">Working…</span>
+            <span class="progress-bars">
+              <progress id="progress-bar" max="1" title="Whole job"></progress>
+              <progress id="progress-phase-bar" class="progress-phase" max="1" value="0" title="Current step" hidden></progress>
+            </span>
+            <span id="progress-elapsed" class="progress-elapsed" title="Time since the job started"></span>
+            <button type="button" id="btn-stop" class="small danger stop-btn" disabled><i class="stop-sq" aria-hidden="true"></i>Stop</button>
+          </div>
+          <div id="agent-job-strip" class="job-run" role="status" aria-live="polite" hidden>
+            <span id="agent-job-label" class="job-label"></span>
+            <span class="progress-bars">
+              <progress max="1" title="Whole job"></progress>
+              <progress class="progress-phase" max="1" title="Current step" hidden></progress>
+            </span>
+            <span id="agent-job-status" class="progress-elapsed"></span>
+          </div>
+          <div id="job-reconnect" class="job-run job-reconnect" role="status" hidden>
+            <span class="job-label">Reconnecting…</span>
+            <span class="progress-bars"><progress aria-hidden="true"></progress></span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Memory meter popover (opens from #btn-gpu-meter) -->
+    <div id="gpu-pop" class="hud-popover header-pop gpu-pop" role="dialog" aria-label="GPU memory" hidden>
+      <span class="header-pop-label">Video memory</span>
+      <span id="gpu-meter-big" class="gpu-meter gpu-meter-big" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span id="core-status" class="gpu-pop-status">Connecting…</span>
+      <button type="button" id="btn-unload" class="small" data-lock-busy>Free GPU Memory</button>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- GENERIC SCREEN HOST STAGE (split, workbench, gallery layouts)    -->
+    <!-- ================================================================ -->
+    <div id="studio-stage" class="studio-stage" role="main" aria-label="Studio workspace"></div>
+
+
+    <!-- ================================================================ -->
+    <!-- GETTING STARTED GUIDE MODAL                                      -->
+    <!-- ================================================================ -->
+    <div id="guide-overlay" class="models-modal-overlay guide-overlay" hidden>
+      <div class="models-modal-card guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+        <div class="models-modal-head">
+          <div class="guide-heading"><div class="guide-mark" aria-hidden="true"></div><h2 id="guide-title" class="stage-title">Getting Started</h2></div>
+          <button type="button" id="btn-guide-close" class="small" title="Close (Esc)">&times; Close</button>
+        </div>
+        <div class="guide-body">
+          <p class="guide-intro" data-kinds="character">From an idea to a finished character in 3 steps.</p>
+          <p class="guide-intro" data-kinds="prop">From an idea to a finished prop in 3 steps.</p>
+          <ol id="guide-steps" class="guide-steps"></ol>
+          <div class="guide-try">
+            <span class="mono-dim">Need an idea? Try:</span>
+            <div class="guide-examples" role="group" aria-label="Example ideas">
+              <button type="button" class="chip" data-kinds="character" aria-pressed="false" data-example-name="Sir Pebble" data-example-tags="knight, chunky armour, red cape, round helmet">Knight, chunky armour</button>
+              <button type="button" class="chip" data-kinds="character" aria-pressed="false" data-example-name="Fennel" data-example-tags="frog wizard, tiny staff, purple robe, big eyes">Frog wizard</button>
+              <button type="button" class="chip" data-kinds="character" aria-pressed="false" data-example-name="Vela" data-example-tags="space courier, visor, orange jacket, cargo pants">Space courier</button>
+              <button type="button" class="chip" data-kinds="prop" aria-pressed="false" data-example-name="Toon Tank" data-example-category="vehicle" data-example-tags="toon tank, olive green, chunky treads, round turret, short cannon">Toon tank, chunky treads</button>
+              <button type="button" class="chip" data-kinds="prop" aria-pressed="false" data-example-name="Loot Chest" data-example-category="furniture" data-example-tags="treasure chest, wooden planks, iron bands, gold lock">Treasure chest, iron bands</button>
+              <button type="button" class="chip" data-kinds="prop" aria-pressed="false" data-example-name="Ember Blade" data-example-category="weapon" data-example-tags="short sword, glowing orange blade, leather grip, brass guard">Glowing short sword</button>
+            </div>
+          </div>
+          <details class="guide-options subbox">
+            <summary>Options</summary>
+            <label class="check-row guide-celebrate">
+              <input type="checkbox" id="opt-celebrate" checked /> Confetti on export
+            </label>
+          </details>
+          <div class="guide-actions">
+            <button type="button" id="btn-guide-start" class="primary">Start with Concept</button>
+            <!-- ABOUT-LICENCES --><button type="button" id="btn-guide-about" class="small" title="Polysprite's licence, model licences and third-party credits">About &amp; Licences</button><!-- /ABOUT-LICENCES -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- SETTINGS & MODELS MODAL (Models, General, Agents, Logs, About)   -->
+    <!-- ================================================================ -->
+    <div id="models-modal-overlay" class="models-modal-overlay" hidden>
+      <div class="models-modal-card setup-card settings-card" role="dialog" aria-modal="true" aria-labelledby="models-modal-title">
+        <div class="models-modal-head setup-head">
+          <h2 id="models-modal-title" class="stage-title">Settings</h2>
+          <span class="setup-spacer"></span>
+          <button type="button" id="btn-setup-download" class="small primary" hidden>Download</button>
+          <button type="button" id="btn-setup-cancel" class="small danger" hidden><i class="stop-sq" aria-hidden="true"></i>Stop</button>
+          <button type="button" id="btn-close-models" class="small" title="Close (Esc)">&times; Close</button>
+        </div>
+
+        <div class="settings-tabs" role="tablist" aria-label="Settings sections">
+          <button type="button" id="settings-tab-models" class="settings-tab active" role="tab" aria-selected="true" aria-controls="settings-pane-models" data-settings-tab="models">
+            <span>Models</span><i id="settings-models-dot" class="settings-tab-dot" hidden aria-hidden="true"></i>
+          </button>
+          <button type="button" id="settings-tab-general" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-pane-general" data-settings-tab="general">General</button>
+          <button type="button" id="settings-tab-agents" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-pane-agents" data-settings-tab="agents">Agents</button>
+          <button type="button" id="settings-tab-logs" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-pane-logs" data-settings-tab="logs">Logs</button>
+          <button type="button" id="settings-tab-about" class="settings-tab" role="tab" aria-selected="false" aria-controls="settings-pane-about" data-settings-tab="about">About</button>
+        </div>
+
+        <div id="settings-pane-models" class="settings-pane settings-pane-models" role="tabpanel" aria-labelledby="settings-tab-models">
+          <div class="setup-split">
+            <div id="setup-group-list" class="setup-group-list" role="listbox" aria-label="Model groups"></div>
+            <div id="setup-group-panel" class="plugins-detail setup-group-panel"></div>
+          </div>
+          <div class="setup-foot">
+            <div class="setup-frow">
+              <span class="setup-flab">Stored in</span>
+              <span id="setup-models-root-path" class="setup-fpath"></span>
+              <span id="setup-free" class="setup-dim"></span>
+              <span class="setup-spacer"></span>
+              <button type="button" id="btn-setup-open-folder" class="tiny">Open</button>
+              <button type="button" id="btn-setup-browse" class="tiny">Change&hellip;</button>
+            </div>
+            <div class="setup-frow">
+              <span id="setup-sources-custom" class="setup-dim" role="status" hidden>Using custom download sources</span>
+              <span class="setup-spacer"></span>
+              <button type="button" id="btn-setup-edit-sources" class="tiny">Edit download sources</button>
+            </div>
+            <div id="setup-sources-error" class="setup-dim warn-ink" role="status" hidden></div>
+          </div>
+        </div>
+
+        <div id="settings-pane-general" class="settings-pane settings-pane-scroll" role="tabpanel" aria-labelledby="settings-tab-general" hidden>
+          <section class="settings-section">
+            <h3 class="settings-sec-title">Appearance</h3>
+            <div class="settings-row">
+              <span class="settings-row-label">Viewport backdrop</span>
+              <span id="settings-backdrop-seg" class="setup-seg" role="group" aria-label="Viewport backdrop">
+                <button type="button" class="tiny" data-backdrop="workshop">Workshop</button>
+                <button type="button" class="tiny" data-backdrop="studio">Studio Grey</button>
+                <button type="button" class="tiny" data-backdrop="night">Night</button>
+                <button type="button" class="tiny" id="settings-backdrop-custom">Custom</button>
+              </span>
+              <input type="color" id="settings-backdrop-color" value="#3b3b3d" aria-label="Backdrop color" hidden />
+            </div>
+            <div class="settings-row">
+              <label class="check-row settings-check">
+                <input type="checkbox" id="settings-opt-celebrate" checked />
+                <span>Show "Boxed!" when an export finishes</span>
+              </label>
+            </div>
+          </section>
+
+          <section class="settings-section">
+            <h3 class="settings-sec-title">Outfit confirmations</h3>
+            <div class="settings-row">
+              <label class="check-row settings-check">
+                <input type="checkbox" data-outfit-preference="skipDeleteOutfit" />
+                <span>Delete outfits without asking</span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <label class="check-row settings-check">
+                <input type="checkbox" data-outfit-preference="skipSwitchOutfit" />
+                <span>Discard unapplied touch-ups when switching outfits</span>
+              </label>
+            </div>
+          </section>
+
+          <section class="settings-section" id="settings-quality-section">
+            <h3 class="settings-sec-title">Generation</h3>
+            <div class="settings-row">
+              <span class="settings-row-label">Default quality</span>
+              <span id="settings-quality-seg" class="setup-seg" role="group" aria-label="Default quality">
+                <button type="button" class="tiny" data-quality="fast">Fast</button>
+                <button type="button" class="tiny" data-quality="standard">Standard</button>
+              </span>
+            </div>
+            <div id="settings-quality-note" class="settings-sub"></div>
+          </section>
+
+          <section class="settings-section" id="gpu-tier-section">
+            <h3 class="settings-sec-title">GPU memory</h3>
+            <div class="settings-row">
+              <span class="settings-row-label">Memory mode</span>
+              <span id="gpu-tier-seg" class="setup-seg" role="group" aria-label="GPU memory">
+                <button type="button" class="tiny" data-tier="auto">Auto</button>
+                <button type="button" class="tiny" data-tier="8">8 GB</button>
+                <button type="button" class="tiny" data-tier="12">12 GB</button>
+                <button type="button" class="tiny" data-tier="16">16 GB</button>
+                <button type="button" class="tiny" data-tier="24">24 GB+</button>
+              </span>
+              <span class="setup-spacer"></span>
+              <span id="gpu-tier-peak" class="setup-dim"></span>
+            </div>
+            <div id="gpu-tier-note" class="settings-sub"></div>
+          </section>
+
+          <section class="settings-section">
+            <h3 class="settings-sec-title">Folders</h3>
+            <div class="setup-frow">
+              <span class="setup-flab">Models</span>
+              <span id="settings-models-path" class="setup-fpath"></span>
+              <span id="settings-models-free" class="setup-dim"></span>
+              <span class="setup-spacer"></span>
+              <button type="button" id="btn-settings-open-models" class="tiny">Open</button>
+              <button type="button" id="btn-settings-browse-models" class="tiny">Change&hellip;</button>
+            </div>
+            <div class="setup-frow">
+              <span class="setup-flab">Projects</span>
+              <span id="settings-projects-path" class="setup-fpath"></span>
+              <span class="setup-spacer"></span>
+              <button type="button" id="btn-settings-open-projects" class="tiny">Open</button>
+              <button type="button" id="btn-settings-browse-projects" class="tiny">Change&hellip;</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="settings-pane-agents" class="settings-pane settings-pane-scroll" role="tabpanel" aria-labelledby="settings-tab-agents" hidden>
+          <section class="settings-section">
+            <h3 class="settings-sec-title">Permissions</h3>
+            <div class="settings-row">
+              <label class="check-row settings-check">
+                <input type="checkbox" id="chk-settings-agents-without-asking" />
+                <span>Let agents delete and replace work without asking</span>
+              </label>
+            </div>
+          </section>
+
+          <section class="settings-section" hidden>
+            <h3 class="settings-sec-title">Language model</h3>
+            <div id="settings-agents-llm-panel" class="settings-llm-panel"></div>
+          </section>
+        </div>
+
+        <div id="settings-pane-logs" class="settings-pane settings-pane-scroll" role="tabpanel" aria-labelledby="settings-tab-logs" hidden>
+          <section class="settings-section">
+            <h3 class="settings-sec-title">Engine log</h3>
+            <div class="settings-row">
+              <label class="check-row settings-check">
+                <input type="checkbox" id="chk-settings-engine-log" />
+                <span>Write engine log to disk</span>
+              </label>
+            </div>
+            <div class="setup-frow">
+              <span class="setup-flab">Log file</span>
+              <span id="settings-engine-log-path" class="setup-fpath">logs/engine.log</span>
+              <span class="setup-spacer"></span>
+              <button type="button" id="btn-settings-open-logs" class="tiny">Open Folder</button>
+            </div>
+          </section>
+
+          <section class="settings-section">
+            <h3 class="settings-sec-title">Session activity</h3>
+            <div class="settings-row">
+              <span id="settings-activity-summary" class="setup-dim">No jobs this session</span>
+              <span class="setup-spacer"></span>
+              <button type="button" id="btn-settings-open-activity" class="tiny">Open Activity</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="settings-pane-about" class="settings-pane settings-pane-about" role="tabpanel" aria-labelledby="settings-tab-about" hidden>
+          <section class="settings-section">
+            <h3 class="settings-sec-title">Licences</h3>
+            <p class="about-line"><b>Polysprite</b> <span id="about-version" class="mono-dim"></span> — MIT License (Polysprite source) — Copyright (C) 2026 Polysprite contributors</p>
+            <ul class="about-summary setup-addon-note">
+              <li>Third-party code and artwork have separate terms in the notices below.</li>
+              <li>The AI model weights keep their own licences. <b>Anima</b> and every LoRA and adapter built on it are <b>non-commercial only</b> (CircleStone Labs Non-Commercial License v1.2). The images you make may be used commercially.</li>
+              <li><b>Hunyuan3D</b> (background-removal port and 3D models) uses the Tencent Hunyuan 3D 2.0 Community License. Polysprite is not affiliated with or endorsed by Tencent.</li>
+              <li>Built on NVIDIA Cosmos.</li>
+            </ul>
+          </section>
+          <section class="settings-section settings-about-notices-sec">
+            <div class="row-between">
+              <h3 class="settings-sec-title">Third-party components</h3>
+              <span class="about-lic-actions">
+                <span class="mono-dim">THIRD_PARTY_NOTICES.md · full texts in LICENSES/</span>
+                <button type="button" id="btn-about-licfolder" class="tiny" title="Open the LICENSES folder (the full licence texts) in the file manager">Open Licence Folder</button>
+              </span>
+            </div>
+            <div id="about-notices" class="about-notices about-md setup-table" tabindex="0" aria-label="Third-party notices">Loading…</div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- PROJECTS MODAL                                                   -->
+    <!-- ================================================================ -->
+    <div id="projects-modal-overlay" class="models-modal-overlay" hidden>
+      <div class="models-modal-card projects-modal-card" role="dialog" aria-modal="true" aria-labelledby="projects-modal-title">
+        <div class="models-modal-head projects-modal-head">
+          <button type="button" id="btn-projects-back" class="small" hidden>&lsaquo; All Projects</button>
+          <h2 id="projects-modal-title" class="stage-title">Projects</h2>
+          <div id="projects-grid-tools" class="projects-grid-tools">
+            <span id="projects-filter" class="projects-seg" role="group" aria-label="Show">
+              <button type="button" class="small" data-filter="all">All <span class="projects-count"></span></button>
+            </span>
+            <input type="search" id="projects-search" class="projects-search" placeholder="Search" aria-label="Search projects" autocomplete="off" spellcheck="false" />
+            <button type="button" id="btn-projects-new-folder" class="small">+ New Folder</button>
+            <span class="topbar-spacer"></span>
+            <span id="projects-sort" class="projects-seg" role="group" aria-label="Order">
+              <button type="button" class="small" data-sort="recent">Recent</button>
+              <button type="button" class="small" data-sort="name">A&ndash;Z</button>
+            </span>
+            <button type="button" id="btn-projects-more" class="small" aria-haspopup="menu" aria-expanded="false">More &#9662;</button>
+            <input type="file" id="projects-zip-input" accept=".zip" hidden />
+          </div>
+          <span class="topbar-spacer" id="projects-head-spacer"></span>
+          <button type="button" id="btn-projects-keep" class="small" title="Ctrl+S keeps one without asking" hidden>Keep a Version&hellip;</button>
+          <button type="button" id="btn-projects-close" class="small" title="Close (Esc)">&times; Close</button>
+          <div id="projects-more-menu" class="hud-popover projects-more-menu" role="menu" hidden>
+            <button type="button" id="btn-projects-import" class="small" role="menuitem">Import Project&hellip;</button>
+            <button type="button" id="btn-projects-pick-folder" class="small" role="menuitem">Projects Folder&hellip;</button>
+            <button type="button" id="btn-projects-show-folder" class="small" role="menuitem">Show Projects Folder</button>
+          </div>
+        </div>
+        <div id="projects-body" class="projects-body">
+          <div id="projects-tree" class="projects-tree" role="tree" aria-label="Folders" hidden></div>
+          <div id="projects-grid" class="projects-grid" role="listbox" aria-label="Projects" aria-multiselectable="true"></div>
+        </div>
+        <div id="projects-versions" class="projects-versions" aria-label="Versions" hidden></div>
+        <div class="projects-foot">
+          <span id="projects-foot-name" class="projects-foot-name"></span>
+          <span id="projects-foot-meta" class="projects-foot-meta"></span>
+          <button type="button" id="projects-foot-loc" class="pf-link projects-foot-loc" hidden><svg class="ps-ico" aria-hidden="true"><use href="#ps-icon-folder"/></svg><span></span></button>
+          <span class="topbar-spacer"></span>
+          <button type="button" id="btn-projects-copy-path" class="small" hidden>Copy Path</button>
+          <button type="button" id="btn-projects-move" class="small" hidden>Move to&hellip;</button>
+          <button type="button" id="btn-projects-delete" class="small danger" hidden>Delete</button>
+          <button type="button" id="btn-projects-open" class="small" disabled>Open</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="project-menu" class="hud-popover project-menu" role="menu" hidden></div>
+    <div id="folder-picker" class="hud-popover folder-picker" role="dialog" aria-labelledby="folder-picker-title" hidden>
+      <span id="folder-picker-title" class="folder-picker-title"></span>
+      <div id="folder-picker-list" class="folder-picker-list" role="tree" tabindex="0"></div>
+      <div class="folder-picker-foot">
+        <button type="button" id="btn-folder-picker-new" class="small">+ New Folder</button>
+        <button type="button" id="btn-folder-picker-go" class="small primary" disabled>Move</button>
+      </div>
+    </div>
+    <div id="projects-tip" class="ps-tooltip projects-tip" hidden></div>
+    <div id="projects-ghost" class="projects-ghost" hidden></div>
+
+    <!-- ================================================================ -->
+    <!-- PLUGINS MODAL                                                    -->
+    <!-- ================================================================ -->
+    <div id="plugins-modal-overlay" class="models-modal-overlay" hidden>
+      <div class="models-modal-card plugins-modal-card" role="dialog" aria-modal="true" aria-labelledby="plugins-modal-title">
+        <div class="models-modal-head plugins-modal-head">
+          <h2 id="plugins-modal-title" class="stage-title">Plugins</h2>
+          <div class="plugins-head-actions">
+            <button type="button" id="btn-plugins-add" class="small">Add&hellip;</button>
+            <input type="file" id="plugins-zip-input" accept=".zip" hidden />
+            <button type="button" id="btn-plugins-more" class="small" aria-haspopup="menu" aria-expanded="false">More &#9662;</button>
+            <button type="button" id="btn-plugins-close" class="small" title="Close (Esc)">&times; Close</button>
+          </div>
+          <div id="plugins-more-menu" class="hud-popover plugins-more-menu" role="menu" hidden>
+            <button type="button" id="btn-plugins-open-folder" class="small" role="menuitem">Open Plugins Folder</button>
+            <button type="button" id="btn-plugins-toggle-safe" class="small" role="menuitem">Enter Safe Mode</button>
+            <label id="plugins-ai-editing-wrap" class="check-row plugins-menu-check">
+              <input type="checkbox" id="chk-plugins-ai-editing" />
+              <span>Allow AI Plugin Editing</span>
+            </label>
+            <button type="button" id="btn-plugins-open-dev-folder" class="small" role="menuitem" hidden>Open Developer Folder</button>
+          </div>
+        </div>
+
+        <div id="plugins-safe-strip" class="plugins-safe-strip" role="status" hidden>
+          <i></i>
+          <span id="plugins-safe-strip-text">Safe mode: every plugin is off.</span>
+          <button type="button" id="btn-plugins-leave-safe" class="small">Leave Safe Mode</button>
+        </div>
+
+        <div class="plugins-body">
+          <div id="plugins-list-col" class="plugins-list-col">
+            <div id="plugins-list" class="plugins-list" role="listbox" aria-label="Plugins"></div>
+            <div id="plugins-drop-zone" class="plugins-drop-zone" role="button" tabindex="0">
+              <b>+</b><span>Drop a plugin .zip here</span>
+            </div>
+          </div>
+          <div id="plugins-detail" class="plugins-detail"></div>
+        </div>
+      </div>
+
+      <div id="plugins-confirm-overlay" class="plugins-confirm-overlay" hidden>
+        <div id="plugins-confirm-card" class="models-modal-card plugins-confirm-card" role="dialog" aria-modal="true" aria-labelledby="plugins-confirm-title">
+          <div class="models-modal-head">
+            <h2 id="plugins-confirm-title" class="stage-title">Confirm</h2>
+          </div>
+          <div id="plugins-confirm-body" class="plugins-confirm-body"></div>
+          <div id="plugins-confirm-actions" class="plugins-confirm-actions"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- UNIVERSAL CONFIRM / CHOICE DIALOG                                -->
+    <!-- ================================================================ -->
+    <div id="choice-modal-overlay" class="models-modal-overlay choice-modal-overlay" hidden>
+      <div class="models-modal-card choice-modal-card" role="dialog" aria-modal="true" aria-labelledby="choice-modal-title">
+        <div class="models-modal-head">
+          <h2 id="choice-modal-title" class="stage-title">Confirm</h2>
+        </div>
+        <div id="choice-modal-msg" class="choice-modal-msg"></div>
+        <input id="choice-modal-input" type="text" spellcheck="false" autocomplete="off" hidden />
+        <div id="choice-modal-actions" class="choice-modal-actions"></div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- AGENT-ASK: an agent asks before it deletes or replaces work       -->
+    <!-- ================================================================ -->
+    <div id="agent-ask-overlay" class="models-modal-overlay choice-modal-overlay agent-ask-overlay" hidden>
+      <div class="models-modal-card choice-modal-card agent-ask-card" role="alertdialog" aria-modal="true" aria-labelledby="agent-ask-title" aria-describedby="agent-ask-text">
+        <div class="models-modal-head agent-ask-head">
+          <h2 id="agent-ask-title" class="stage-title"><svg class="ps-ico" aria-hidden="true"><use href="#ps-icon-bubble"/></svg>Agent</h2>
+          <span id="agent-ask-count" class="agent-ask-count" title="Waiting after this one" hidden></span>
+        </div>
+        <p id="agent-ask-text" class="agent-ask-text"></p>
+        <div class="choice-modal-actions agent-ask-actions">
+          <label class="check-row agent-ask-again">
+            <input type="checkbox" id="chk-agent-ask-again" />
+            <span>Don't ask again</span>
+          </label>
+          <button type="button" id="btn-agent-ask-deny" class="small">Don't Allow</button>
+          <button type="button" id="btn-agent-ask-allow" class="small primary">Allow</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Universal Toast Stack -->
+    <div id="toast-stack" class="toast-stack"></div>
+
+    <script src="/static/vendor/three.min.js"></script>
+    <script src="/static/vendor/OrbitControls.js"></script>
+    <script src="/static/vendor/GLTFLoader.js"></script>
+    <script src="/static/js/viewer/kit.js"></script>
+    <!-- Pure Studio Shell scripts in exact classic load order -->
+    <script src="/static/js/app/core.js"></script>
+    <script src="/static/js/app/key_dispatch.js"></script>
+    <script src="/static/js/app/activity.js"></script>
+    <script src="/static/js/app/project.js"></script>
+    <script src="/static/js/app/guide_models.js"></script>
+    <script src="/static/js/app/guide_about.js"></script>
+    <script src="/static/js/app/busy_nav.js"></script>
+    <script src="/static/js/app/plugin_screens.js"></script>
+    <script src="/static/js/app/shell_manifest.js"></script>
+    <script src="/static/js/app/startup.js"></script>
+    <script src="/static/js/app/llm_models.js"></script>
+    <script src="/static/js/app/models_setup.js"></script>
+    <script src="/static/js/app/plugins_dialog.js"></script>
+    <script src="/static/js/app/projects_dialog.js"></script>
+    <script src="/static/js/app/vram_tiers.js"></script>
+    <script src="/static/js/app/live_sync.js"></script>
+    <script src="/static/js/app/agent_ask.js"></script>
+    <script src="/static/js/stage3d.js"></script>
+    <script src="/static/js/ps_ui.js"></script>
+    <script src="/static/js/theme.js"></script>
+    <script src="/static/js/ps.js"></script>
+    <script src="/static/js/app/screenshot.js"></script>
+    <script src="/static/js/plugin_frames.js"></script>
+  </body>
+</html>

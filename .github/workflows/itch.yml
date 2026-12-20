@@ -1,0 +1,117 @@
+name: itch.io
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (select the same tag under Run workflow from)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pattern='^v[0-9]+\.[0-9]+\.[0-9]+([-+][a-zA-Z0-9.+-]+)?$'
+          [[ "$TAG" =~ $pattern ]]
+          [[ "$GITHUB_REF" == "refs/tags/$TAG" ]]
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases" > releases.json
+          jq -e --arg tag "$TAG" 'any(.[][]; .tag_name == $tag and .published_at != null and (.draft | not))' releases.json
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            previous=$(jq -r --arg tag "$TAG" '
+              add | map(select(.published_at and (.draft | not))) | sort_by(.published_at, .id)
+              | [.[] | .tag_name] | .[:index($tag)] | last // empty' releases.json)
+            if [[ -n "$previous" ]]; then
+              [[ "$previous" =~ $pattern ]]
+              echo "previous=$previous" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/runner.py
+            /app/ui/js/app/models_setup.js
+            /plugins/*/plugin.toml
+      - if: steps.release.outputs.previous
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.release.outputs.previous }}
+          path: previous
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /plugins/*/plugin.toml
+      - id: plan
+        env:
+          PREVIOUS: ${{ steps.release.outputs.previous }}
+        run: python .github/runner.py plan
+
+  upload:
+    needs: plan
+    name: Upload ${{ matrix.channel }}
+    runs-on: ubuntu-24.04
+    environment: itch
+    permissions:
+      contents: read
+      attestations: read
+    strategy:
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.github/runner.py
+            /LICENSES/
+            /THIRD_PARTY_NOTICES.md
+      - run: python .github/runner.py butler
+      - if: matrix.channel == 'app'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          win="Polysprite-${TAG#v}-win64.zip"
+          linux="Polysprite-${TAG#v}-steamos.tar.gz"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$win" -p "$linux" -p SHA256SUMS.txt
+          for file in "$win" "$linux" SHA256SUMS.txt; do
+            gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --source-ref "$GITHUB_REF" \
+              --source-digest "$GITHUB_SHA" --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"
+          done
+          sha256sum --check --strict SHA256SUMS.txt
+          unzip -q "$win" -d .work/windows
+          tar -xzf "$linux" -C .work polysprite-steamos
+      - if: matrix.channel != 'app'
+        env:
+          FILES: ${{ matrix.files }}
+        run: |
+          python .github/runner.py models
+          mv LICENSES THIRD_PARTY_NOTICES.md .work/upload/
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          PROJECT: ${{ vars.ITCH_PROJECT }}
+          CHANNEL: ${{ matrix.channel }}
+        run: |
+          : "${BUTLER_API_KEY:?}" "${PROJECT:?}"
+          if [[ "$CHANNEL" == app ]]; then
+            .work/butler push .work/windows/Polysprite "$PROJECT:windows" --userversion "${TAG#v}"
+            .work/butler push .work/polysprite-steamos "$PROJECT:steamos" --userversion "${TAG#v}"
+          else
+            .work/butler push .work/upload "$PROJECT:$CHANNEL" --userversion "${TAG#v}"
+          fi

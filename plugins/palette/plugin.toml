@@ -1,0 +1,9 @@
+api = "1"
+name = "palette"
+default = "on"
+title = "Palette Engine"
+version = "1.0.0"
+main = "plugin.js"
+description = "Project color palettes: 57 classic palettes with ramps, color matching, and palette file export."
+author = "Polysprite contributors"
+permissions = ["projects", "exports"]

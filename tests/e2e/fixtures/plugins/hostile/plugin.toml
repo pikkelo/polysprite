@@ -1,0 +1,8 @@
+name = "hostile"
+version = "1.0.0"
+api = "1"
+main = "plugin.js"
+title = "Hostile"
+description = "An attacker plugin used by tests/e2e/test_hostile_page.py to probe the sandbox for holes."
+kinds = ["character", "prop"]
+permissions = ["exports"]

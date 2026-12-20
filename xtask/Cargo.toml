@@ -1,0 +1,11 @@
+[package]
+name = "xtask"
+version = "0.0.0"
+edition = "2024"
+publish = false
+description = "Polysprite dev tooling: `cargo xtask <command>` from the repo root (see src/main.rs)."
+
+[dependencies]
+
+# Not part of the app workspace in src-tauri/.
+[workspace]

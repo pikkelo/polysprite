@@ -1,0 +1,6 @@
+# Shell scripts and hooks run under sh/bash: keep LF on checkout (core.autocrlf would make them CRLF and break them)
+*.sh text eol=lf
+scripts/hooks/* text eol=lf
+# Patches are applied with git apply: keep them byte-identical to the blobs (CRLF corrupts them)
+third_party/patches/*.patch text eol=lf
+tests/fixtures/**/*.bin binary

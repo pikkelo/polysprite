@@ -1,0 +1,67 @@
+[workspace]
+# crates/kernels: pure maths (no GPU, no HTTP); crates/gpu: the GPU worker and sd.cpp/ONNX/llama.cpp;
+# crates/plugin-engine: the sandboxed QuickJS/Wasmtime runtime plugins run in; crates/studio-kernel:
+# the pure-Rust domain-agnostic studio kernel. This package is the app: the shell, the studio server,
+# and its transport/platform routes. A plain `cargo build` here builds only the app (the root package);
+# `-p <name>` picks another member.
+members = ["crates/kernels", "crates/gpu", "crates/plugin-engine", "crates/studio-kernel"]
+# The SteamOS / Linux shell has its own lockfile: it uses a newer Tauri with a bundled Chromium.
+exclude = ["cef"]
+
+[package]
+name = "polysprite"
+version = "0.1.0"
+description = "Polysprite — Low-Poly & Pixel Character Studio"
+authors = ["Polysprite contributors"]
+license = "MIT"
+edition = "2021"
+
+[features]
+llm = ["polysprite-gpu/llm", "polysprite-studio-kernel/llm"]
+default = ["gui"]
+gui = ["dep:tauri", "dep:tauri-build", "dep:webview2-com"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [], optional = true }
+
+[dependencies]
+# BUGBASH-S (r2): custom-protocol = a production build (what `tauri build` turns on). Without it a plain
+# `cargo build --release` is a Tauri "dev" build, which compiles this folder's absolute path into the exe.
+tauri = { version = "2", features = ["custom-protocol"], optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+axum = { version = "0.8", features = ["multipart"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "fs", "process", "time", "sync", "signal"] }
+futures-util = "0.3"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "json"] }
+sha2 = "0.10"
+base64 = "0.23"
+polysprite-kernels = { path = "crates/kernels" }
+polysprite-gpu = { path = "crates/gpu" }
+polysprite-studio-kernel = { path = "crates/studio-kernel" }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = { version = "0.39", optional = true }
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Kernel",
+  "Win32_System_LibraryLoader",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+  "Win32_System_SystemInformation",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+# Unwind, not abort: a panic in an HTTP handler fails that request (server.rs catches it) instead of
+# ending the app. The GPU worker (--infer-worker) still stops on a panic: its panic hook logs and aborts.
+strip = "symbols"

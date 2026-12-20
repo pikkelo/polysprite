@@ -3720,6 +3720,7 @@ name = "polysprite-cef"
 version = "0.1.0"
 dependencies = [
  "cef",
+ "gdk4-x11",
  "polysprite",
  "serde_json",
  "tauri",

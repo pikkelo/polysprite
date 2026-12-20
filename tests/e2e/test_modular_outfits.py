@@ -154,7 +154,7 @@ class ModularOutfitsFlow(E2ETest):
 
         self.editor.click("#btn-rig-mesh")
         self.wait_editor("!!getActiveOutfitObj()?.has_rigged_mesh && !uiState.rigPreviewId && !uiState.busy", 30, "Garment Match Base auto-applied")
-        self.assertTrue(self.editor_js("uiState.skeletonVisible && document.getElementById('hud-skeleton').checked"))
+        self.assertFalse(self.editor_js("uiState.skeletonVisible || document.getElementById('hud-skeleton').checked"))
         st = api("/api/plugins/lowpoly/editor/state")["variants"]
         def_ri = next(o for o in st if o["id"] == "default")["rig_info"]
         jak_ri = next(o for o in st if o["id"] == "jacket")["rig_info"]

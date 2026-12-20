@@ -55,6 +55,23 @@ export function character2dInitData(kind = "character") {
   };
 }
 
+export function tposeMode(kind, id, outfit, mode = outfit?.tpose_mode) {
+  if (kind === "prop" || id === "default") return "from_concept";
+  return outfit?.outfit_kind === "garment" || mode !== "from_concept" ? "cloth_swap" : "from_concept";
+}
+
+export function tposeClothes(args, outfit, swap) {
+  return {
+    outfit_prompt: args.outfit_prompt ?? (swap ? outfit?.outfit_prompt : ""),
+    outfit_negative: args.outfit_negative ?? (swap ? outfit?.outfit_negative : ""),
+  };
+}
+
+export function tposeSettings(data, id) {
+  const row = data.variants[id];
+  return { ...(row?.ref_meta ?? data.ref_meta), ...row?.tpose_build };
+}
+
 export function data2d(ctx) {
   const info = ctx.project.info();
   const kind = info?.kind || "character";

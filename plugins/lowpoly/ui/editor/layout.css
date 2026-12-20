@@ -199,4 +199,7 @@
 #views-grid .vt.pending .vt-im::after { content: ""; position: absolute; inset: 3px; border: var(--ps-px) dashed var(--ps-accent); pointer-events: none; }
 /* ==== /PICTURE-EDIT ==== */
 
-#tpose-build .ssl-end { line-height: normal; }
+#swap-strength { flex-direction: row; align-items: center; }
+#swap-strength .ssl-list { flex: 1; }
+#swap-strength .ssl-row { grid-template-columns: auto minmax(0, 1fr) auto; }
+#swap-strength .ssl-end, #tpose-build .ssl-end { line-height: normal; }

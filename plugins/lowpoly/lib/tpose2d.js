@@ -1,5 +1,5 @@
 import { base64, decodeBase64, decodeBase64Bytes, decodeImage, fit, imageForm, imageReply, readBlob } from "../shared-2d/images_2d.js";
-import { data2d } from "../shared-2d/defaults_2d.js";
+import { data2d, tposeClothes, tposeMode, tposeSettings } from "../shared-2d/defaults_2d.js";
 import { invalidateArtifacts } from "./common.js";
 import { actionError } from "../shared-2d/common.js";
 import { NO_CONCEPT_MSG, readConceptSafe } from "../shared-2d/concept_bridge.js";
@@ -17,7 +17,7 @@ import {
   joinNegatives, singleLoraList, stripNegativeTags, stripTags, composeTposePrompt, withAutoNegatives,
 } from "../shared-2d/prompts.js";
 import { frameSheet, resizeRef } from "../shared-2d/sheets.js";
-import { state2d } from "./state_2d.js";
+import { state2d, tposeStrength } from "./state_2d.js";
 
 const MODES = ["auto", "from_concept", "cloth_swap"];
 
@@ -106,20 +106,27 @@ async function planTpose(ctx, args) {
   const outfit = Object.keys(edits).length ? updateVariant(ctx, id, edits) : d.variants[id] || {};
   const defaults = ctx.variantData("default");
   const base = readBlob(defaults, "tpose.png");
-  const selected = (mode || outfit.tpose_mode || "auto").trim().toLowerCase();
-  const swap = !prop && (selected === "cloth_swap" || (selected === "auto" && id !== "default" && base));
+  const swap = tposeMode(kind, id, outfit) === "cloth_swap";
+  const clothes = tposeClothes(args, outfit, swap);
+  const saved = tposeSettings(d, id);
+  const resize = args.aspect != null || args.megapixels != null;
+  const explicitSize = args.width != null || args.height != null;
+  if (resize && explicitSize) throw actionError("Choose shape and megapixels, or explicit width and height.");
   if (swap && !base) throw actionError("Generate the Default Outfit's T-pose first.", "bad_request", { field: "mode" });
-  const ref = await reference(ctx, d, args, outfit, swap ? base : null);
-  if ((args.aspect != null || args.megapixels != null) && (args.width != null || args.height != null)) {
-    throw actionError("Choose shape and megapixels, or explicit width and height.");
-  }
   const q = presetFor(await currentQuality(ctx)).tpose;
-  const megapixels = args.megapixels ?? q.megapixels;
-  const [w, h] = tposeSize(args.aspect ?? (prop ? "1:1" : DEFAULT_TPOSE_ASPECT), megapixels);
-  const width = args.width ?? w, height = args.height ?? h, steps = args.steps ?? q.steps, cfg = args.cfg ?? 1;
+  const restoreSize = !resize && !explicitSize && saved.width && saved.height;
+  const megapixels = restoreSize ? saved.megapixels : args.megapixels ?? q.megapixels;
+  const [w, h] = restoreSize ? [saved.width, saved.height] : tposeSize(args.aspect ?? (prop ? "1:1" : DEFAULT_TPOSE_ASPECT), megapixels);
+  const width = args.width ?? w, height = args.height ?? h;
+  const { ref_strength: refStrength } = tposeStrength(d, id, swap, args.ref_strength);
+  // The quality preset picks the steps, whatever the last picture used.
+  const steps = args.steps ?? q.steps;
+  args = { ...saved, ...args };
+  const ref = await reference(ctx, d, args, outfit, swap ? base : null);
+  const cfg = args.cfg ?? 1;
   const seed = args.seed >= 0 ? args.seed
     : swap && args.lock_base_seed !== false && d.variants.default?.tpose_seed != null ? d.variants.default.tpose_seed : randomSeed();
-  const refStrength = args.ref_strength ?? 1, refMegapixels = args.ref_megapixels ?? 0.25;
+  const refMegapixels = args.ref_megapixels ?? 0.25;
   const removeBg = args.remove_bg !== false, useIdentity = args.use_identity !== false;
   const info = await animaInfo(ctx);
   const alphaPath = info.paths?.alpha_adapter ?? null;
@@ -128,12 +135,12 @@ async function planTpose(ctx, args) {
   const rawPrompt = args.prompt ?? (prop ? PROP_CLEAN_PROMPT : DEFAULT_TPOSE_PROMPT);
   const rawNegative = args.negative ?? (prop ? PROP_CLEAN_NEGATIVE : DEFAULT_TPOSE_NEGATIVE);
   const basePrompt = style.useTpose === false ? stripTags(rawPrompt, TPOSE_3D_CLAY_TAGS) : rawPrompt;
-  let { prompt } = composeTposePrompt(basePrompt, kind, d.character, swap, useIdentity, outfit);
+  let { prompt } = composeTposePrompt(basePrompt, kind, d.character, swap, useIdentity, clothes);
   if (args.auto_tags == null && removeBg && !rgba) prompt = ensureWhiteBgFallback(prompt);
   const styleX = clampPixelStyle(args.style_x), styleY = clampPixelStyle(args.style_y);
   prompt = autoPromptTags(ctx, prompt, style.loras, rgba, { styleX, styleY, autoTags: args.auto_tags }, info.style_loras);
   const ownNegative = style.usePixel ? stripTags(rawNegative, TPOSE_PIXEL_CONFLICT_NEGATIVES) : rawNegative;
-  const negative = withAutoNegatives(joinNegatives(ownNegative, outfit.outfit_negative), removeBg, args.auto_negative);
+  const negative = withAutoNegatives(joinNegatives(ownNegative, clothes.outfit_negative), removeBg, args.auto_negative);
   const pixelTae = info.paths?.pixel_tae ?? null;
   const pixel = pixelTae !== null && style.loras.some(([r, n]) => n !== 0 && isInternalPixelLora(r));
   const resizedRef = resizeRef(ctx, ref.blob, f32(refMegapixels), ref.nearest);
@@ -156,7 +163,7 @@ async function planTpose(ctx, args) {
         }
       : {
           ref_image: resizedRef,
-          ref_adapter: args.ref_adapter ?? null,
+          ref_adapter: args.ref_adapter || null,
         }),
     ref_strength: f32(refStrength),
     alpha: rgba,
@@ -167,14 +174,14 @@ async function planTpose(ctx, args) {
   if (build) prompt = tposeBuildPrompt(prompt, build);
   const meta = {
     ...style.meta, prompt: rawPrompt, negative: rawNegative, ref_source: ref.source, ref_adapter: args.ref_adapter ?? "",
-    ref_strength: refStrength, ref_guidance: args.ref_guidance ?? 1, ref_end: args.ref_end ?? 1,
+    ref_guidance: args.ref_guidance ?? 1, ref_end: args.ref_end ?? 1,
     ref_megapixels: refMegapixels, remove_bg: removeBg, steps, cfg, width, height, use_identity: useIdentity,
-    megapixels: args.width == null && args.height == null ? megapixels : width * height / 1000000,
+    megapixels: explicitSize || megapixels == null ? width * height / 1000000 : megapixels,
   };
   if (args.style_x != null) meta.style_x = styleX;
   if (args.style_y != null) meta.style_y = styleY;
   return {
-    id, swap, prop, build, genArgs, prompt, negative, meta, seed, pixel, removeBg, base, outfit,
+    id, swap, prop, build, refStrength, genArgs, prompt, negative, meta, seed, pixel, removeBg, base, outfit,
     guard: !prop && removeBg && outfit.outfit_kind !== "garment",
   };
 }
@@ -196,13 +203,15 @@ async function generate(ctx, args) {
   }
   const warning = count > 1 ? "Detected " + count + " figures — erase extras in Edit Cutout or re-roll." : null;
   // Cutout Restore reads the picture's colours back from under its transparent pixels.
+  const mode = plan.swap ? "cloth_swap" : "from_concept";
   await saveTpose(ctx, plan.id, preserveHiddenRgb(ctx, norm, image), {
-    tpose_build: plan.build, tpose_seed: plan.seed, tpose_warning: warning, tpose_blocks: blocks, lock_base_seed: args.lock_base_seed !== false,
+    ref_strengths: { ...plan.outfit.ref_strengths, [mode]: plan.refStrength },
+    ref_meta: { ...plan.meta, pixel_lora_file: genRes.pixel_lora_file || "" },
+    tpose_build: plan.build ?? plan.outfit.tpose_build ?? null, tpose_seed: plan.seed, tpose_warning: warning, tpose_blocks: blocks, lock_base_seed: args.lock_base_seed !== false,
   });
-  ctx.project.setData({ ref_meta: { ...data2d(ctx).ref_meta, ...plan.meta, pixel_lora_file: genRes.pixel_lora_file || "" } });
   return {
     ...(await state2d(ctx)), interrupted: false, seed: plan.seed, size: imageSize(ctx, image), last_run: animaLastRun(genRes),
-    mode_used: plan.swap ? "cloth_swap" : "from_concept", used_pixel_tae: plan.pixel, tpose_warning: warning,
+    mode_used: mode, used_pixel_tae: plan.pixel, tpose_warning: warning,
   };
 }
 
@@ -247,7 +256,7 @@ async function runGarmentInpaintGen(ctx, args, { persistOutfitMeta = false } = {
   const fittedMask = fit(ctx, maskRaw, base);
   const [baseW, baseH] = imageSize(ctx, base);
   const d = data2d(ctx);
-  const refMeta = d.ref_meta || {};
+  const refMeta = tposeSettings(d, id ?? "default");
   const outfit = persistOutfitMeta
     ? updateVariant(ctx, id, {
         outfit_kind: "garment",
@@ -413,10 +422,12 @@ async function garmentInpaintApply(ctx, args) {
 
 async function saveReference(ctx, bytes) {
   const { raw, width, height } = decodeImage(ctx, bytes);
-  const meta = data2d(ctx).ref_meta;
+  const id = ctx.project.activeVariant();
+  const data = data2d(ctx);
+  const meta = data.variants[id].ref_meta ?? data.ref_meta;
   const steps = meta.steps ?? presetFor(await currentQuality(ctx)).tpose.steps;
   ctx.projectData.writeBlob("custom_ref.png", raw);
-  ctx.project.setData({ ref_meta: { ...meta, steps, ref_source: "custom" } });
+  updateVariant(ctx, id, { ref_meta: { ...meta, steps, ref_source: "custom" } });
   return { ...(await state2d(ctx)), size: [width, height] };
 }
 

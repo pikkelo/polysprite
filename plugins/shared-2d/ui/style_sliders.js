@@ -19,7 +19,7 @@ function styleSliderMax(s) {
 }
 
 function styleSliderMin(s) {
-  return s.left ? -styleSliderMax(s) : 0;
+  return s.min ?? (s.left ? -styleSliderMax(s) : 0);
 }
 
 function clampPixelStyle(v) {
@@ -133,7 +133,8 @@ function mountStyleSliders(host, state, opts) {
   resetBtn.innerHTML = `<svg class="ps-ico" aria-hidden="true"><use href="#ps-icon-revert"></use></svg>`;
   resetBtn.title = "Reset sliders";
   resetBtn.setAttribute("aria-label", "Reset sliders");
-  foot.append(addBtn, resetBtn);
+  if (opts.add !== false) foot.append(addBtn);
+  foot.append(resetBtn);
 
   let editor = null;
   function openEditor(slider, row) {
@@ -218,7 +219,7 @@ function mountStyleSliders(host, state, opts) {
     input.className = "ssl-range";
     input.min = String(min);
     input.max = String(styleSliderMax(s));
-    input.step = String(STYLE_SLIDER_STEP);
+    input.step = String(s.step ?? STYLE_SLIDER_STEP);
     input.setAttribute("aria-label", s.left ? `${s.left} to ${s.right}` : s.right);
     let before = null;
     const set = (v) => {
@@ -245,8 +246,9 @@ function mountStyleSliders(host, state, opts) {
       if (document.activeElement !== input || String(v) !== input.value) input.value = String(v);
       styleSliderFill(input, v, o, min);
       r.classList.toggle("moved", Math.abs(v - o) > 0.001);
-      l.classList.toggle("lit", oneWay ? v > 0.2 : v < -0.2);
-      rr.classList.toggle("lit", v > 0.2);
+      const offset = v - (min + styleSliderMax(s)) / 2;
+      l.classList.toggle("lit", oneWay ? v > 0.2 : offset < -0.2);
+      rr.classList.toggle("lit", offset > 0.2);
     };
     r._paint = paint;
     r.append(...(oneWay ? [l, input] : [l, input, rr]));

@@ -253,7 +253,7 @@ class TposePortTest(GenTestBase):
         outfit()
         self.worker.reset()
         self.worker.queue("/anima/generate", image=one_figure())
-        out = self.post(PY, {"variant":self.oid, "outfit_prompt":" silver armor ", "outfit_negative":"red",
+        out = self.post(PY, {"variant":self.oid, "mode":"cloth_swap", "outfit_prompt":" silver armor ", "outfit_negative":"red",
                              "swap_lora_3d_strength":0.6})
         directory = self.workspace() / "variants" / self.oid / "lowpoly"
         run = {"out":out, "sent":self.worker.requests("/anima/generate"), "refs":list(self.worker.refs),

@@ -47,7 +47,7 @@ function syncGarmentModeUI() {
   const isGarment = isActiveGarment();
   document.body.classList.toggle("outfit-garment", isGarment);
   if ($("swap-prompt-fields")) {
-    const tposeMode = effectiveOutfitTposeMode(activeObj);
+    const tposeMode = activeObj?.tpose_mode ?? "from_concept";
     const isConceptMode = uiState.activeOutfit !== "default" && !isGarment && tposeMode === "from_concept";
     $("swap-prompt-fields").hidden = isConceptMode || isGarment;
   }
@@ -490,8 +490,7 @@ async function createNewOutfitQuick(kind = "full") {
     await applySessionSnapshot(st);
     toast(isGarment
       ? `Created garment '${name}'. Paint its mask over the base T-pose and describe the item.`
-      : `Created variant '${name}'. Describe its clothes on the left.`);
-    if (!document.activeElement?.matches("input, textarea")) $("swap-outfit-prompt").focus();
+      : `Created variant '${name}'. Generate another T-pose or choose Base to change clothes.`);
   } catch (err) {
     toast(err.message, true);
   } finally {
@@ -508,15 +507,12 @@ async function saveActiveOutfitMeta(silent = true) {
   const targetVariant = uiState.activeOutfit;
   if (!targetVariant || targetVariant === "default") return;
   const name = ($("swap-outfit-name")?.value || "").trim();
-  const outfit_prompt = ($("swap-outfit-prompt")?.value || "").trim();
-  const outfit_negative = ($("swap-outfit-negative")?.value || "").trim();
   const saveTask = (async () => {
     try {
       const st = await ps.call("outfits.update", {
         variant: targetVariant,
         name: name || undefined,
-        outfit_prompt,
-        outfit_negative,
+        ...outfitClothesArgs(),
       });
       if (!_selectingOutfitId && uiState.activeOutfit === targetVariant) {
         await applySessionSnapshot(st);
@@ -642,10 +638,12 @@ async function deleteOutfit(targetId) {
   }
 }
 
-function effectiveOutfitTposeMode(o) {
-  if (!o || o.id === "default") return "from_concept";
-  if (o.outfit_kind === "garment") return "cloth_swap";
-  return o.tpose_mode === "from_concept" ? "from_concept" : "cloth_swap";
+function outfitClothesArgs() {
+  if ($("swap-prompt-fields").hidden || $("cloth-swap-fields").hidden) return {};
+  return {
+    outfit_prompt: $("swap-outfit-prompt").value.trim(),
+    outfit_negative: $("swap-outfit-negative").value.trim(),
+  };
 }
 
 function renderOutfitConceptPicker(activeObj) {
@@ -697,7 +695,7 @@ function renderOutfitConceptPicker(activeObj) {
 async function updateOutfitSource(mode, conceptId) {
   if (uiState.activeOutfit === "default" || uiState.busy) return;
   const activeObj = getActiveOutfitObj();
-  const nextMode = mode || effectiveOutfitTposeMode(activeObj);
+  const nextMode = mode || activeObj?.tpose_mode || "from_concept";
   const body = { variant: uiState.activeOutfit, tpose_mode: nextMode };
   if (conceptId !== undefined && conceptId !== null) body.source_concept_id = conceptId;
   else if (nextMode === "from_concept" && activeObj && !activeObj.source_concept_id && uiState.mainConceptId) {
@@ -715,10 +713,12 @@ function renderTPoseSection(preserveDraft = true) {
   const isNonDefault = uiState.activeOutfit !== "default";
   const activeObj = getActiveOutfitObj();
   const isGarment = isActiveGarment();
-  const tposeMode = effectiveOutfitTposeMode(activeObj);
+  const tposeMode = activeObj?.tpose_mode ?? "from_concept";
   const isSwap = isNonDefault && tposeMode === "cloth_swap";
   const isConceptMode = isNonDefault && !isGarment && tposeMode === "from_concept";
 
+  $("swap-strength").hidden = !isSwap;
+  $("ref-strength").closest("label").hidden = isSwap;
   $("tpose-build").hidden = isSwap || uiState.kind === "prop";
   $("cloth-swap-fields").hidden = !isNonDefault;
   if ($("outfit-source-row")) $("outfit-source-row").hidden = !isNonDefault || isGarment;
@@ -823,14 +823,13 @@ function initTposeSizeControls() { tposeMpCtl()?.bind(); }
 async function generateTPose() {
   const activeObj = getActiveOutfitObj();
   const isNonDefault = uiState.activeOutfit !== "default";
-  const tposeMode = effectiveOutfitTposeMode(activeObj);
+  const tposeMode = activeObj?.tpose_mode ?? "from_concept";
   const isSwap = isNonDefault && tposeMode === "cloth_swap";
   const sourceConceptId = !isSwap && isNonDefault
     ? ((activeObj && activeObj.source_concept_id) || uiState.mainConceptId || null)
     : null;
   const outfitName = ($("swap-outfit-name")?.value || "").trim();
-  const outfitPrompt = $("swap-outfit-prompt").value.trim();
-  const outfitNegative = $("swap-outfit-negative").value.trim();
+  const clothes = outfitClothesArgs();
 
   const isPropView = uiState.kind === "prop";
   uiState.liveTposePreview = { variantId: uiState.activeOutfit || "default", url: null };
@@ -841,8 +840,7 @@ async function generateTPose() {
         await ps.call("outfits.update", {
           variant: uiState.activeOutfit,
           name: outfitName || undefined,
-          outfit_prompt: outfitPrompt,
-          outfit_negative: outfitNegative,
+          ...clothes,
           tpose_mode: tposeMode,
           source_concept_id: sourceConceptId || undefined,
         });
@@ -856,10 +854,9 @@ async function generateTPose() {
       const resolution = tposeResolutionArgs();
       const out = await runEditorJob(uiState.busyLabel, "tpose.generate", {
         variant: uiState.activeOutfit,
-        mode: isSwap ? "cloth_swap" : "from_concept",
+        mode: tposeMode,
         concept_id: sourceConceptId || undefined,
-        outfit_prompt: outfitPrompt,
-        outfit_negative: outfitNegative,
+        ...clothes,
         lock_base_seed: $("ref-lock-seed").checked,
         use_3d_lora_on_swap: useTposeLora,
         swap_lora_3d_strength: swapStrength,
@@ -875,7 +872,7 @@ async function generateTPose() {
         style_y: usePixelLora ? readPixelStyleAxis("ref-style-y") : undefined,
         extra_lora_file: extraLoraFile,
         extra_lora_strength: extraLoraStrength,
-        ref_strength: parseFloat($("ref-strength").value || "1.0"),
+        ref_strength: readRefStrength(),
         ref_end: 1.0,
         ref_megapixels: parseFloat($("ref-megapixels").value || "0.25"),
         remove_bg: true,

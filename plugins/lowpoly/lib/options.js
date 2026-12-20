@@ -53,7 +53,7 @@ async function listOptions(ctx) {
       concept_prompt: data.meta.prompt?.trim() ? data.meta.prompt
         : project?.kind === "prop" ? PROP_DEFAULT_PROMPT : DEFAULT_PROMPT,
       negative: data.meta.negative ?? null,
-      tpose_prompt: data.ref_meta.prompt ?? null,
+      tpose_prompt: (variant.ref_meta ?? data.ref_meta).prompt ?? null,
       refine,
       default_refine_prompt: refinePrompt(ctx, variant),
       post_cfg: data.post_cfg,

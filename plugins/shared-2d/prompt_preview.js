@@ -1,4 +1,4 @@
-import { data2d } from "./defaults_2d.js";
+import { data2d, tposeClothes, tposeMode, tposeSettings } from "./defaults_2d.js";
 import { animaInfo, autoPromptTags, currentQuality, defaultAutoTags, presetFor } from "./generate2d.js";
 import {
   DEFAULT_3D_LORA, DEFAULT_LORA, DEFAULT_PROMPT, DEFAULT_TPOSE_PROMPT, FRAMING_PRESETS,
@@ -27,12 +27,12 @@ function addLora(loras, file, strength) {
   if (file.trim() && strength !== 0 && !loras.some(([name]) => name === file)) loras.push([file, strength]);
 }
 
-function tposePrompt(ctx, args, data, projectKind, character) {
-  const { ref_meta: saved } = data;
+function tposePrompt(ctx, args, data, projectKind, character, tposeStrength) {
+  const saved = tposeSettings(data, args.variant ?? ctx.project.activeVariant());
   const variant = args.variant ?? ctx.project.activeVariant();
   const outfit = data.variants?.[variant];
   const prop = projectKind === "prop";
-  const swap = variant !== "default" && !prop && (args.mode ?? outfit?.tpose_mode) !== "from_concept";
+  const swap = tposeMode(projectKind, variant, outfit, args.mode) === "cloth_swap";
   const fallback = prop ? PROP_CLEAN_PROMPT : DEFAULT_TPOSE_PROMPT;
   let base = (args.prompt ?? savedString(saved, "prompt") ?? fallback).trim();
   const names = ["use_tpose_lora", "use_pixel_lora", "extra_lora_file"];
@@ -54,11 +54,9 @@ function tposePrompt(ctx, args, data, projectKind, character) {
   } else {
     loras = singleLoraList(args.lora_file ?? savedString(saved, "lora_file") ?? DEFAULT_3D_LORA, strength);
   }
-  const identity = composeTposePrompt(base, projectKind, character, swap, args.use_identity !== false, {
-    outfit_prompt: args.outfit_prompt ?? outfit?.outfit_prompt,
-    outfit_negative: args.outfit_negative ?? outfit?.outfit_negative,
-  });
-  return { ...identity, loras, removeBg, build: !prop && !swap };
+  const identity = composeTposePrompt(base, projectKind, character, swap, args.use_identity !== false, tposeClothes(args, outfit, swap));
+  const strengthMeta = tposeStrength?.(data, variant, swap, args.ref_strength);
+  return { ...identity, saved, loras, removeBg, build: !prop && !swap, strengthMeta };
 }
 
 function conceptPrompt(args, data, projectKind, character) {
@@ -73,7 +71,7 @@ function conceptPrompt(args, data, projectKind, character) {
   return { ...identity, loras, removeBg: args.remove_bg ?? savedBoolean(post, "remove_bg") };
 }
 
-async function previewPrompt(ctx, args, refinePrompt) {
+async function previewPrompt(ctx, args, refinePrompt, tposeStrength) {
   const kind = (args.kind || "concept").trim().toLowerCase();
   const data = data2d(ctx);
   if (kind === "refine" && refinePrompt) {
@@ -86,7 +84,7 @@ async function previewPrompt(ctx, args, refinePrompt) {
   const tpose = kind === "tpose", portrait = kind === "portrait", scene = kind === "scene";
   let plan;
   if (tpose) {
-    plan = tposePrompt(ctx, args, data, projectKind, character);
+    plan = tposePrompt(ctx, args, data, projectKind, character, tposeStrength);
   } else if (portrait || scene) {
     const framing = (args.framing || "bust").trim();
     const frame = Object.hasOwn(FRAMING_PRESETS, framing) ? FRAMING_PRESETS[framing] : FRAMING_PRESETS.bust;
@@ -111,7 +109,7 @@ async function previewPrompt(ctx, args, refinePrompt) {
   let whiteBgPrefix = null;
   if (portrait && (!removeBg || !rgba)) whiteBgPrefix = "solid white background, simple background, flat background, no shadow";
   else if ((kind === "concept" || tpose) && removeBg && !rgba) whiteBgPrefix = "solid white background";
-  const saved = tpose ? data.ref_meta : data.meta;
+  const saved = tpose ? plan.saved : data.meta;
   const rawTag = (args.palette_tag ?? (kind === "concept" ? savedString(saved, "palette_tag") : undefined) ?? "auto")
     .trim().toLowerCase();
   const paletteTag = ["limited palette", "rich palette"].includes(rawTag) ? rawTag
@@ -129,7 +127,8 @@ async function previewPrompt(ctx, args, refinePrompt) {
   }
   prompt = autoPromptTags(ctx, prompt, plan.loras, rgba, { ...options, autoTags: args.auto_tags }, info.style_loras);
   return {
-    kind, prompt: plan.build ? tposeBuildPrompt(prompt, args) : prompt,
+    ...plan.strengthMeta,
+    kind, prompt: plan.build ? tposeBuildPrompt(prompt, { ...saved, ...args }) : prompt,
     added: plan.added, conflict: plan.conflict, gender_tag: savedString(character, "gender_tag") ?? "1other", auto_tags: autoTags,
     auto_negative: autoNegativeTags(args.negative ?? savedString(saved, "negative") ?? "", removeBg),
   };
@@ -138,7 +137,7 @@ async function previewPrompt(ctx, args, refinePrompt) {
 const fields = (type, keys) => Object.fromEntries(keys.split(" ").map(key => [key, { type }]));
 
 // Each plugin names the action for the screen it serves; what it composes is the same.
-export function promptPreviewAction(declaration, refinePrompt) {
+export function promptPreviewAction(declaration, refinePrompt, tposeStrength) {
   return {
     ...declaration,
     effect: "read", agent: false,
@@ -146,9 +145,10 @@ export function promptPreviewAction(declaration, refinePrompt) {
       ...fields("string", "kind prompt negative variant mode outfit_prompt outfit_negative gender_tag appearance_tags character_name category view lora_file extra_lora_file transparent_mode framing outline_tag palette_tag auto_tags"),
       ...fields("boolean", "use_identity use_tpose_lora use_pixel_lora remove_bg limited_palette"),
       ...fields("number", "lora_strength extra_lora_strength"),
+      ...(tposeStrength ? fields("number", "ref_strength") : {}),
       ...TPOSE_BUILD_ARGS,
       style_x: PIXEL_STYLE_AXIS, style_y: PIXEL_STYLE_AXIS,
     } },
-    run: (ctx, args) => previewPrompt(ctx, args, refinePrompt),
+    run: (ctx, args) => previewPrompt(ctx, args, refinePrompt, tposeStrength),
   };
 }

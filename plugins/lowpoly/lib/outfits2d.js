@@ -5,7 +5,7 @@ import { encodeRgba, imageSize, randHex } from "../shared-2d/generate2d.js";
 import { base64, decodeBase64, fit, imageReply, png, query, readBlob } from "../shared-2d/images_2d.js";
 import { PROP_CATEGORIES, PROP_VIEWS, defaultTexCfg, validateBakeCfg } from "../shared-2d/presets.js";
 import { offSheet, onSheet } from "../shared-2d/sheets.js";
-import { state2d } from "./state_2d.js";
+import { state2d, tposeStrength } from "./state_2d.js";
 import { INPAINT_ARGS, PICTURE_ARGS, RESTYLE_ARGS, cutoutLayers, editedPicture, styleSlidersAction } from "../shared-2d/pictures.js";
 
 const STATE_FIX = { tool: "get_state", args: {}, needs_user_ok: false };
@@ -74,9 +74,14 @@ export function createOutfit(ctx, args) {
   while (ids.has(id) || RESERVED.test(id)) id = base.slice(0, 39) + "_" + randHex();
   const garment = patch.outfit_kind === "garment";
   const defaultRig = ctx.variantData("default").exists("rigged_mesh.glb");
+  const data = data2d(ctx);
+  const baseOutfit = data.variants.default;
   ctx.project.createVariant(id);
   updateVariant(ctx, id, {
-    outfit_prompt: "", outfit_negative: "", outfit_kind: "full", tpose_mode: "auto", source_concept_id: null,
+    outfit_prompt: "", outfit_negative: "", outfit_kind: "full", tpose_mode: garment ? "cloth_swap" : "from_concept",
+    ref_strengths: garment ? {} : { from_concept: tposeStrength(data, "default", false).ref_strength },
+    ref_meta: baseOutfit.ref_meta ?? data.ref_meta, tpose_build: garment ? null : baseOutfit.tpose_build ?? null,
+    source_concept_id: baseOutfit.source_concept_id ?? null,
     double_sided: false, keep_size: false, tpose_seed: null, tpose_warning: null, tex_cfg: defaultTexCfg(),
     ...(defaultRig || garment ? { rig_mode: "base" } : {}), ...patch,
   });

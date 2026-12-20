@@ -117,7 +117,10 @@ async function renderConceptSnapshot(st, current, generated) {
   const conceptUrl = mainIdx >= 0 ? concepts[mainIdx].url : (st.concept_url ? await ps.assets.url(st.concept_url).catch(() => null) : null);
   if (!current()) return;
   const sameProject = st.project?.path === uiState.project.path;
-  if (!sameProject) conceptGen.generatedSeed = null;
+  if (!sameProject) {
+    conceptGen.generatedSeed = st.seed;
+    xsSyncSeed("concept");
+  }
   xsRestoreSeeds(st, sameProject ? uiState.lastSnapshot : null);
   uiState.lastSnapshot = st;
   if (!sameProject) uiState.selectedConceptId = undefined;

@@ -2,7 +2,7 @@
 import io
 from pathlib import Path
 from PIL import Image
-from harness import ARTIFACTS_DIR, E2ETest, api, ws_concept
+from harness import ARTIFACTS_DIR, E2ETest, api, stand_in_engine, ws_concept, ws_new
 
 
 class ConceptControls(E2ETest):
@@ -184,6 +184,33 @@ class ConceptControls(E2ETest):
         style.evaluate("s => s.add(new Option('Game CG', 'loras/gamecg.safetensors'))")
         style.select_option("loras/gamecg.safetensors")
         self.assertEqual(self.concept.input_value("#lora-strength"), "0.45")
+
+    def test_keep_seed_after_reopening_project(self):
+        stand_in_engine(self, "anima", "anima_adapters")
+        ws_new()
+        ws_concept()
+        self.reload_app()
+        self.assertTrue(self.concept.locator(".xs-seed-lock").is_disabled())
+        self.concept.fill("#char-appearance", "blue robot")
+        self.concept.click("#btn-gen-concept")
+        self.wait_concept("uiState.lastSeed != null && !uiState.busy")
+        seed = str(self.concept.evaluate("uiState.lastSeed"))
+
+        self.reload_app()
+        lock = self.concept.locator(".xs-seed-lock")
+        self.assertTrue(lock.is_enabled())
+        self.assertEqual(self.concept.input_value("#seed"), "")
+        self.assertEqual(self.concept.get_attribute("#seed", "placeholder"), seed)
+        lock.scroll_into_view_if_needed()
+        self.screenshot("reopened-seed.png")
+        lock.click()
+        self.assertEqual(self.concept.input_value("#seed"), seed)
+
+        ws_new()
+        self.wait_concept("!uiState.concepts.length")
+        self.assertTrue(self.concept.locator(".xs-seed-lock").is_disabled())
+        self.assertEqual(self.concept.get_attribute("#seed", "placeholder"), "Random")
+        self.screenshot("empty-seed.png")
 
     def test_concept_stays_crisp_without_raw_toggle(self):
         self.assertEqual(self.concept.locator("#panel-concept .xs-toggles button:has-text('Raw')").count(), 0)

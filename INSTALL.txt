@@ -34,8 +34,10 @@ Windows 10 or 11 (64-bit)
      signed): click "More info", then "Run anyway".
 
 SteamOS / Linux (x86-64)
-  1. Extract Polysprite-<version>-steamos.tar.gz to a folder you can write to.
+  1. Extract the .tar.gz from GitHub or the zip from itch.io to a folder
+     you can write to.
   2. Open a terminal in the extracted folder and run ./polysprite
+  3. If you like, add polysprite to Steam as a non-Steam game.
 
   On Steam Deck, Auto uses the 8 GB tier if it can't detect dedicated VRAM.
 

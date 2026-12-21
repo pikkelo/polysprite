@@ -89,7 +89,7 @@ if (-not $TrackedSet -and -not $AllowUntracked) {
     throw "[package] git ls-files failed; run inside the git checkout or pass -AllowUntracked"
 }
 
-$AppFiles = @("LICENSE", "THIRD_PARTY_NOTICES.md", "README.md", "INSTALL.txt")
+$AppFiles = @("LICENSE", "THIRD_PARTY_NOTICES.md", "README.md", "INSTALL.txt", ".itch.toml")
 $ShippedDocs = @("docs/API.md")
 if ($IncludeDocs) { $ShippedDocs += @("docs/PLUGINS.md", "docs/SETUP.md") }
 $ExclDirs = [System.Collections.Generic.HashSet[string]]::new([string[]]@("__pycache__", "node_modules", ".git", "build", "dist"), [System.StringComparer]::OrdinalIgnoreCase)

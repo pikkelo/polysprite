@@ -35,7 +35,7 @@ git -C "$REPO" ls-files -z -- app plugins LICENSES |
 rm -f "$OUT/app/requirements-tests.lock" "$OUT/app/requirements-ort.lock"
 python3 "$REPO/scripts/crate_licenses.py" "$OUT/LICENSES/rust-crates.txt" \
   --manifest "$REPO/src-tauri/cef/Cargo.toml" --target x86_64-unknown-linux-gnu
-for f in LICENSE THIRD_PARTY_NOTICES.md README.md INSTALL.txt; do cp "$REPO/$f" "$OUT/$f"; done
+for f in LICENSE THIRD_PARTY_NOTICES.md README.md INSTALL.txt .itch.toml; do cp "$REPO/$f" "$OUT/$f"; done
 cp "$REPO/docs/API.md" "$OUT/docs/API.md"
 cp -a "$ORT" "$OUT/runtime/ort"
 
